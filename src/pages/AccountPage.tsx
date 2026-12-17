@@ -1,0 +1,809 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import {
+  ArrowRight,
+  BookOpen,
+  Bookmark,
+  Check,
+  Clock,
+  Flame,
+  Pencil,
+  Shield,
+  Trash2,
+  X
+} from 'lucide-react';
+import { BOOKS, getBookBySlug } from '../data/catalog';
+import { getStreakSnapshot } from '../lib/readingActivity';
+import {
+  supabase,
+  type BookmarkRow,
+  type ReadingProgressRow,
+  type SavedBookRow
+} from '../lib/supabase';
+import { useAuth } from '../context/AuthContext';
+import { ImageWithFallback } from '../components/ImageWithFallback';
+
+type AuthMode = 'login' | 'signup';
+
+function getSafeRedirect(raw: string | null): string | null {
+  if (!raw) return null;
+  if (!raw.startsWith('/') || raw.startsWith('//') || raw.startsWith('/account')) {
+    return null;
+  }
+  return raw;
+}
+
+function getChapterMeta(bookSlug: string, chapterSlug: string) {
+  const book = getBookBySlug(bookSlug);
+  const staticCh = book?.chapters.find((c) => c.slug === chapterSlug);
+  if (staticCh) {
+    return {
+      title: `Chapter ${staticCh.chapterNumber}: ${staticCh.title}`,
+      href: `/read/${bookSlug}/${chapterSlug}`
+    };
+  }
+  return {
+    title: chapterSlug.replace(/-/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase()),
+    href: `/read/${bookSlug}/${chapterSlug}`
+  };
+}
+
+export function AccountPage() {
+  const {
+    user,
+    displayName,
+    role,
+    isAdmin,
+    loading: authLoading,
+    isPasswordRecovery,
+    clearPasswordRecovery,
+    refreshProfile,
+    signOut
+  } = useAuth();
+
+  const [searchParams] = useSearchParams();
+  const safeRedirect = useMemo(() => getSafeRedirect(searchParams.get('redirect')), [searchParams]);
+  const initialMode: AuthMode = searchParams.get('mode') === 'signup' ? 'signup' : 'login';
+
+  const [mode, setMode] = useState<AuthMode>(initialMode);
+  const [nameInput, setNameInput] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null);
+
+  // Inline profile name editor
+  const [editingName, setEditingName] = useState(false);
+  const [editNameValue, setEditNameValue] = useState('');
+  const [savingName, setSavingName] = useState(false);
+
+  // Recovery form
+  const [newPassword, setNewPassword] = useState('');
+  const [recoveryMsg, setRecoveryMsg] = useState<{ text: string; isError: boolean } | null>(null);
+
+  // User dashboard state
+  const [savedBooks, setSavedBooks] = useState<SavedBookRow[]>([]);
+  const [progressRows, setProgressRows] = useState<ReadingProgressRow[]>([]);
+  const [bookmarks, setBookmarks] = useState<BookmarkRow[]>([]);
+  const [dashboardLoading, setDashboardLoading] = useState(false);
+  const [statusNote, setStatusNote] = useState('');
+
+  const streak = useMemo(() => getStreakSnapshot(), []);
+
+  const loadReaderData = useCallback(async () => {
+    if (!user) return;
+    setDashboardLoading(true);
+    setStatusNote('');
+
+    const [savedRes, progressRes, bookmarkRes] = await Promise.all([
+      supabase
+        .from('saved_books')
+        .select('id, book_slug, added_at')
+        .eq('user_id', user.id)
+        .order('added_at', { ascending: false }),
+      supabase
+        .from('reading_progress')
+        .select('id, book_slug, chapter_slug, last_position, updated_at')
+        .eq('user_id', user.id)
+        .order('updated_at', { ascending: false }),
+      supabase
+        .from('bookmarks')
+        .select('id, book_slug, chapter_slug, position, note, created_at')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false })
+    ]);
+
+    if (savedRes.error || progressRes.error || bookmarkRes.error) {
+      setStatusNote(
+        savedRes.error?.message ||
+          progressRes.error?.message ||
+          bookmarkRes.error?.message ||
+          'Some reading records could not be loaded.'
+      );
+    }
+
+    setSavedBooks((savedRes.data || []).filter((r) => BOOKS.some((b) => b.slug === r.book_slug)));
+    setProgressRows((progressRes.data || []).filter((r) => getBookBySlug(r.book_slug)));
+    setBookmarks((bookmarkRes.data || []).filter((r) => getBookBySlug(r.book_slug)));
+    setDashboardLoading(false);
+  }, [user]);
+
+  useEffect(() => {
+    if (!user || isPasswordRecovery || safeRedirect) return;
+    const run = async () => {
+      await loadReaderData();
+    };
+    void run();
+  }, [isPasswordRecovery, loadReaderData, safeRedirect, user]);
+
+  if (user && !authLoading && !isPasswordRecovery && safeRedirect) {
+    return <Navigate to={safeRedirect} replace />;
+  }
+
+  async function handleAuthSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSubmitting(true);
+    setMessage(null);
+
+    try {
+      if (mode === 'signup') {
+        const redirectSuffix = safeRedirect
+          ? `?redirect=${encodeURIComponent(safeRedirect)}`
+          : '';
+        const { error } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: {
+            data: { display_name: nameInput.trim() || 'Reader' },
+            emailRedirectTo: `${window.location.origin}/account${redirectSuffix}`
+          }
+        });
+        if (error) {
+          setMessage({ text: error.message, isError: true });
+        } else {
+          setMessage({
+            text: 'Your registration has been received. Check your email and follow the confirmation link before signing in.',
+            isError: false
+          });
+        }
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password
+        });
+        if (error) {
+          setMessage({ text: error.message, isError: true });
+        }
+      }
+    } catch {
+      setMessage({
+        text: "We couldn't complete that request. Please check your connection and try again.",
+        isError: true
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handlePasswordReset() {
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
+      setMessage({
+        text: 'Enter your email address above first, then select password recovery.',
+        isError: true
+      });
+      return;
+    }
+    const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+      redirectTo: `${window.location.origin}/account`
+    });
+    if (error) {
+      setMessage({ text: error.message, isError: true });
+    } else {
+      setMessage({
+        text: 'If an account exists for that email, a password recovery link will be sent.',
+        isError: false
+      });
+    }
+  }
+
+  async function handleRecoverySubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) {
+      setRecoveryMsg({ text: error.message, isError: true });
+    } else {
+      setRecoveryMsg({
+        text: 'Your password has been updated. You can now sign in with your new password.',
+        isError: false
+      });
+      await signOut();
+      clearPasswordRecovery();
+      setMode('login');
+    }
+  }
+
+  async function handleSaveDisplayName(e: React.FormEvent) {
+    e.preventDefault();
+    if (!user) return;
+    const trimmed = editNameValue.trim();
+    if (!trimmed) return;
+    setSavingName(true);
+    setStatusNote('');
+
+    const [{ error: authErr }, { error: profileErr }] = await Promise.all([
+      supabase.auth.updateUser({ data: { display_name: trimmed } }),
+      supabase.from('profiles').upsert({ id: user.id, display_name: trimmed }, { onConflict: 'id' })
+    ]);
+
+    if (authErr && profileErr) {
+      setStatusNote(authErr.message || profileErr.message);
+    } else {
+      await refreshProfile();
+      setEditingName(false);
+    }
+    setSavingName(false);
+  }
+
+  async function removeSavedBook(bookSlug: string) {
+    if (!user) return;
+    const { error } = await supabase
+      .from('saved_books')
+      .delete()
+      .eq('user_id', user.id)
+      .eq('book_slug', bookSlug);
+
+    if (error) {
+      setStatusNote("We couldn't remove that book. Please try again.");
+    } else {
+      setSavedBooks((prev) => prev.filter((item) => item.book_slug !== bookSlug));
+    }
+  }
+
+  async function removeBookmark(id: string) {
+    if (!user) return;
+    const { error } = await supabase
+      .from('bookmarks')
+      .delete()
+      .eq('id', id)
+      .eq('user_id', user.id);
+
+    if (error) {
+      setStatusNote("We couldn't remove that bookmark. Please try again.");
+    } else {
+      setBookmarks((prev) => prev.filter((item) => item.id !== id));
+    }
+  }
+
+  return (
+    <div className="max-w-[920px] mx-auto px-5 sm:px-8 py-12 sm:py-16">
+      <div className="animate-enter text-center">
+        <p className="text-xs font-medium tracking-[0.2em] uppercase text-[#6E675F] dark:text-white/55">
+          {user ? 'Personal Reading Space' : 'Members-Only Reading Room'}
+        </p>
+        <h1 className="mt-3 font-serif text-4xl sm:text-6xl font-medium text-[#111111] dark:text-white">
+          {user ? 'User Dashboard' : 'Reader Account'}
+        </h1>
+        <p className="mt-3 font-serif italic text-xl text-[#6E675F] dark:text-white/60">
+          {user
+            ? 'Your books, saved shelves, reading progress, and private bookmarks.'
+            : 'Sign in or create an account to unlock every book and chapter.'}
+        </p>
+      </div>
+
+      {authLoading ? (
+        <div className="animate-enter-1 mt-10 p-10 rounded-3xl border border-black/[0.07] dark:border-white/[0.08] bg-white/85 dark:bg-[#121212]/85 backdrop-blur-xl text-center text-sm text-[#6E675F] dark:text-white/60">
+          Loading your dashboard…
+        </div>
+      ) : isPasswordRecovery ? (
+        <section className="animate-enter-1 max-w-[540px] mx-auto mt-10 p-7 sm:p-10 rounded-3xl border border-black/[0.07] dark:border-white/[0.08] bg-white/85 dark:bg-[#121212]/85 backdrop-blur-xl shadow-sm">
+          <p className="text-xs font-medium tracking-[0.18em] uppercase text-[#6E675F] dark:text-white/55 text-center">
+            Account Security
+          </p>
+          <h2 className="mt-2 font-serif text-3xl text-center text-[#111111] dark:text-white">
+            Choose a New Password
+          </h2>
+          <form onSubmit={handleRecoverySubmit} className="mt-6 space-y-4">
+            <div>
+              <label
+                htmlFor="newPassword"
+                className="block text-xs font-medium text-[#44403c] dark:text-white/75 mb-2"
+              >
+                New Password
+              </label>
+              <input
+                id="newPassword"
+                type="password"
+                minLength={8}
+                required
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="At least 8 characters"
+                className="w-full rounded-xl px-4 py-3 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white placeholder:opacity-50 focus:outline-none focus:ring-2 focus:ring-black/20 dark:focus:ring-white/25"
+              />
+            </div>
+            <button
+              type="submit"
+              className="w-full rounded-full py-3.5 text-sm font-medium bg-[#111111] text-white dark:bg-white dark:text-black cursor-pointer hover:opacity-90 transition-all active:scale-95"
+            >
+              Update Password
+            </button>
+          </form>
+          {recoveryMsg && (
+            <p
+              role="status"
+              className={`mt-4 p-3.5 rounded-2xl text-xs ${
+                recoveryMsg.isError
+                  ? 'bg-red-500/10 text-[#9b3d35] dark:text-[#f0c1b9]'
+                  : 'bg-black/[0.04] dark:bg-white/[0.06] text-[#111111] dark:text-white'
+              }`}
+            >
+              {recoveryMsg.text}
+            </p>
+          )}
+        </section>
+      ) : user ? (
+        <div className="animate-enter-1 mt-10 space-y-6">
+          {/* Profile Summary Card */}
+          <section className="p-7 sm:p-9 rounded-3xl border border-black/[0.07] dark:border-white/[0.08] bg-white/85 dark:bg-[#121212]/85 backdrop-blur-xl shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-full px-3 py-1 text-[11px] font-medium bg-black/[0.06] dark:bg-white/[0.1] text-[#111111] dark:text-white capitalize">
+                    {role} Account
+                  </span>
+                  <span className="text-xs text-[#6E675F] dark:text-white/55">{user.email}</span>
+                </div>
+
+                {editingName ? (
+                  <form
+                    onSubmit={handleSaveDisplayName}
+                    className="mt-3 flex flex-wrap items-center gap-2"
+                  >
+                    <input
+                      type="text"
+                      maxLength={60}
+                      required
+                      value={editNameValue}
+                      onChange={(e) => setEditNameValue(e.target.value)}
+                      placeholder="Display name"
+                      className="rounded-full px-4 py-2 text-sm bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white focus:outline-none focus:ring-2 focus:ring-black/15 dark:focus:ring-white/25"
+                    />
+                    <button
+                      type="submit"
+                      disabled={savingName}
+                      aria-label="Save display name"
+                      className="w-9 h-9 rounded-full inline-flex items-center justify-center bg-[#111111] text-white dark:bg-white dark:text-black cursor-pointer disabled:opacity-60"
+                    >
+                      <Check className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingName(false)}
+                      aria-label="Cancel editing display name"
+                      className="w-9 h-9 rounded-full inline-flex items-center justify-center bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </form>
+                ) : (
+                  <div className="mt-3 flex items-center gap-2.5">
+                    <h2 className="font-serif text-3xl sm:text-4xl font-medium text-[#111111] dark:text-white">
+                      {displayName}
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditNameValue(displayName);
+                        setEditingName(true);
+                      }}
+                      aria-label="Edit display name"
+                      className="w-8 h-8 rounded-full inline-flex items-center justify-center bg-black/[0.04] hover:bg-black/[0.08] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] text-[#5c564e] dark:text-white/75 transition-colors cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                {isAdmin && (
+                  <Link
+                    to="/admin"
+                    className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold bg-[#111111] text-white dark:bg-white dark:text-black hover:-translate-y-0.5 transition-all active:scale-95"
+                  >
+                    <Shield className="w-3.5 h-3.5" />
+                    <span>Website Admin Dashboard</span>
+                  </Link>
+                )}
+                <Link
+                  to="/library"
+                  className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold hover:-translate-y-0.5 transition-all active:scale-95 ${
+                    isAdmin
+                      ? 'bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white hover:bg-black/[0.09] dark:hover:bg-white/[0.14]'
+                      : 'bg-[#111111] text-white dark:bg-white dark:text-black'
+                  }`}
+                >
+                  <span>Browse Library</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => signOut()}
+                  className="rounded-full px-5 py-2.5 text-xs font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white hover:bg-black/[0.09] dark:hover:bg-white/[0.14] transition-all active:scale-95 cursor-pointer"
+                >
+                  Sign Out
+                </button>
+              </div>
+            </div>
+
+            {statusNote && (
+              <p role="status" className="mt-4 text-xs text-[#9b3d35] dark:text-[#f0c1b9]">
+                {statusNote}
+              </p>
+            )}
+          </section>
+
+          {/* Reader Stats Overview */}
+          <section className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            {[
+              { label: 'In Progress', value: progressRows.length, icon: Clock },
+              { label: 'Want to Read', value: savedBooks.length, icon: BookOpen },
+              { label: 'Bookmarks', value: bookmarks.length, icon: Bookmark },
+              { label: 'Day Streak', value: streak.streakDays, icon: Flame }
+            ].map((stat) => {
+              const Icon = stat.icon;
+              return (
+                <div
+                  key={stat.label}
+                  className="rounded-3xl bg-white/85 dark:bg-[#121212]/85 backdrop-blur-xl border border-black/[0.06] dark:border-white/[0.08] p-5 flex items-center justify-between gap-3"
+                >
+                  <div>
+                    <p className="text-xs font-medium text-[#6E675F] dark:text-white/55">
+                      {stat.label}
+                    </p>
+                    <p className="mt-1.5 text-2xl font-bold tabular-nums text-[#111111] dark:text-white">
+                      {stat.value}
+                    </p>
+                  </div>
+                  <div className="w-10 h-10 rounded-2xl bg-black/[0.04] dark:bg-white/[0.08] text-[#111111] dark:text-white flex items-center justify-center shrink-0">
+                    <Icon className="w-4 h-4" />
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+
+          {/* Reading Progress */}
+          <section className="p-6 sm:p-8 rounded-3xl border border-black/[0.07] dark:border-white/[0.08] bg-white/85 dark:bg-[#121212]/85 backdrop-blur-xl shadow-sm">
+            <div className="flex items-center gap-2.5 mb-4">
+              <Clock className="w-4 h-4 text-[#111111] dark:text-white" />
+              <h3 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
+                Currently Reading
+              </h3>
+            </div>
+            {dashboardLoading ? (
+              <p className="text-xs text-[#6E675F] dark:text-white/55">
+                Loading your reading progress…
+              </p>
+            ) : progressRows.length === 0 ? (
+              <p className="text-sm leading-relaxed text-[#6E675F] dark:text-white/60">
+                Your reading journey will appear here. Open a chapter while signed in and your place
+                will be saved automatically.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {progressRows.map((row) => {
+                  const book = getBookBySlug(row.book_slug);
+                  if (!book) return null;
+                  const meta = getChapterMeta(row.book_slug, row.chapter_slug);
+                  return (
+                    <article
+                      key={row.id}
+                      className="p-4 rounded-2xl bg-black/[0.03] dark:bg-white/[0.05] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <h4 className="font-serif text-xl font-medium text-[#111111] dark:text-white">
+                          {book.title}
+                        </h4>
+                        <p className="mt-0.5 text-xs text-[#6E675F] dark:text-white/55">
+                          {meta.title} · {new Date(row.updated_at).toLocaleDateString()}
+                        </p>
+                      </div>
+                      <Link
+                        to={`${meta.href}?position=${encodeURIComponent(row.last_position)}`}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium bg-[#111111] text-white dark:bg-white dark:text-black hover:opacity-90 transition-all active:scale-95 shrink-0"
+                      >
+                        <span>Continue</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* My Library Shelf */}
+            <section className="p-6 sm:p-8 rounded-3xl border border-black/[0.07] dark:border-white/[0.08] bg-white/85 dark:bg-[#121212]/85 backdrop-blur-xl shadow-sm">
+              <div className="flex items-center gap-2.5 mb-4">
+                <BookOpen className="w-4 h-4 text-[#111111] dark:text-white" />
+                <h3 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
+                  Want to Read
+                </h3>
+              </div>
+              {dashboardLoading ? (
+                <p className="text-xs text-[#6E675F] dark:text-white/55">
+                  Loading your saved books…
+                </p>
+              ) : savedBooks.length === 0 ? (
+                <p className="text-sm leading-relaxed text-[#6E675F] dark:text-white/60">
+                  Your personal shelf is waiting for its first story. Browse the library and save a
+                  book to see it here.
+                </p>
+              ) : (
+                <div className="divide-y divide-black/[0.06] dark:divide-white/[0.07]">
+                  {savedBooks.map((row) => {
+                    const book = getBookBySlug(row.book_slug);
+                    if (!book) return null;
+                    return (
+                      <article key={row.id} className="py-4 first:pt-1 last:pb-1 flex items-center gap-4">
+                        <ImageWithFallback
+                          src={book.cover}
+                          alt={`${book.title} cover`}
+                          className="w-14 aspect-[2/3] rounded-lg object-cover shadow-sm"
+                          containerClassName="w-14 aspect-[2/3] rounded-lg shrink-0"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <h4 className="font-serif text-2xl font-medium text-[#111111] dark:text-white truncate">
+                            {book.title}
+                          </h4>
+                          <p className="text-xs text-[#6E675F] dark:text-white/55">{book.statusLabel}</p>
+                          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                            <Link
+                              to={`/books/${book.slug}`}
+                              className="rounded-full px-3.5 py-1.5 text-xs font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white hover:bg-black/[0.09] dark:hover:bg-white/[0.14] transition-colors"
+                            >
+                              {book.status === 'available' ? 'Open Book' : 'View Details'}
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={() => removeSavedBook(book.slug)}
+                              aria-label={`Remove ${book.title} from Want to Read`}
+                              className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs text-[#9b3d35] dark:text-[#e6a89e] hover:bg-red-500/10 transition-colors cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Remove</span>
+                            </button>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            {/* Bookmarks */}
+            <section className="p-6 sm:p-8 rounded-3xl border border-black/[0.07] dark:border-white/[0.08] bg-white/85 dark:bg-[#121212]/85 backdrop-blur-xl shadow-sm">
+              <div className="flex items-center gap-2.5 mb-1">
+                <Bookmark className="w-4 h-4 text-[#111111] dark:text-white" />
+                <h3 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
+                  Bookmarks
+                </h3>
+              </div>
+              <p className="text-xs text-[#6E675F] dark:text-white/55 mb-4">
+                Your saved passages and private notes.
+              </p>
+              {dashboardLoading ? (
+                <p className="text-xs text-[#6E675F] dark:text-white/55">
+                  Loading your bookmarks…
+                </p>
+              ) : bookmarks.length === 0 ? (
+                <p className="text-sm leading-relaxed text-[#6E675F] dark:text-white/60">
+                  You haven&apos;t saved any passages yet. Tap the bookmark icon in the reader to
+                  save a passage here.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {bookmarks.map((row) => {
+                    const book = getBookBySlug(row.book_slug);
+                    if (!book) return null;
+                    const meta = getChapterMeta(row.book_slug, row.chapter_slug);
+                    return (
+                      <article
+                        key={row.id}
+                        className="p-4 rounded-2xl bg-black/[0.03] dark:bg-white/[0.05]"
+                      >
+                        <h4 className="font-serif text-xl font-medium text-[#111111] dark:text-white">
+                          {book.title}
+                        </h4>
+                        <p className="mt-1 text-xs text-[#6E675F] dark:text-white/55">
+                          {meta.title} · Passage {row.position + 1}
+                          {row.note ? ` — “${row.note}”` : ''}
+                        </p>
+                        <div className="mt-3 flex flex-wrap items-center gap-2">
+                          <Link
+                            to={`${meta.href}?position=${encodeURIComponent(row.position)}`}
+                            className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium bg-black/[0.06] dark:bg-white/[0.1] text-[#111111] dark:text-white hover:bg-black/[0.1] dark:hover:bg-white/[0.16] transition-colors"
+                          >
+                            <span>Return to Passage</span>
+                            <ArrowRight className="w-3 h-3" />
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => removeBookmark(row.id)}
+                            className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs text-[#9b3d35] dark:text-[#e6a89e] hover:bg-red-500/10 transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Remove</span>
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          </div>
+        </div>
+      ) : (
+        <section className="animate-enter-1 max-w-[540px] mx-auto mt-10 p-7 sm:p-10 rounded-3xl border border-black/[0.07] dark:border-white/[0.08] bg-white/85 dark:bg-[#121212]/85 backdrop-blur-xl shadow-sm">
+          {safeRedirect && (
+            <div className="mb-6 rounded-2xl px-4 py-3 bg-black/[0.04] dark:bg-white/[0.06] text-xs text-[#44403c] dark:text-white/80 text-center">
+              Sign in or create a free reader account to unlock that chapter. You will be taken right
+              back once signed in.
+            </div>
+          )}
+
+          {/* Segmented Auth Tabs */}
+          <div
+            role="tablist"
+            aria-label="Account options"
+            className="grid grid-cols-2 gap-1.5 p-1 rounded-full bg-black/[0.05] dark:bg-white/[0.07] mb-7"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'login'}
+              onClick={() => {
+                setMode('login');
+                setMessage(null);
+              }}
+              className={`rounded-full py-2.5 text-xs font-medium transition-all duration-200 cursor-pointer ${
+                mode === 'login'
+                  ? 'bg-[#111111] text-white dark:bg-white dark:text-black shadow-sm'
+                  : 'text-[#6E675F] dark:text-white/60 hover:text-[#111111] dark:hover:text-white'
+              }`}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'signup'}
+              onClick={() => {
+                setMode('signup');
+                setMessage(null);
+              }}
+              className={`rounded-full py-2.5 text-xs font-medium transition-all duration-200 cursor-pointer ${
+                mode === 'signup'
+                  ? 'bg-[#111111] text-white dark:bg-white dark:text-black shadow-sm'
+                  : 'text-[#6E675F] dark:text-white/60 hover:text-[#111111] dark:hover:text-white'
+              }`}
+            >
+              Create Account
+            </button>
+          </div>
+
+          <form onSubmit={handleAuthSubmit} className="space-y-4">
+            {mode === 'signup' && (
+              <div>
+                <label
+                  htmlFor="displayName"
+                  className="block text-xs font-medium text-[#44403c] dark:text-white/75 mb-1.5"
+                >
+                  Display Name
+                </label>
+                <input
+                  id="displayName"
+                  type="text"
+                  maxLength={60}
+                  autoComplete="nickname"
+                  value={nameInput}
+                  onChange={(e) => setNameInput(e.target.value)}
+                  placeholder="How should we address you?"
+                  className="w-full rounded-xl px-4 py-3 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white placeholder:opacity-50 focus:outline-none focus:ring-2 focus:ring-black/20 dark:focus:ring-white/25"
+                />
+              </div>
+            )}
+
+            <div>
+              <label
+                htmlFor="email"
+                className="block text-xs font-medium text-[#44403c] dark:text-white/75 mb-1.5"
+              >
+                Email Address
+              </label>
+              <input
+                id="email"
+                type="email"
+                required
+                maxLength={254}
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="w-full rounded-xl px-4 py-3 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white placeholder:opacity-50 focus:outline-none focus:ring-2 focus:ring-black/20 dark:focus:ring-white/25"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="password"
+                className="block text-xs font-medium text-[#44403c] dark:text-white/75 mb-1.5"
+              >
+                Password
+              </label>
+              <input
+                id="password"
+                type="password"
+                required
+                minLength={8}
+                autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="At least 8 characters"
+                className="w-full rounded-xl px-4 py-3 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white placeholder:opacity-50 focus:outline-none focus:ring-2 focus:ring-black/20 dark:focus:ring-white/25"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full mt-2 rounded-full py-3.5 text-sm font-medium bg-[#111111] text-white hover:opacity-90 dark:bg-white dark:text-black transition-all active:scale-95 cursor-pointer disabled:opacity-60"
+            >
+              {submitting
+                ? mode === 'signup'
+                  ? 'Creating Account…'
+                  : 'Signing In…'
+                : mode === 'signup'
+                  ? 'Create My Account'
+                  : 'Sign In'}
+            </button>
+          </form>
+
+          {mode === 'login' && (
+            <button
+              type="button"
+              onClick={handlePasswordReset}
+              className="block mx-auto mt-5 text-xs font-medium text-[#111111] dark:text-white hover:underline cursor-pointer"
+            >
+              Forgot your password?
+            </button>
+          )}
+
+          {message && (
+            <div
+              role="status"
+              className={`mt-5 p-4 rounded-2xl text-xs leading-relaxed ${
+                message.isError
+                  ? 'bg-red-500/10 text-[#9b3d35] dark:text-[#f0c1b9]'
+                  : 'bg-black/[0.04] dark:bg-white/[0.06] text-[#111111] dark:text-white'
+              }`}
+            >
+              {message.text}
+            </div>
+          )}
+
+          <p className="mt-5 text-center text-xs leading-relaxed text-[#6E675F] dark:text-white/55">
+            {mode === 'signup'
+              ? 'Use an email address you can access. We will send a confirmation link before your account is ready.'
+              : 'Sign in to access the Reading Room, sync your shelf, and save bookmarks.'}
+          </p>
+        </section>
+      )}
+    </div>
+  );
+}

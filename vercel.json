@@ -1,9 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "routes": [
+  "framework": "vite",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "rewrites": [
     {
-      "src": "/.*",
-      "dest": "/coming-soon.html"
+      "source": "/(.*)",
+      "destination": "/index.html"
     }
   ]
 }

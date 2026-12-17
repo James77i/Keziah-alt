@@ -1,0 +1,323 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Bookmark, Check, Lock, Search } from 'lucide-react';
+import { BOOKS, type BookStatus } from '../data/catalog';
+import { supabase } from '../lib/supabase';
+import { useAuth } from '../context/AuthContext';
+import { ImageWithFallback } from '../components/ImageWithFallback';
+
+type FilterTab = 'all' | BookStatus;
+
+export function LibraryPage() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlQuery = searchParams.get('q') ?? '';
+
+  const [filter, setFilter] = useState<FilterTab>('all');
+  const [savedSlugs, setSavedSlugs] = useState<Set<string>>(new Set());
+  const [loadingSaved, setLoadingSaved] = useState(false);
+  const [busySlug, setBusySlug] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    let active = true;
+    if (!user) return;
+
+    const loadSaved = async () => {
+      setLoadingSaved(true);
+      const { data, error } = await supabase
+        .from('saved_books')
+        .select('book_slug')
+        .eq('user_id', user.id);
+      if (!active) return;
+      if (!error && data) {
+        setSavedSlugs(new Set(data.map((row) => row.book_slug)));
+      }
+      setLoadingSaved(false);
+    };
+
+    void loadSaved();
+
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  const effectiveSavedSlugs = useMemo(
+    () => (user ? savedSlugs : new Set<string>()),
+    [user, savedSlugs]
+  );
+
+  const filteredBooks = useMemo(() => {
+    const q = urlQuery.trim().toLowerCase();
+    return BOOKS.filter((book) => {
+      const matchesTab = filter === 'all' || book.status === filter;
+      if (!matchesTab) return false;
+      if (!q) return true;
+      return (
+        book.title.toLowerCase().includes(q) ||
+        book.tagline.toLowerCase().includes(q) ||
+        book.genres.some((g) => g.toLowerCase().includes(q)) ||
+        book.summary.toLowerCase().includes(q)
+      );
+    });
+  }, [filter, urlQuery]);
+
+  function handleQueryChange(nextVal: string) {
+    if (nextVal) {
+      setSearchParams({ q: nextVal }, { replace: true });
+    } else {
+      setSearchParams({}, { replace: true });
+    }
+  }
+
+  async function handleToggleSave(slug: string) {
+    if (!user) {
+      navigate('/account');
+      return;
+    }
+
+    setBusySlug(slug);
+    const isSaved = effectiveSavedSlugs.has(slug);
+    setStatusMessage((prev) => ({ ...prev, [slug]: 'Updating your shelf…' }));
+
+    const result = isSaved
+      ? await supabase.from('saved_books').delete().eq('user_id', user.id).eq('book_slug', slug)
+      : await supabase
+          .from('saved_books')
+          .upsert(
+            { user_id: user.id, book_slug: slug },
+            { onConflict: 'user_id,book_slug', ignoreDuplicates: true }
+          );
+
+    if (result.error) {
+      setStatusMessage((prev) => ({
+        ...prev,
+        [slug]: "We couldn't update your library. Please try again."
+      }));
+    } else {
+      setSavedSlugs((prev) => {
+        const next = new Set(prev);
+        if (isSaved) next.delete(slug);
+        else next.add(slug);
+        return next;
+      });
+      setStatusMessage((prev) => ({
+        ...prev,
+        [slug]: isSaved ? 'Removed from shelf.' : 'Saved to shelf.'
+      }));
+    }
+    setBusySlug(null);
+  }
+
+  return (
+    <div className="max-w-[1160px] mx-auto px-5 sm:px-8 py-10 sm:py-12 space-y-8">
+      <div className="animate-enter flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div className="max-w-2xl">
+          <p className="text-xs font-medium tracking-[0.2em] uppercase text-[#6f6a62] dark:text-white/55">
+            A World of Stories
+          </p>
+          <h1 className="mt-2 font-serif text-4xl sm:text-5xl font-medium text-[#111111] dark:text-white">
+            The Library
+          </h1>
+          <p className="mt-2 text-sm leading-relaxed text-[#5c564e] dark:text-white/65">
+            Step into stories filled with secrets, emotions, unexpected discoveries and worlds
+            waiting to be explored.
+          </p>
+        </div>
+
+        {!user && (
+          <div className="inline-flex items-center gap-3 rounded-2xl px-4 py-3 bg-white/85 dark:bg-[#121212]/85 backdrop-blur-xl border border-black/[0.06] dark:border-white/[0.08] shrink-0">
+            <Lock className="w-4 h-4 text-[#111111] dark:text-white shrink-0" />
+            <div className="text-xs">
+              <p className="font-medium text-[#111111] dark:text-white">Reader account required</p>
+              <p className="text-[#6f6a62] dark:text-white/55">Sign in to read chapters</p>
+            </div>
+            <Link
+              to="/account?redirect=%2Flibrary"
+              className="rounded-full px-3.5 py-1.5 text-xs font-semibold bg-[#111111] text-white dark:bg-white dark:text-black hover:opacity-90 transition-all"
+            >
+              Sign In
+            </Link>
+          </div>
+        )}
+      </div>
+
+      {/* Filter & Search Bar */}
+      <div className="animate-enter-1 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+        <div
+          role="tablist"
+          aria-label="Filter library works"
+          className="inline-flex items-center p-1 rounded-full bg-black/[0.05] dark:bg-white/[0.08] backdrop-blur-md self-start"
+        >
+          {(
+            [
+              { id: 'all', label: `All (${BOOKS.length})` },
+              {
+                id: 'available',
+                label: `Available (${BOOKS.filter((b) => b.status === 'available').length})`
+              },
+              {
+                id: 'coming-soon',
+                label: `Upcoming (${BOOKS.filter((b) => b.status === 'coming-soon').length})`
+              }
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={filter === tab.id}
+              onClick={() => setFilter(tab.id)}
+              className={`px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer active:scale-95 ${
+                filter === tab.id
+                  ? 'bg-white dark:bg-white text-[#111111] dark:text-black shadow-sm'
+                  : 'text-[#6f6a62] dark:text-white/65 hover:text-[#111111] dark:hover:text-white'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <label className="relative block sm:w-72">
+          <span className="sr-only">Search books by title or genre</span>
+          <Search className="w-4 h-4 text-[#8e887f] dark:text-white/45 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="search"
+            value={urlQuery}
+            onChange={(e) => handleQueryChange(e.target.value)}
+            placeholder="Filter titles or genres..."
+            className="w-full pl-10 pr-4 py-2.5 rounded-full text-sm bg-black/[0.04] dark:bg-white/[0.07] backdrop-blur-md border border-black/[0.06] dark:border-white/[0.08] text-[#111111] dark:text-white placeholder:text-[#8e887f] dark:placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-black/15 dark:focus:ring-white/25 transition-all"
+          />
+        </label>
+      </div>
+
+      {/* Book List */}
+      {filteredBooks.length === 0 ? (
+        <div className="animate-enter-2 rounded-3xl bg-white/85 dark:bg-[#121212]/85 backdrop-blur-xl border border-black/[0.06] dark:border-white/[0.08] py-16 px-6 text-center">
+          <p className="font-serif text-2xl text-[#111111] dark:text-white">
+            No matching stories found.
+          </p>
+          <p className="mt-2 text-sm text-[#6f6a62] dark:text-white/55">
+            Try clearing your search or switching the shelf filter.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setFilter('all');
+              handleQueryChange('');
+            }}
+            className="mt-6 px-5 py-2.5 rounded-full text-xs font-medium bg-[#111111] text-white dark:bg-white dark:text-black cursor-pointer"
+          >
+            Reset Filters
+          </button>
+        </div>
+      ) : (
+        <div className="animate-enter-2 space-y-6">
+          {filteredBooks.map((book) => {
+            const isSaved = effectiveSavedSlugs.has(book.slug);
+            const isBusy = busySlug === book.slug;
+            return (
+              <article
+                key={book.slug}
+                className="group rounded-3xl bg-white/85 dark:bg-[#121212]/85 backdrop-blur-xl border border-black/[0.06] dark:border-white/[0.08] p-6 sm:p-8 grid grid-cols-1 md:grid-cols-12 gap-7 sm:gap-9 items-center hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
+              >
+                <div className="md:col-span-4 max-w-[220px] mx-auto md:max-w-none w-full">
+                  <Link
+                    to={`/books/${book.slug}`}
+                    className="block rounded-2xl overflow-hidden shadow-[0_18px_40px_rgba(0,0,0,0.4)] ring-1 ring-inset ring-black/10 dark:ring-white/10"
+                  >
+                    <ImageWithFallback
+                      src={book.cover}
+                      alt={`${book.title} book cover`}
+                      className="w-full aspect-[2/3] object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                      containerClassName="aspect-[2/3]"
+                    />
+                  </Link>
+                </div>
+
+                <div className="md:col-span-8 flex flex-col justify-between">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#6f6a62] dark:text-white/60">
+                      <span>{book.genres.join(' · ')}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{book.statusLabel}</span>
+                    </div>
+
+                    <h2 className="mt-2 font-serif text-3xl sm:text-5xl font-medium text-[#111111] dark:text-white">
+                      <Link to={`/books/${book.slug}`} className="hover:underline">
+                        {book.title}
+                      </Link>
+                    </h2>
+
+                    <p className="mt-1 text-xs text-[#6f6a62] dark:text-white/55">
+                      By {book.author}
+                    </p>
+
+                    <p className="mt-4 font-serif italic text-xl text-[#5c564e] dark:text-white/80">
+                      {book.tagline}
+                    </p>
+
+                    <div className="mt-3.5 space-y-2.5 text-[14px] leading-[1.8] text-[#44403c] dark:text-white/75">
+                      {book.synopsis.slice(0, 2).map((para, i) => (
+                        <p key={i}>{para}</p>
+                      ))}
+                    </div>
+
+                    <p className="mt-3.5 text-xs text-[#6f6a62] dark:text-white/55">
+                      {book.chapterNote}
+                    </p>
+                  </div>
+
+                  <div className="mt-6 pt-5 border-t border-black/[0.06] dark:border-white/[0.08] flex flex-wrap items-center gap-3">
+                    <Link
+                      to={`/books/${book.slug}`}
+                      className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full text-[13px] font-semibold bg-[#111111] text-white hover:bg-[#2a2a2a] dark:bg-white dark:text-black dark:hover:bg-white/90 transition-all duration-200 hover:-translate-y-0.5 active:scale-95 whitespace-nowrap"
+                    >
+                      {!user && book.status === 'available' && <Lock className="w-3.5 h-3.5" />}
+                      <span>
+                        {book.status === 'available'
+                          ? user
+                            ? 'Explore Book'
+                            : 'View & Sign In to Read'
+                          : 'View Details'}
+                      </span>
+                    </Link>
+
+                    <button
+                      type="button"
+                      disabled={isBusy || loadingSaved}
+                      onClick={() => handleToggleSave(book.slug)}
+                      className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-[13px] font-medium transition-all duration-200 active:scale-95 whitespace-nowrap cursor-pointer disabled:opacity-60 ${
+                        isSaved
+                          ? 'bg-black/[0.08] text-[#111111] dark:bg-white/[0.16] dark:text-white'
+                          : 'bg-black/[0.05] hover:bg-black/[0.09] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] text-[#44403c] dark:text-white'
+                      }`}
+                    >
+                      {isSaved ? <Check className="w-3.5 h-3.5" /> : <Bookmark className="w-3.5 h-3.5" />}
+                      <span>
+                        {!user
+                          ? 'Sign In to Save'
+                          : isSaved
+                            ? 'In Your Library'
+                            : 'Save to Shelf'}
+                      </span>
+                    </button>
+
+                    {statusMessage[book.slug] && (
+                      <span role="status" className="text-xs text-[#6f6a62] dark:text-white/55">
+                        {statusMessage[book.slug]}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,137 @@
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import type { Session, User } from '@supabase/supabase-js';
+import { supabase } from '../lib/supabase';
+
+export type UserRole = 'admin' | 'reader';
+
+interface AuthContextValue {
+  user: User | null;
+  session: Session | null;
+  displayName: string;
+  role: UserRole;
+  isAdmin: boolean;
+  loading: boolean;
+  isPasswordRecovery: boolean;
+  clearPasswordRecovery: () => void;
+  refreshProfile: () => Promise<void>;
+  signOut: () => Promise<{ error: Error | null }>;
+}
+
+const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+const CONFIGURED_ADMIN_EMAIL = (
+  import.meta.env.VITE_ADMIN_EMAIL || 'iamimohjames@gmail.com'
+).toLowerCase();
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [session, setSession] = useState<Session | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [displayName, setDisplayName] = useState<string>('Reader');
+  const [role, setRole] = useState<UserRole>('reader');
+  const [loading, setLoading] = useState<boolean>(true);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState<boolean>(false);
+
+  const loadProfile = useCallback(async (activeUser: User | null) => {
+    if (!activeUser) {
+      setDisplayName('Reader');
+      setRole('reader');
+      return;
+    }
+
+    const metaName =
+      typeof activeUser.user_metadata?.display_name === 'string'
+        ? activeUser.user_metadata.display_name
+        : 'Reader';
+
+    const emailIsAdmin = activeUser.email?.toLowerCase() === CONFIGURED_ADMIN_EMAIL;
+    const appMetaAdmin = activeUser.app_metadata?.role === 'admin';
+
+    try {
+      const { data } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', activeUser.id)
+        .maybeSingle();
+
+      const profileRecord = data as { display_name?: string; role?: string } | null;
+      setDisplayName(profileRecord?.display_name || metaName || 'Reader');
+      const resolvedAdmin =
+        profileRecord?.role === 'admin' || appMetaAdmin || emailIsAdmin;
+      setRole(resolvedAdmin ? 'admin' : 'reader');
+    } catch {
+      setDisplayName(metaName || 'Reader');
+      setRole(appMetaAdmin || emailIsAdmin ? 'admin' : 'reader');
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    supabase.auth.getSession().then(({ data: { session: initialSession } }) => {
+      if (!active) return;
+      setSession(initialSession);
+      const nextUser = initialSession?.user ?? null;
+      setUser(nextUser);
+      loadProfile(nextUser).finally(() => {
+        if (active) setLoading(false);
+      });
+    });
+
+    const {
+      data: { subscription }
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (!active) return;
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsPasswordRecovery(true);
+      }
+      setSession(nextSession);
+      const nextUser = nextSession?.user ?? null;
+      setUser(nextUser);
+      void loadProfile(nextUser);
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, [loadProfile]);
+
+  const refreshProfile = useCallback(async () => {
+    await loadProfile(user);
+  }, [loadProfile, user]);
+
+  const signOut = useCallback(async () => {
+    const { error } = await supabase.auth.signOut();
+    return { error: error ? new Error(error.message) : null };
+  }, []);
+
+  const clearPasswordRecovery = useCallback(() => {
+    setIsPasswordRecovery(false);
+  }, []);
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        session,
+        displayName,
+        role,
+        isAdmin: role === 'admin',
+        loading,
+        isPasswordRecovery,
+        clearPasswordRecovery,
+        refreshProfile,
+        signOut
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used within AuthProvider');
+  return ctx;
+}

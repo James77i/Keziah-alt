@@ -1,0 +1,96 @@
+import { lazy, Suspense, useEffect } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { ThemeProvider } from './context/ThemeContext';
+import { AuthProvider } from './context/AuthContext';
+import { Layout } from './components/Layout';
+import { HomePage } from './pages/HomePage';
+
+const LibraryPage = lazy(() =>
+  import('./pages/LibraryPage').then((m) => ({ default: m.LibraryPage }))
+);
+const BookDetailPage = lazy(() =>
+  import('./pages/BookDetailPage').then((m) => ({ default: m.BookDetailPage }))
+);
+const ReadingRoomPage = lazy(() =>
+  import('./pages/ReadingRoomPage').then((m) => ({ default: m.ReadingRoomPage }))
+);
+const PoetryPage = lazy(() =>
+  import('./pages/PoetryPage').then((m) => ({ default: m.PoetryPage }))
+);
+const LensPage = lazy(() =>
+  import('./pages/LensPage').then((m) => ({ default: m.LensPage }))
+);
+const AboutPage = lazy(() =>
+  import('./pages/AboutPage').then((m) => ({ default: m.AboutPage }))
+);
+const DedicationPage = lazy(() =>
+  import('./pages/DedicationPage').then((m) => ({ default: m.DedicationPage }))
+);
+const AccountPage = lazy(() =>
+  import('./pages/AccountPage').then((m) => ({ default: m.AccountPage }))
+);
+const AdminDashboardPage = lazy(() =>
+  import('./pages/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage }))
+);
+
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [pathname]);
+  return null;
+}
+
+function RouteFallback() {
+  return (
+    <div className="max-w-[900px] mx-auto px-5 py-24 text-center text-sm text-[#6f6a62] dark:text-[#b9b2a7]">
+      Turning the page…
+    </div>
+  );
+}
+
+export function App() {
+  return (
+    <ThemeProvider>
+      <AuthProvider>
+        <BrowserRouter>
+          <ScrollToTop />
+          <Layout>
+            <Suspense fallback={<RouteFallback />}>
+              <Routes>
+                <Route path="/" element={<HomePage />} />
+                <Route path="/library" element={<LibraryPage />} />
+                <Route path="/books/:slug" element={<BookDetailPage />} />
+                <Route path="/read/:bookSlug/:chapterSlug" element={<ReadingRoomPage />} />
+                <Route path="/poetry" element={<PoetryPage />} />
+                <Route path="/lens" element={<LensPage />} />
+                <Route path="/about" element={<AboutPage />} />
+                <Route path="/dedication" element={<DedicationPage />} />
+                <Route path="/account" element={<AccountPage />} />
+                <Route path="/admin" element={<AdminDashboardPage />} />
+                {/* Legacy HTML route redirects for bookmarks/links */}
+                <Route path="/index.html" element={<Navigate to="/" replace />} />
+                <Route path="/library.html" element={<Navigate to="/library" replace />} />
+                <Route path="/poetry.html" element={<Navigate to="/poetry" replace />} />
+                <Route path="/through-my-lens.html" element={<Navigate to="/lens" replace />} />
+                <Route path="/about.html" element={<Navigate to="/about" replace />} />
+                <Route path="/dedication.html" element={<Navigate to="/dedication" replace />} />
+                <Route path="/account.html" element={<Navigate to="/account" replace />} />
+                <Route path="/crimson-trails.html" element={<Navigate to="/books/crimson-trails" replace />} />
+                <Route path="/broken-hearts.html" element={<Navigate to="/books/broken-hearts" replace />} />
+                <Route path="/deadly-alliance.html" element={<Navigate to="/books/deadly-alliance" replace />} />
+                <Route path="/reading-room.html" element={<Navigate to="/read/crimson-trails/chapter-1" replace />} />
+                <Route path="/chapter-1.html" element={<Navigate to="/read/crimson-trails/chapter-1" replace />} />
+                <Route path="/chapter-2.html" element={<Navigate to="/read/crimson-trails/chapter-2" replace />} />
+                <Route path="/chapter-3.html" element={<Navigate to="/read/crimson-trails/chapter-3" replace />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </Suspense>
+          </Layout>
+        </BrowserRouter>
+      </AuthProvider>
+    </ThemeProvider>
+  );
+}
+
+export default App;

@@ -1,0 +1,808 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  FileText,
+  Layers,
+  Lock,
+  Plus,
+  RefreshCw,
+  Shield,
+  Trash2,
+  Users
+} from 'lucide-react';
+import { BOOKS, PHOTO_ALBUMS, POEMS } from '../data/catalog';
+import { supabase, type RemoteChapterRow } from '../lib/supabase';
+import { useAuth } from '../context/AuthContext';
+
+interface RemoteBookRow {
+  id: string;
+  slug: string;
+  title: string;
+  publication_status: string;
+}
+
+interface ReaderProfileRow {
+  id: string;
+  display_name?: string | null;
+  role?: string | null;
+  created_at?: string | null;
+}
+
+type AdminTab = 'overview' | 'books' | 'chapters' | 'readers';
+
+export function AdminDashboardPage() {
+  const { user, isAdmin, loading: authLoading } = useAuth();
+
+  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const [remoteBooks, setRemoteBooks] = useState<RemoteBookRow[]>([]);
+  const [remoteChapters, setRemoteChapters] = useState<RemoteChapterRow[]>([]);
+  const [profiles, setProfiles] = useState<ReaderProfileRow[]>([]);
+  const [dataLoading, setDataLoading] = useState(false);
+  const [statusBanner, setStatusBanner] = useState<{ text: string; isError: boolean } | null>(null);
+
+  // Create chapter form state
+  const [selectedBookId, setSelectedBookId] = useState('');
+  const [chapterNumber, setChapterNumber] = useState('1');
+  const [chapterSlug, setChapterSlug] = useState('');
+  const [chapterTitle, setChapterTitle] = useState('');
+  const [chapterContent, setChapterContent] = useState('');
+  const [chapterAccess, setChapterAccess] = useState<'free' | 'premium'>('free');
+  const [chapterPubStatus, setChapterPubStatus] = useState<'published_public' | 'draft'>(
+    'published_public'
+  );
+  const [savingChapter, setSavingChapter] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [busyBookSlug, setBusyBookSlug] = useState<string | null>(null);
+
+  const loadAdminData = useCallback(async () => {
+    if (!user || !isAdmin) return;
+    setDataLoading(true);
+    setStatusBanner(null);
+
+    const [booksRes, chaptersRes, profilesRes] = await Promise.all([
+      supabase.from('books').select('id, slug, title, publication_status').order('title'),
+      supabase
+        .from('chapters')
+        .select('id, chapter_number, slug, title, content, access_level, publication_status, book_id')
+        .order('chapter_number', { ascending: true }),
+      supabase.from('profiles').select('*').limit(100)
+    ]);
+
+    const errors: string[] = [];
+    if (booksRes.error) errors.push(`Books: ${booksRes.error.message}`);
+    if (chaptersRes.error) errors.push(`Chapters: ${chaptersRes.error.message}`);
+    if (profilesRes.error) errors.push(`Readers: ${profilesRes.error.message}`);
+
+    const fetchedBooks = (booksRes.data as RemoteBookRow[] | null) || [];
+    setRemoteBooks(fetchedBooks);
+    setRemoteChapters((chaptersRes.data as RemoteChapterRow[] | null) || []);
+    setProfiles((profilesRes.data as ReaderProfileRow[] | null) || []);
+
+    setSelectedBookId((prev) => prev || fetchedBooks[0]?.id || '');
+
+    if (errors.length > 0) {
+      setStatusBanner({ text: errors.join(' · '), isError: true });
+    }
+    setDataLoading(false);
+  }, [isAdmin, user]);
+
+  useEffect(() => {
+    if (!user || !isAdmin) return;
+    const run = async () => {
+      await loadAdminData();
+    };
+    void run();
+  }, [isAdmin, loadAdminData, user]);
+
+  const staticChaptersCount = useMemo(
+    () => BOOKS.reduce((sum, b) => sum + b.chapters.length, 0),
+    []
+  );
+
+  const bookTitleById = useMemo(() => {
+    const map = new Map<string, string>();
+    remoteBooks.forEach((b) => map.set(b.id, b.title));
+    return map;
+  }, [remoteBooks]);
+
+  async function handleSyncOrToggleBook(bookSlug: string, bookTitle: string, currentRow?: RemoteBookRow) {
+    setBusyBookSlug(bookSlug);
+    setStatusBanner(null);
+
+    if (!currentRow) {
+      const { data, error } = await supabase
+        .from('books')
+        .insert({
+          slug: bookSlug,
+          title: bookTitle,
+          publication_status: 'published'
+        })
+        .select('id, slug, title, publication_status')
+        .single();
+
+      if (error) {
+        setStatusBanner({ text: error.message, isError: true });
+      } else if (data) {
+        setRemoteBooks((prev) => [...prev, data as RemoteBookRow]);
+        setSelectedBookId((prev) => prev || (data as RemoteBookRow).id);
+        setStatusBanner({ text: `Synced "${bookTitle}" to Supabase.`, isError: false });
+      }
+    } else {
+      const nextStatus =
+        currentRow.publication_status === 'published' ? 'draft' : 'published';
+      const { error } = await supabase
+        .from('books')
+        .update({ publication_status: nextStatus })
+        .eq('id', currentRow.id);
+
+      if (error) {
+        setStatusBanner({ text: error.message, isError: true });
+      } else {
+        setRemoteBooks((prev) =>
+          prev.map((row) =>
+            row.id === currentRow.id ? { ...row, publication_status: nextStatus } : row
+          )
+        );
+        setStatusBanner({
+          text: `"${bookTitle}" marked as ${nextStatus}.`,
+          isError: false
+        });
+      }
+    }
+
+    setBusyBookSlug(null);
+  }
+
+  async function handleCreateChapter(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedBookId) {
+      setStatusBanner({
+        text: 'Sync a book to the catalog first so you can attach chapters to it.',
+        isError: true
+      });
+      return;
+    }
+
+    const parsedNumber = Number(chapterNumber);
+    if (!Number.isFinite(parsedNumber) || parsedNumber < 1) {
+      setStatusBanner({ text: 'Chapter number must be 1 or greater.', isError: true });
+      return;
+    }
+
+    const cleanTitle = chapterTitle.trim();
+    const cleanSlug = (chapterSlug.trim() || `chapter-${parsedNumber}`)
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+
+    if (!cleanTitle || !cleanSlug || !chapterContent.trim()) {
+      setStatusBanner({
+        text: 'Please provide a chapter title, slug, and chapter content.',
+        isError: true
+      });
+      return;
+    }
+
+    setSavingChapter(true);
+    setStatusBanner(null);
+
+    const { data, error } = await supabase
+      .from('chapters')
+      .insert({
+        book_id: selectedBookId,
+        chapter_number: parsedNumber,
+        slug: cleanSlug,
+        title: cleanTitle,
+        content: chapterContent.trim(),
+        access_level: chapterAccess,
+        publication_status: chapterPubStatus
+      })
+      .select('id, chapter_number, slug, title, content, access_level, publication_status, book_id')
+      .single();
+
+    if (error) {
+      setStatusBanner({ text: error.message, isError: true });
+    } else if (data) {
+      setRemoteChapters((prev) =>
+        [...prev, data as RemoteChapterRow].sort((a, b) => a.chapter_number - b.chapter_number)
+      );
+      setChapterNumber(String(parsedNumber + 1));
+      setChapterSlug('');
+      setChapterTitle('');
+      setChapterContent('');
+      setStatusBanner({
+        text: `Chapter ${parsedNumber}: "${cleanTitle}" saved.`,
+        isError: false
+      });
+    }
+
+    setSavingChapter(false);
+  }
+
+  async function handleToggleChapterPub(chapter: RemoteChapterRow) {
+    const nextStatus =
+      chapter.publication_status === 'published_public' ? 'draft' : 'published_public';
+    const { error } = await supabase
+      .from('chapters')
+      .update({ publication_status: nextStatus })
+      .eq('id', chapter.id);
+
+    if (error) {
+      setStatusBanner({ text: error.message, isError: true });
+    } else {
+      setRemoteChapters((prev) =>
+        prev.map((c) => (c.id === chapter.id ? { ...c, publication_status: nextStatus } : c))
+      );
+    }
+  }
+
+  async function handleToggleChapterAccess(chapter: RemoteChapterRow) {
+    const nextAccess = chapter.access_level === 'free' ? 'premium' : 'free';
+    const { error } = await supabase
+      .from('chapters')
+      .update({ access_level: nextAccess })
+      .eq('id', chapter.id);
+
+    if (error) {
+      setStatusBanner({ text: error.message, isError: true });
+    } else {
+      setRemoteChapters((prev) =>
+        prev.map((c) => (c.id === chapter.id ? { ...c, access_level: nextAccess } : c))
+      );
+    }
+  }
+
+  async function handleDeleteChapter(id: string) {
+    const { error } = await supabase.from('chapters').delete().eq('id', id);
+    if (error) {
+      setStatusBanner({ text: error.message, isError: true });
+    } else {
+      setRemoteChapters((prev) => prev.filter((c) => c.id !== id));
+      setConfirmDeleteId(null);
+      setStatusBanner({ text: 'Chapter deleted.', isError: false });
+    }
+  }
+
+  if (authLoading) {
+    return (
+      <div className="max-w-[900px] mx-auto px-5 sm:px-8 py-16">
+        <div className="rounded-3xl bg-white/85 dark:bg-[#121212]/85 backdrop-blur-xl border border-black/[0.06] dark:border-white/[0.08] p-10 text-center text-sm text-[#6f6a62] dark:text-white/60">
+          Verifying administrator access…
+        </div>
+      </div>
+    );
+  }
+
+  if (!user || !isAdmin) {
+    return (
+      <div className="max-w-[680px] mx-auto px-5 sm:px-8 py-14 sm:py-20">
+        <div className="animate-enter rounded-3xl bg-white/85 dark:bg-[#121212]/85 backdrop-blur-xl border border-black/[0.06] dark:border-white/[0.08] p-8 sm:p-12 text-center shadow-sm">
+          <div className="w-12 h-12 rounded-2xl bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white flex items-center justify-center mx-auto mb-5">
+            <Lock className="w-5 h-5" />
+          </div>
+          <p className="text-xs font-medium tracking-[0.2em] uppercase text-[#6f6a62] dark:text-white/55">
+            Administration
+          </p>
+          <h1 className="mt-2 font-serif text-3xl sm:text-5xl font-medium text-[#111111] dark:text-white">
+            Website Admin Access Restricted
+          </h1>
+          <p className="mt-4 text-sm leading-relaxed text-[#5c564e] dark:text-white/65 max-w-md mx-auto">
+            {user
+              ? 'This workspace is reserved for website administrators. Return to your User Dashboard to manage your reading shelf and bookmarks.'
+              : 'Please sign in with an administrator account to access the Website Admin Dashboard.'}
+          </p>
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            <Link
+              to="/account"
+              className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-xs font-semibold bg-[#111111] text-white dark:bg-white dark:text-black hover:opacity-90 transition-all active:scale-95"
+            >
+              <span>{user ? 'Open User Dashboard' : 'Sign In'}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+            <Link
+              to="/"
+              className="rounded-full px-5 py-3 text-xs font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white hover:bg-black/[0.09] dark:hover:bg-white/[0.14] transition-all"
+            >
+              Back to Home
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-[1160px] mx-auto px-5 sm:px-8 py-10 sm:py-12 space-y-8">
+      {/* Header */}
+      <header className="animate-enter flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <div className="inline-flex items-center gap-2 text-xs font-medium tracking-[0.18em] uppercase text-[#6f6a62] dark:text-white/55">
+            <Shield className="w-3.5 h-3.5" />
+            <span>Website Control Center</span>
+          </div>
+          <h1 className="mt-2 font-serif text-4xl sm:text-5xl font-medium text-[#111111] dark:text-white">
+            Website Admin Dashboard
+          </h1>
+          <p className="mt-1.5 text-sm text-[#5c564e] dark:text-white/65">
+            Manage stories, live chapters, publication status, and reader access across Luminous Ink.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => void loadAdminData()}
+            disabled={dataLoading}
+            className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white hover:bg-black/[0.09] dark:hover:bg-white/[0.14] transition-all cursor-pointer disabled:opacity-60"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${dataLoading ? 'animate-spin' : ''}`} />
+            <span>Refresh</span>
+          </button>
+          <Link
+            to="/account"
+            className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold bg-[#111111] text-white dark:bg-white dark:text-black hover:opacity-90 transition-all"
+          >
+            <span>User Dashboard</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      </header>
+
+      {statusBanner && (
+        <div
+          role="status"
+          className={`rounded-2xl px-4 py-3 text-xs font-medium ${
+            statusBanner.isError
+              ? 'bg-red-500/10 text-[#9b3d35] dark:text-[#f0c1b9]'
+              : 'bg-white/90 dark:bg-[#121212]/90 border border-black/[0.06] dark:border-white/[0.08] text-[#111111] dark:text-white'
+          }`}
+        >
+          {statusBanner.text}
+        </div>
+      )}
+
+      {/* Navigation Tabs */}
+      <div
+        role="tablist"
+        aria-label="Admin sections"
+        className="animate-enter-1 inline-flex flex-wrap items-center gap-1 p-1 rounded-full bg-black/[0.05] dark:bg-white/[0.08] backdrop-blur-md"
+      >
+        {(
+          [
+            { id: 'overview', label: 'Overview', icon: Layers },
+            { id: 'books', label: 'Books Catalog', icon: BookOpen },
+            { id: 'chapters', label: 'Chapter Publisher', icon: FileText },
+            { id: 'readers', label: 'Readers & Access', icon: Users }
+          ] as const
+        ).map((tab) => {
+          const Icon = tab.icon;
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setActiveTab(tab.id)}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium transition-all cursor-pointer ${
+                active
+                  ? 'bg-white dark:bg-white text-[#111111] dark:text-black shadow-sm'
+                  : 'text-[#6f6a62] dark:text-white/65 hover:text-[#111111] dark:hover:text-white'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Overview Stats */}
+      {activeTab === 'overview' && (
+        <div className="animate-enter-2 space-y-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {[
+              { label: 'Catalog Books', value: BOOKS.length, sub: `${remoteBooks.length} synced in DB` },
+              {
+                label: 'Published Chapters',
+                value: staticChaptersCount + remoteChapters.length,
+                sub: `${remoteChapters.length} live chapters`
+              },
+              { label: 'Reader Profiles', value: profiles.length, sub: 'Registered accounts' },
+              {
+                label: 'Creative Works',
+                value: POEMS.length + PHOTO_ALBUMS.length,
+                sub: `${POEMS.length} poems · ${PHOTO_ALBUMS.length} albums`
+              }
+            ].map((stat) => (
+              <div
+                key={stat.label}
+                className="rounded-3xl bg-white/85 dark:bg-[#121212]/85 backdrop-blur-xl border border-black/[0.06] dark:border-white/[0.08] p-5 sm:p-6"
+              >
+                <p className="text-xs font-medium text-[#6f6a62] dark:text-white/55">{stat.label}</p>
+                <p className="mt-2 text-3xl font-bold tabular-nums text-[#111111] dark:text-white">
+                  {stat.value}
+                </p>
+                <p className="mt-1 text-xs text-[#6f6a62] dark:text-white/55">{stat.sub}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="rounded-3xl bg-white/85 dark:bg-[#121212]/85 backdrop-blur-xl border border-black/[0.06] dark:border-white/[0.08] p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-4">
+              <div className="w-11 h-11 rounded-2xl bg-black/[0.05] dark:bg-white/[0.1] text-[#111111] dark:text-white flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
+                  Reader Account Gate Active
+                </h2>
+                <p className="mt-1 text-sm text-[#5c564e] dark:text-white/65">
+                  All book chapters and the Reading Room strictly require a signed-in reader account.
+                  Guests can browse titles and summaries, then sign in or register to unlock chapters.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab('chapters')}
+              className="rounded-full px-5 py-2.5 text-xs font-semibold bg-[#111111] text-white dark:bg-white dark:text-black shrink-0 cursor-pointer hover:opacity-90 transition-all"
+            >
+              Manage Chapters
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Books Catalog Management */}
+      {activeTab === 'books' && (
+        <section className="animate-enter-2 space-y-4">
+          {BOOKS.map((book) => {
+            const remote = remoteBooks.find((r) => r.slug === book.slug);
+            const busy = busyBookSlug === book.slug;
+
+            return (
+              <article
+                key={book.slug}
+                className="rounded-3xl bg-white/85 dark:bg-[#121212]/85 backdrop-blur-xl border border-black/[0.06] dark:border-white/[0.08] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5"
+              >
+                <div className="flex items-center gap-4 min-w-0">
+                  <img
+                    src={book.cover}
+                    alt={`${book.title} cover`}
+                    className="w-14 aspect-[2/3] rounded-xl object-cover shrink-0 shadow-sm"
+                  />
+                  <div className="min-w-0">
+                    <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white truncate">
+                      {book.title}
+                    </h2>
+                    <p className="text-xs text-[#6f6a62] dark:text-white/55">
+                      {book.genres.join(' · ')} · {book.statusLabel}
+                    </p>
+                    <p className="mt-1 text-xs text-[#5c564e] dark:text-white/70">
+                      Database record:{' '}
+                      <span className="font-medium text-[#111111] dark:text-white">
+                        {remote ? remote.publication_status : 'Not synced yet'}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                  <Link
+                    to={`/books/${book.slug}`}
+                    className="rounded-full px-4 py-2 text-xs font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white hover:bg-black/[0.09] dark:hover:bg-white/[0.14] transition-colors"
+                  >
+                    View Page
+                  </Link>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleSyncOrToggleBook(book.slug, book.title, remote)}
+                    className="rounded-full px-4 py-2 text-xs font-semibold bg-[#111111] text-white dark:bg-white dark:text-black hover:opacity-90 transition-all cursor-pointer disabled:opacity-60"
+                  >
+                    {!remote
+                      ? 'Sync to Database'
+                      : remote.publication_status === 'published'
+                        ? 'Set as Draft'
+                        : 'Publish Book'}
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </section>
+      )}
+
+      {/* Chapter Publisher */}
+      {activeTab === 'chapters' && (
+        <div className="animate-enter-2 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <section className="lg:col-span-5 rounded-3xl bg-white/85 dark:bg-[#121212]/85 backdrop-blur-xl border border-black/[0.06] dark:border-white/[0.08] p-6 sm:p-7">
+            <div className="flex items-center gap-2 mb-4">
+              <Plus className="w-4 h-4 text-[#111111] dark:text-white" />
+              <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
+                Publish New Chapter
+              </h2>
+            </div>
+
+            <form onSubmit={handleCreateChapter} className="space-y-4">
+              <div>
+                <label
+                  htmlFor="adminBookSelect"
+                  className="block text-xs font-medium text-[#5c564e] dark:text-white/70 mb-1.5"
+                >
+                  Target Book
+                </label>
+                <select
+                  id="adminBookSelect"
+                  value={selectedBookId}
+                  onChange={(e) => setSelectedBookId(e.target.value)}
+                  className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none focus:ring-2 focus:ring-black/15 dark:focus:ring-white/25"
+                >
+                  {remoteBooks.length === 0 ? (
+                    <option value="">No synced books yet</option>
+                  ) : (
+                    remoteBooks.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.title}
+                      </option>
+                    ))
+                  )}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="chapterNum"
+                    className="block text-xs font-medium text-[#5c564e] dark:text-white/70 mb-1.5"
+                  >
+                    Chapter #
+                  </label>
+                  <input
+                    id="chapterNum"
+                    type="number"
+                    min={1}
+                    value={chapterNumber}
+                    onChange={(e) => setChapterNumber(e.target.value)}
+                    className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="chapterSlugInput"
+                    className="block text-xs font-medium text-[#5c564e] dark:text-white/70 mb-1.5"
+                  >
+                    URL Slug
+                  </label>
+                  <input
+                    id="chapterSlugInput"
+                    type="text"
+                    value={chapterSlug}
+                    onChange={(e) => setChapterSlug(e.target.value)}
+                    placeholder={`chapter-${chapterNumber || '1'}`}
+                    className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="chapterTitleInput"
+                  className="block text-xs font-medium text-[#5c564e] dark:text-white/70 mb-1.5"
+                >
+                  Chapter Title
+                </label>
+                <input
+                  id="chapterTitleInput"
+                  type="text"
+                  required
+                  value={chapterTitle}
+                  onChange={(e) => setChapterTitle(e.target.value)}
+                  placeholder="Enter chapter title"
+                  className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="chapterAccessSelect"
+                    className="block text-xs font-medium text-[#5c564e] dark:text-white/70 mb-1.5"
+                  >
+                    Reader Tier
+                  </label>
+                  <select
+                    id="chapterAccessSelect"
+                    value={chapterAccess}
+                    onChange={(e) => setChapterAccess(e.target.value as 'free' | 'premium')}
+                    className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none"
+                  >
+                    <option value="free">Reader Account (Free)</option>
+                    <option value="premium">Premium Reserved</option>
+                  </select>
+                </div>
+                <div>
+                  <label
+                    htmlFor="chapterStatusSelect"
+                    className="block text-xs font-medium text-[#5c564e] dark:text-white/70 mb-1.5"
+                  >
+                    Visibility
+                  </label>
+                  <select
+                    id="chapterStatusSelect"
+                    value={chapterPubStatus}
+                    onChange={(e) =>
+                      setChapterPubStatus(e.target.value as 'published_public' | 'draft')
+                    }
+                    className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none"
+                  >
+                    <option value="published_public">Published</option>
+                    <option value="draft">Draft</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="chapterContentInput"
+                  className="block text-xs font-medium text-[#5c564e] dark:text-white/70 mb-1.5"
+                >
+                  Story Text (separate paragraphs with a blank line)
+                </label>
+                <textarea
+                  id="chapterContentInput"
+                  rows={7}
+                  required
+                  value={chapterContent}
+                  onChange={(e) => setChapterContent(e.target.value)}
+                  placeholder="Write or paste the chapter prose here..."
+                  className="w-full rounded-2xl px-4 py-3 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={savingChapter}
+                className="w-full rounded-full py-3 text-xs font-semibold bg-[#111111] text-white dark:bg-white dark:text-black hover:opacity-90 transition-all cursor-pointer disabled:opacity-60"
+              >
+                {savingChapter ? 'Saving Chapter…' : 'Save & Publish Chapter'}
+              </button>
+            </form>
+          </section>
+
+          <section className="lg:col-span-7 space-y-4">
+            <div className="rounded-3xl bg-white/85 dark:bg-[#121212]/85 backdrop-blur-xl border border-black/[0.06] dark:border-white/[0.08] p-6 sm:p-7">
+              <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
+                Database Chapters ({remoteChapters.length})
+              </h2>
+              <p className="mt-1 text-xs text-[#6f6a62] dark:text-white/55">
+                Live chapters stored in Supabase and served inside the Reading Room.
+              </p>
+
+              {remoteChapters.length === 0 ? (
+                <p className="mt-6 text-sm text-[#6f6a62] dark:text-white/60">
+                  No database chapters found yet.
+                </p>
+              ) : (
+                <div className="mt-5 space-y-3">
+                  {remoteChapters.map((ch) => (
+                    <article
+                      key={ch.id}
+                      className="rounded-2xl bg-black/[0.03] dark:bg-white/[0.05] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-medium text-[#6f6a62] dark:text-white/55">
+                          {bookTitleById.get(ch.book_id) || 'Book'} · Chapter {ch.chapter_number}
+                        </p>
+                        <h3 className="font-serif text-xl font-medium text-[#111111] dark:text-white truncate">
+                          {ch.title}
+                        </h3>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleChapterPub(ch)}
+                          className={`rounded-full px-3 py-1 text-xs font-medium cursor-pointer transition-colors ${
+                            ch.publication_status === 'published_public'
+                              ? 'bg-[#111111] text-white dark:bg-white dark:text-black'
+                              : 'bg-black/[0.06] dark:bg-white/[0.1] text-[#6f6a62] dark:text-white/70'
+                          }`}
+                        >
+                          {ch.publication_status === 'published_public' ? 'Published' : 'Draft'}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleChapterAccess(ch)}
+                          className="rounded-full px-3 py-1 text-xs font-medium bg-black/[0.06] dark:bg-white/[0.1] text-[#111111] dark:text-white cursor-pointer"
+                        >
+                          {ch.access_level === 'free' ? 'Free Tier' : 'Premium'}
+                        </button>
+
+                        {confirmDeleteId === ch.id ? (
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteChapter(ch.id)}
+                              className="rounded-full px-3 py-1 text-xs font-semibold bg-red-600 text-white cursor-pointer"
+                            >
+                              Confirm
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(null)}
+                              className="rounded-full px-2.5 py-1 text-xs text-[#6f6a62] dark:text-white/60 cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(ch.id)}
+                            aria-label={`Delete ${ch.title}`}
+                            className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[#9b3d35] dark:text-[#f0c1b9] hover:bg-red-500/10 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* Readers & Access */}
+      {activeTab === 'readers' && (
+        <section className="animate-enter-2 rounded-3xl bg-white/85 dark:bg-[#121212]/85 backdrop-blur-xl border border-black/[0.06] dark:border-white/[0.08] p-6 sm:p-8">
+          <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
+            <div>
+              <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
+                Registered Reader Accounts ({profiles.length})
+              </h2>
+              <p className="mt-1 text-xs text-[#6f6a62] dark:text-white/55">
+                Every reader signs in with an account before opening any chapter.
+              </p>
+            </div>
+          </div>
+
+          {profiles.length === 0 ? (
+            <p className="text-sm text-[#6f6a62] dark:text-white/60">
+              No reader profiles returned by your current access policy.
+            </p>
+          ) : (
+            <div className="divide-y divide-black/[0.06] dark:divide-white/[0.07]">
+              {profiles.map((profile) => (
+                <div
+                  key={profile.id}
+                  className="py-3.5 first:pt-1 last:pb-1 flex items-center justify-between gap-4"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-[#111111] dark:text-white truncate">
+                      {profile.display_name || 'Reader'}
+                    </p>
+                    <p className="text-xs text-[#6f6a62] dark:text-white/55 font-mono truncate">
+                      {profile.id}
+                    </p>
+                  </div>
+                  <span className="rounded-full px-3 py-1 text-[11px] font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white capitalize shrink-0">
+                    {profile.role || 'reader'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
