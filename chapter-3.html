@@ -1,0 +1,836 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The Broken Rhythm | Crimson Trails</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: #0d1216;
+      color: #f5f0e6;
+      font-family: Georgia, serif;
+      line-height: 2;
+    }
+
+    header {
+      padding: 22px 8%;
+      border-bottom: 1px solid #343a3d;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px;
+    }
+
+    header a {
+      color: #e1b373;
+      text-decoration: none;
+      font-size: 12px;
+    }
+
+    .brand {
+      letter-spacing: 3px;
+    }
+
+    main {
+      max-width: 780px;
+      margin: auto;
+      padding: 75px 25px;
+    }
+
+    .chapter-label {
+      color: #e1b373;
+      font-size: 11px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      text-align: center;
+    }
+
+    h1 {
+      font-size: clamp(38px, 7vw, 55px);
+      font-weight: normal;
+      text-align: center;
+      margin: 15px 0 10px;
+    }
+
+    .book-title {
+      text-align: center;
+      color: #aaa49b;
+      font-size: 13px;
+      margin-bottom: 65px;
+    }
+
+    .story p {
+      margin-bottom: 25px;
+      font-size: 17px;
+    }
+
+    .story strong {
+      color: #e1b373;
+    }
+
+    .navigation {
+      margin-top: 75px;
+      padding-top: 30px;
+      border-top: 1px solid #343a3d;
+      display: flex;
+      justify-content: space-between;
+      gap: 15px;
+    }
+
+    .navigation a {
+      color: #e1b373;
+      text-decoration: none;
+      font-size: 13px;
+    }
+
+    footer {
+      text-align: center;
+      padding: 35px 20px;
+      border-top: 1px solid #343a3d;
+      color: #aaa49b;
+      font-size: 12px;
+    }
+
+    @media (max-width: 600px) {
+      main {
+        padding: 50px 23px;
+      }
+
+      .story p {
+        font-size: 16px;
+      }
+    }
+    /* READING ROOM CONTROLS */
+
+.reader-toolbar {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0 auto 45px;
+  padding: 18px;
+  border: 1px solid #343a3d;
+  border-radius: 8px;
+}
+
+.reader-toolbar p {
+  width: 100%;
+  text-align: center;
+  color: #aaa49b;
+  font-size: 11px;
+  letter-spacing: 2px;
+}
+
+.mode-button {
+  padding: 11px 20px;
+  background: transparent;
+  color: #e1b373;
+  border: 1px solid #a17a42;
+  cursor: pointer;
+  font-family: Georgia, serif;
+  font-size: 13px;
+}
+
+.mode-button.active {
+  background: #e1b373;
+  color: #0d1216;
+}
+
+/* HORIZONTAL READING */
+
+body.horizontal-reading main {
+  width: 100%;
+  max-width: 100%;
+  padding: 10px;
+}
+
+body.horizontal-reading .story {
+  width: 100%;
+  height: 75vh;
+  overflow: hidden;
+  position: relative;
+  column-count: auto;
+  column-width: auto;
+  column-gap: 0;
+  padding: 0;
+  touch-action: pan-y;
+}
+
+body.horizontal-reading .story p {
+  break-inside: avoid;
+}
+
+@media (max-width: 600px) {
+  .reader-toolbar {
+    gap: 8px;
+  }
+
+  .mode-button {
+    padding: 10px 14px;
+  }
+
+  body.horizontal-reading .story {
+    height: 75vh;
+  }
+}
+    /* READING BACKGROUND THEMES */
+
+body.theme-midnight {
+  background: #0d1216;
+  color: #f5f0e6;
+}
+
+body.theme-paper {
+  background: #f5f0e6;
+  color: #25221e;
+}
+
+body.theme-sepia {
+  background: #e8dcc5;
+  color: #493b2c;
+}
+
+/* Keep story text readable in every theme */
+
+body.theme-paper .story strong,
+body.theme-sepia .story strong {
+  color: #8a642f;
+}
+  /* READING PROGRESS */
+.reading-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 9999;
+  width: 100%;
+  height: 5px;
+  background: #343a3d;
+  overflow: hidden;
+  margin: 0;
+}
+
+.reading-progress-bar {
+  width: 0%;
+  height: 100%;
+  background: #e1b373;
+  transition: width 0.2s ease;
+}
+  .scene-break {
+  text-align: center;
+  display: block;
+  width: 100%;
+  margin: 40px auto;
+  letter-spacing: 8px;
+  }
+  /* PAGE TURNING CONTROLS */
+
+.page-controls {
+  display: none;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin: 15px 0;
+  padding: 10px;
+}
+
+body.horizontal-reading .page-controls {
+  display: flex;
+}
+
+.page-controls button {
+  background: #e1b373;
+  color: #151c21;
+  border: none;
+  padding: 10px 16px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.page-controls button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+#pageNumber {
+  color: inherit;
+  font-size: 14px;
+}
+    /* CONTENT PROTECTION */
+
+.story {
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+}
+
+.story p {
+  -webkit-user-drag: none;
+}
+  
+    .bookmark-tools { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:10px; margin:-25px auto 35px; padding:14px; border:1px solid #343a3d; border-radius:8px; }
+    .bookmark-tools input { flex:1 1 220px; min-width:0; padding:11px 12px; border:1px solid #a17a42; background:transparent; color:inherit; font:13px Georgia,serif; }
+    .bookmark-tools input::placeholder { color:#aaa49b; }
+    .bookmark-tools button { padding:11px 16px; }
+    #bookmarkStatus { flex-basis:100%; min-height:16px; text-align:center; color:#aaa49b; font:11px Arial,sans-serif; }
+
+  </style>
+</head>
+
+<body data-book-slug="crimson-trails" data-chapter-slug="chapter-3">
+
+  <header>
+  <a href="index.html" class="brand">LUMINOUS INK</a>
+  <a href="crimson-trails.html">Back to Crimson Trails</a>
+  </header>
+
+  <main>
+    <div class="chapter-label">CHAPTER THREE</div>
+    <h1>The Broken Rhythm</h1>
+    <p class="book-title">Crimson Trails · M.L.</p>
+    <div class="reading-progress">
+  <div class="reading-progress-bar" id="progressBar"></div>
+    </div>
+    <div class="reader-toolbar">
+
+  <p>CHOOSE YOUR READING MODE</p>
+
+  <button class="mode-button active" id="verticalBtn">
+    ↓ Vertical
+  </button>
+
+  <button class="mode-button" id="horizontalBtn">
+    → Horizontal
+  </button>
+<button class="mode-button" id="decreaseFont">
+  A−
+</button>
+
+<button class="mode-button" id="increaseFont">
+  A+
+</button>
+      <button class="mode-button" id="midnightBtn">
+  Midnight
+</button>
+
+<button class="mode-button" id="paperBtn">
+  Warm Paper
+</button>
+
+<button class="mode-button" id="sepiaBtn">
+  Soft Sepia
+</button>
+    </div>
+    <div class="bookmark-tools">
+      <input id="bookmarkNote" type="text" maxlength="240" placeholder="Optional private note for this passage" aria-label="Optional private bookmark note">
+      <button class="mode-button" id="bookmarkButton" type="button">Bookmark this spot</button>
+      <span id="bookmarkStatus" role="status" aria-live="polite"></span>
+    </div>
+<div class="page-controls" id="pageControls">
+  <button id="previousPage">← Previous</button>
+  <span id="pageNumber">1 / 1</span>
+  <button id="nextPage">Next →</button>
+</div>
+    
+    <article class="story">
+
+  <p>
+    The interrogation room at the precinct was the antithesis of Tirian's office. Here, the air was heavy with the smell of cheap coffee, stale sweat, and the sharp, metallic tang of fear. Under the harsh, buzzing fluorescent lights, Raphael's usual composure was beginning to fray, though he concealed it behind a jagged smile.
+  </p>
+
+  <p>
+    "A poem, Raphael? Really?" Officer Vance slammed a folder onto the table, leaning in so close that Raphael could smell the mints masking his tobacco breath. "You argue with Mark Thorne in plain sight of fifty people, he turns up dead with a theatrical signature, and you expect us to believe you were just practising your 'artistic expression'?"
+  </p>
+
+  <p>
+    "I am a patron of the arts, Officer Vance, not a butcher," Raphael sneered, though his fingers twitched against the cold metal of the table. "Thorne was a boorish pragmatist. Killing him would imply I found him interesting enough to erase."
+  </p>
+
+  <p>
+    Officer Vance let out a harsh, humourless laugh. "Save the philosophical grandstanding for your therapist. Speaking of Maxwell, he can't shield you here. We found the monowire filament in the alleyway behind the gala. The exact gauge used in Thorne's murder. And your alibi for that specific ten-minute window is a ghost."
+  </p>
+
+  <p>
+    Raphael leaned back, his eyes narrowing. "The city is full of ghosts, Officer Vance. You're just too blind to see the ones pulling the strings."
+  </p>
+
+  <p>
+    Outside the precinct, the shadow known as Arin remained entirely at large, a phantom walking the Sink while the police built a flawless cage around the wrong man. The execution of Mark Thorne had been meticulous, and whoever Arin truly was, he had left behind a narrative that the police were blindly following, completely unaware of the real threat lurking in the city's corners.
+  </p>
+
+  <div class="scene-break">♦️ ♦️ ♦️</div>
+
+  <p>
+    The atmosphere in the Maxwell penthouse was suffocatingly quiet when Tirian returned. He hung his coat with measured precision, smoothing out a microscopic wrinkle on the lapel before turning towards the living area.
+  </p>
+
+  <p>
+    Elara was there, but she wasn't slumped in exhaustion as she had been the night before. She was glowing, her cheeks flushed with an energy Tirian hadn't seen in months. A single sheet of elegant paper lay on the glass coffee table beside her glowing phone.
+  </p>
+
+  <p>
+    "You look... altered," Tirian observed, his voice maintaining its characteristic low-frequency hum. He sat opposite her, his posture perfectly erect.
+  </p>
+
+  <p>
+    "He replied, Tirian," Elara said, a breathless laugh escaping her lips. "The man I wrote the poem for. The one who left me on read for three agonising weeks. He finally reached out. He asked me out on a date tonight."
+  </p>
+
+  <p>
+    Tirian's hand paused, hovering an inch above his knee before settling down. A rare, complicated knot tightened in his chest. It wasn't jealousy in the conventional human sense. Tirian viewed emotions as clinical data, but this was a profound, jarring dissonance.
+  </p>
+
+  <p>
+    "A sudden shift in behaviour usually indicates a change in external variables," Tirian said smoothly, masking a sharp spike of analytical concern running through his mind. "A man who ignores a gesture of vulnerability for weeks, only to abruptly capitalise on it, is driven by utility, not affection. Who is he, Elara?"
+  </p>
+
+  <p>
+    Elara smiled, picking up her phone and staring at the screen with an expression that made Tirian's internal pulse quicken with protective curiosity.
+  </p>
+
+  <p>
+    "You probably know him, actually. Or at least, you've crossed paths. His name is Officer Vance."
+  </p>
+
+  <p>
+    The sterile air in the penthouse suddenly felt heavy, like the atmosphere before a lightning strike.
+  </p>
+
+  <p>
+    Officer Vance. The bulldog detective currently trying to pin Arin's masterpiece on Raphael. The man who had barged into Tirian's office hours earlier, demanding answers.
+  </p>
+
+  <p>
+    "An interesting choice," Tirian murmured, his expression a flawless mask of mild, sibling-like concern. "Men of the law tend to have very rigid, volatile psychological profiles. Are you certain you want to invite that kind of chaos into your space?"
+  </p>
+
+  <p>
+    "Chaos is exactly what I need right now," Elara said, standing up to prepare for the evening, completely missing the dark, analytical depth in her brother's eyes. "A little danger keeps the system alive, right?"
+  </p>
+
+  <p>
+    As she left the room, Tirian remained completely still. Officer Vance was stepping directly into their family's orbit, bringing the volatile tension of the Thorne murder investigation straight to their doorstep.
+  </p>
+
+  <div class="scene-break">♦️ ♦️ ♦️</div>
+
+  <p>
+    An hour later, Tirian stood in the lobby of the central precinct. He was the picture of professional concern, a distinguished therapist checking on the welfare of a high-profile client.
+  </p>
+
+  <p>
+    When Officer Vance walked out of the interrogation room, loosening his tie, he stopped dead in his tracks upon seeing Tirian.
+  </p>
+
+  <p>
+    "Maxwell," Officer Vance grunted, crossing his arms. "If you're here to post bail for your boy, save your breath. He's staying the night."
+  </p>
+
+  <p>
+    "I am not here as legal counsel, Officer Vance," Tirian replied, stepping forward with a calm, stabilising presence that seemed to quiet the chaotic energy of the lobby. "I am here out of professional duty. Raphael's psychological state is fragile. Under intense duress, his mind may manufacture false compliance simply to escape the stimulus of interrogation."
+  </p>
+
+  <p>
+    Officer Vance scoffed, but Tirian's calm tone held his attention.
+  </p>
+
+  <p>
+    "Are you profiling your own patient for me?"
+  </p>
+
+  <p>
+    "I am profiling the human mind," Tirian said, his eyes locking onto Officer Vance's with a chilling, clinical intensity. "The person who killed Mark Thorne, this Arin, is not a man who breaks under bright lights. He is a ghost of pure efficiency. He doesn't act out of anger or petty arguments like Raphael. He acts out of cold, geometric necessity. He leaves a signature because he views his actions as art, and an artist never allows someone else to take credit for his masterpiece indefinitely."
+  </p>
+
+  <p>
+    Officer Vance stared at Tirian, a faint shiver running down his spine that he couldn't quite explain. The therapist's analysis was terrifyingly accurate, yet completely detached.
+  </p>
+
+  <p>
+    "You sound like you admire him," Officer Vance muttered, narrowing his eyes.
+  </p>
+
+  <p>
+    "I understand human behaviour," Tirian corrected smoothly, a polite, vacant smile touching his lips. "And as a professional, I am advising you that keeping Raphael here is chasing a shadow. You are looking for a loud man, Officer Vance. You should be looking for the quietest room in the city."
+  </p>
+
+  <p>
+    Officer Vance's phone buzzed in his pocket. He glanced down, his expression softening slightly as he saw the notification. He looked back up at Tirian, clearing his throat.
+  </p>
+
+  <p>
+    "Right. Well, the quiet rooms don't leave filaments in the alley. I have a prior engagement tonight, Maxwell. We'll handle your patient by the book."
+  </p>
+
+  <p>
+    "Of course," Tirian said, stepping back and offering a polite nod. "Enjoy your evening, Officer Vance. I hope your date provides the... breakthrough you're looking for."
+  </p>
+
+  <p>
+    As Officer Vance turned and walked away, adjusting his jacket for his meeting with Elara, Tirian watched him go. The detective thought he was hunting a killer, and thought he was courting a beautiful woman. In reality, he was walking straight into a dangerous web where the lines between the law, the therapist, and the elusive killer Arin were about to become terrifyingly blurred.
+  </p>
+
+    </article>
+
+    <div class="navigation">
+  <a href="chapter-2.html">← Previous Chapter</a>
+
+  <span>Chapter 3 of Crimson Trails</span>
+
+  <a href="crimson-trails.html">Book details</a>
+    </div>
+
+  </main>
+
+  <footer>
+    © 2026 Luminous Ink · M.L.
+    <p>Silence, Put Into Words.</p>
+  </footer>
+
+<script>
+const progressBar = document.getElementById("progressBar");
+const story = document.querySelector(".story");
+
+const verticalBtn = document.getElementById("verticalBtn");
+const horizontalBtn = document.getElementById("horizontalBtn");
+
+const previousPageBtn = document.getElementById("previousPage");
+const nextPageBtn = document.getElementById("nextPage");
+const pageNumber = document.getElementById("pageNumber");
+
+const readerParagraphs = Array.from(story.querySelectorAll("p"));
+readerParagraphs.forEach((p, index) => { p.dataset.readerPosition = String(index); });
+const originalStoryChildren = Array.from(story.children);
+
+let pages = [];
+let currentPage = 0;
+
+function updateReadingProgress() {
+  if (document.body.classList.contains("horizontal-reading")) {
+    const progress = pages.length > 1
+      ? (currentPage / (pages.length - 1)) * 100
+      : 0;
+
+    progressBar.style.width = progress + "%";
+  } else {
+    const storyTop = story.getBoundingClientRect().top + window.scrollY;
+    const maxScroll = story.scrollHeight - window.innerHeight;
+
+    const progress = maxScroll > 0
+      ? ((window.scrollY - storyTop) / maxScroll) * 100
+      : 0;
+
+    progressBar.style.width =
+      Math.min(100, Math.max(0, progress)) + "%";
+  }
+}
+
+function createPage() {
+  const page = document.createElement("div");
+
+  page.className = "reader-page";
+  page.style.width = "100%";
+  page.style.height = "100%";
+  page.style.overflow = "hidden";
+  page.style.boxSizing = "border-box";
+  page.style.position = "absolute";
+  page.style.top = "0";
+  page.style.left = "0";
+
+  story.appendChild(page);
+  pages.push(page);
+
+  return page;
+}
+
+function buildPages() {
+  const oldPage = currentPage;
+
+  story.replaceChildren();
+  pages = [];
+
+  let page = createPage();
+
+  originalStoryChildren.forEach(function (element) {
+    page.appendChild(element);
+
+    if (
+      page.scrollHeight > page.clientHeight + 2 &&
+      page.children.length > 1
+    ) {
+      page.removeChild(element);
+
+      page = createPage();
+      page.appendChild(element);
+    }
+  });
+
+  currentPage = Math.min(oldPage, pages.length - 1);
+  showPage(currentPage);
+}
+
+function showPage(number) {
+  if (pages.length === 0) return;
+
+  currentPage = Math.max(0, Math.min(number, pages.length - 1));
+
+  pages.forEach(function (page, index) {
+    page.style.display = index === currentPage ? "block" : "none";
+  });
+
+  pageNumber.textContent =
+    (currentPage + 1) + " / " + pages.length;
+
+  previousPageBtn.disabled = currentPage === 0;
+  nextPageBtn.disabled = currentPage === pages.length - 1;
+
+  updateReadingProgress();
+  window.dispatchEvent(new Event("luminous-position-change"));
+}
+
+function restoreVerticalReading() {
+  story.replaceChildren(...originalStoryChildren);
+  pages = [];
+  currentPage = 0;
+
+  progressBar.style.width = "0%";
+}
+
+verticalBtn.addEventListener("click", function () {
+  const savedPosition = window.LuminousReader ? window.LuminousReader.getCurrentPosition() : 0;
+  document.body.classList.remove("horizontal-reading");
+
+  restoreVerticalReading();
+
+  verticalBtn.classList.add("active");
+  horizontalBtn.classList.remove("active");
+
+  if (window.LuminousReader) window.LuminousReader.jumpToPosition(savedPosition);
+  updateReadingProgress();
+});
+
+horizontalBtn.addEventListener("click", function () {
+  const savedPosition = window.LuminousReader ? window.LuminousReader.getCurrentPosition() : 0;
+  document.body.classList.add("horizontal-reading");
+
+  horizontalBtn.classList.add("active");
+  verticalBtn.classList.remove("active");
+
+  buildPages();
+  if (window.LuminousReader) window.LuminousReader.jumpToPosition(savedPosition);
+});
+
+previousPageBtn.addEventListener("click", function () {
+  showPage(currentPage - 1);
+});
+
+nextPageBtn.addEventListener("click", function () {
+  showPage(currentPage + 1);
+});
+
+/* SWIPE TO TURN PAGES */
+
+let touchStartX = 0;
+
+story.addEventListener("touchstart", function (event) {
+  if (!document.body.classList.contains("horizontal-reading")) return;
+
+  touchStartX = event.changedTouches[0].screenX;
+});
+
+story.addEventListener("touchend", function (event) {
+  if (!document.body.classList.contains("horizontal-reading")) return;
+
+  const touchEndX = event.changedTouches[0].screenX;
+  const difference = touchStartX - touchEndX;
+
+  if (difference > 50) {
+    showPage(currentPage + 1);
+  } else if (difference < -50) {
+    showPage(currentPage - 1);
+  }
+});
+
+/* READING THEMES */
+
+const midnightBtn = document.getElementById("midnightBtn");
+const paperBtn = document.getElementById("paperBtn");
+const sepiaBtn = document.getElementById("sepiaBtn");
+
+midnightBtn.addEventListener("click", function () {
+  document.body.classList.remove("theme-paper", "theme-sepia");
+  document.body.classList.add("theme-midnight");
+});
+
+paperBtn.addEventListener("click", function () {
+  document.body.classList.remove("theme-midnight", "theme-sepia");
+  document.body.classList.add("theme-paper");
+});
+
+sepiaBtn.addEventListener("click", function () {
+  document.body.classList.remove("theme-midnight", "theme-sepia");
+  document.body.classList.add("theme-sepia");
+});
+
+/* FONT SIZE CONTROLS */
+
+const storyParagraphs = document.querySelectorAll(".story p");
+
+const increaseFont = document.getElementById("increaseFont");
+const decreaseFont = document.getElementById("decreaseFont");
+
+let currentFontSize = 16;
+
+function applyFontSize() {
+  storyParagraphs.forEach(function (paragraph) {
+    paragraph.style.fontSize = currentFontSize + "px";
+  });
+
+  if (document.body.classList.contains("horizontal-reading")) {
+    buildPages();
+  }
+}
+
+increaseFont.addEventListener("click", function () {
+  if (currentFontSize < 26) {
+    currentFontSize += 1;
+    applyFontSize();
+  }
+});
+
+decreaseFont.addEventListener("click", function () {
+  if (currentFontSize > 12) {
+    currentFontSize -= 1;
+    applyFontSize();
+  }
+});
+
+window.addEventListener("scroll", updateReadingProgress);
+  /* DISCOURAGE COPYING */
+
+story.addEventListener("contextmenu", function (event) {
+  event.preventDefault();
+});
+
+document.addEventListener("copy", function (event) {
+  const selection = window.getSelection();
+
+  if (
+    selection &&
+    selection.anchorNode &&
+    story.contains(selection.anchorNode)
+  ) {
+    event.preventDefault();
+  }
+});
+
+document.addEventListener("keydown", function (event) {
+  const selection = window.getSelection();
+
+  if (
+    (event.ctrlKey || event.metaKey) &&
+    event.key.toLowerCase() === "c" &&
+    selection &&
+    selection.anchorNode &&
+    story.contains(selection.anchorNode)
+  ) {
+    event.preventDefault();
+  }
+});
+
+window.LuminousReader = {
+  getCurrentPosition() {
+    if (document.body.classList.contains("horizontal-reading") && pages[currentPage]) {
+      const first = pages[currentPage].querySelector("p[data-reader-position]");
+      if (first) return Number(first.dataset.readerPosition);
+    }
+    const visible = readerParagraphs.find(p => p.getBoundingClientRect().bottom > 140);
+    return visible ? Number(visible.dataset.readerPosition) : Math.max(0, readerParagraphs.length - 1);
+  },
+  jumpToPosition(position) {
+    const target = readerParagraphs[Math.max(0, Math.min(position, readerParagraphs.length - 1))];
+    if (!target) return;
+    if (document.body.classList.contains("horizontal-reading")) {
+      const pageIndex = pages.findIndex(page => page.contains(target));
+      if (pageIndex >= 0) showPage(pageIndex);
+    } else {
+      const top = target.getBoundingClientRect().top + window.scrollY - 120;
+      window.scrollTo({ top: Math.max(0, top), behavior: "auto" });
+    }
+    updateReadingProgress();
+  }
+};
+
+</script>
+
+<script type="module">
+  import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+  const supabase = createClient("https://mnybxvikfpwelililpjz.supabase.co", "sb_publishable_n44JxaT5QQTYZeCfxXCRig_LY6e1eYr");
+  const BOOK_SLUG = document.body.dataset.bookSlug;
+  const CHAPTER_SLUG = document.body.dataset.chapterSlug;
+  const status = document.getElementById("bookmarkStatus");
+  const noteInput = document.getElementById("bookmarkNote");
+  const bookmarkButton = document.getElementById("bookmarkButton");
+  let currentUser = null, saveTimer = null, restoringPosition = true;
+  function tellReader(message) { if (status) status.textContent = message; }
+  function scheduleProgressSave() {
+    if (!currentUser || restoringPosition) return;
+    window.clearTimeout(saveTimer);
+    saveTimer = window.setTimeout(saveProgress, 1100);
+  }
+  async function saveProgress() {
+    if (!currentUser || restoringPosition || !window.LuminousReader) return;
+    const position = window.LuminousReader.getCurrentPosition();
+    const { error } = await supabase.from("reading_progress").upsert({
+      user_id: currentUser.id, book_slug: BOOK_SLUG, chapter_slug: CHAPTER_SLUG,
+      last_position: position, updated_at: new Date().toISOString()
+    }, { onConflict: "user_id,book_slug,chapter_slug" });
+    if (error) tellReader("Reading progress couldn't be saved. Check your connection.");
+  }
+  if (bookmarkButton) bookmarkButton.addEventListener("click", async () => {
+    if (!currentUser) { tellReader("Sign in to save bookmarks and reading progress."); return; }
+    const position = window.LuminousReader.getCurrentPosition();
+    const note = (noteInput?.value || "").trim().slice(0, 240);
+    bookmarkButton.disabled = true; tellReader("Saving your bookmark…");
+    const { error } = await supabase.from("bookmarks").insert({
+      user_id: currentUser.id, book_slug: BOOK_SLUG, chapter_slug: CHAPTER_SLUG,
+      position, note: note || null
+    });
+    if (error) tellReader("We couldn't save that bookmark. Please try again.");
+    else { tellReader("Passage bookmarked. You can find it in your Reader Account."); if (noteInput) noteInput.value = ""; }
+    bookmarkButton.disabled = false;
+  });
+  const { data: { session } } = await supabase.auth.getSession();
+  currentUser = session?.user || null;
+  if (currentUser) {
+    const { data, error } = await supabase.from("reading_progress").select("last_position")
+      .eq("user_id", currentUser.id).eq("book_slug", BOOK_SLUG).eq("chapter_slug", CHAPTER_SLUG).maybeSingle();
+    const requested = new URLSearchParams(window.location.search).get("position");
+    const stored = !error && data ? data.last_position : null;
+    const target = requested !== null ? Number.parseInt(requested, 10) : stored;
+    if (Number.isInteger(target) && target >= 0) {
+      window.requestAnimationFrame(() => {
+        window.LuminousReader.jumpToPosition(target);
+        window.setTimeout(() => { restoringPosition = false; scheduleProgressSave(); }, 500);
+      });
+    } else restoringPosition = false;
+  } else restoringPosition = false;
+  window.addEventListener("scroll", scheduleProgressSave, { passive: true });
+  window.addEventListener("luminous-position-change", scheduleProgressSave);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") saveProgress(); });
+  window.addEventListener("pagehide", saveProgress);
+  supabase.auth.onAuthStateChange((_event, session) => { currentUser = session?.user || null; if (currentUser) scheduleProgressSave(); });
+</script>
+
+</body>
+</html>

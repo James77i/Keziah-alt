@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d1216">
+  <meta name="description" content="Your personal reader account at Luminous Ink.">
+  <title>Reader Account | Luminous Ink</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root { --ink:#0d1216; --panel:#151c21; --gold:#dfb777; --ivory:#f5f0e6; --muted:#b9b2a7; --line:rgba(223,183,119,.25); --serif:"Cormorant Garamond",Georgia,serif; --sans:"DM Sans",Arial,sans-serif; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; background:radial-gradient(ellipse at 50% 25%,rgba(185,139,77,.12),transparent 55%),var(--ink); color:var(--ivory); font-family:var(--sans); }
+    a { color:var(--gold); text-decoration:none; }
+    header { display:flex; justify-content:space-between; align-items:center; gap:16px; padding:20px clamp(20px,7vw,84px); border-bottom:1px solid var(--line); }
+    .brand { color:var(--gold); font:500 20px var(--serif); letter-spacing:.15em; }
+    header a:last-child { font-size:11px; letter-spacing:.1em; }
+    main { width:min(520px,calc(100% - 36px)); margin:65px auto 90px; }
+    .eyebrow { color:var(--gold); font-size:10px; letter-spacing:.3em; text-align:center; text-transform:uppercase; }
+    h1 { margin:12px 0 8px; text-align:center; color:var(--gold); font:500 clamp(42px,8vw,58px)/1.05 var(--serif); }
+    .intro { margin:0 auto 30px; max-width:420px; text-align:center; color:var(--muted); font:italic 19px/1.5 var(--serif); }
+    .panel { padding:clamp(24px,6vw,38px); background:rgba(21,28,33,.94); border:1px solid var(--line); }
+    .tabs { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:25px; }
+    .tab { padding:11px; border:1px solid var(--line); background:transparent; color:var(--muted); font:11px var(--sans); letter-spacing:.12em; cursor:pointer; }
+    .tab.active { background:var(--gold); border-color:var(--gold); color:var(--ink); }
+    label { display:block; margin:16px 0 7px; color:#e8e0d3; font-size:11px; letter-spacing:.08em; }
+    input { width:100%; padding:13px 14px; border:1px solid rgba(223,183,119,.25); border-radius:2px; outline:none; background:#0d1216; color:var(--ivory); font:14px var(--sans); }
+    input:focus { border-color:var(--gold); }
+    .submit { width:100%; margin-top:22px; padding:14px; border:1px solid var(--gold); background:var(--gold); color:var(--ink); font:600 11px var(--sans); letter-spacing:.16em; cursor:pointer; }
+    .submit:disabled { opacity:.6; cursor:wait; }
+    .helper { margin:17px 0 0; text-align:center; color:var(--muted); font-size:11px; line-height:1.7; }
+    .text-button { display:block; margin:16px auto 0; padding:4px; border:0; background:none; color:var(--gold); font:11px var(--sans); cursor:pointer; }
+    .message { display:none; margin:18px 0 0; padding:12px; border:1px solid var(--line); color:var(--ivory); font-size:12px; line-height:1.6; overflow-wrap:anywhere; }
+    .message.show { display:block; }
+    .message.error { border-color:#9b625a; color:#f0c1b9; }
+    .account-view { display:none; }
+    .account-view.show { display:block; }
+    .account-email { margin:15px 0 25px; color:var(--muted); text-align:center; font-size:13px; overflow-wrap:anywhere; }
+    .feature { margin:12px 0; padding:15px; border:1px solid var(--line); color:#e8e0d3; font:18px var(--serif); }
+    footer { padding:25px 18px; border-top:1px solid var(--line); color:#8f897f; text-align:center; font-size:10px; letter-spacing:.12em; }
+
+    .library-actions { display:flex; justify-content:center; margin:0 0 24px; }
+    .library-actions a { display:inline-block; padding:10px 18px; border:1px solid var(--gold); font-size:10px; letter-spacing:.12em; }
+    .saved-books { margin-top:28px; }
+    .saved-books h2 { margin:0 0 18px; color:var(--gold); font:500 30px var(--serif); }
+    .saved-book { display:grid; grid-template-columns:76px 1fr; gap:16px; align-items:center; padding:14px 0; border-top:1px solid var(--line); }
+    .saved-book img { width:76px; aspect-ratio:2/3; object-fit:cover; background:#20272b; }
+    .saved-book h3 { margin:0 0 5px; color:var(--ivory); font:500 23px var(--serif); }
+    .saved-book p { margin:0 0 9px; color:var(--muted); font-size:11px; line-height:1.5; }
+    .saved-book a { font-size:10px; letter-spacing:.1em; }
+    .remove-book { margin-left:12px; border:0; background:none; color:#d7a49a; font:10px var(--sans); cursor:pointer; }
+    .empty-library { padding:22px 0; color:var(--muted); font-size:12px; line-height:1.7; }
+    .library-status { margin:12px 0 0; color:var(--muted); font-size:11px; line-height:1.6; }
+
+    .activity-section { margin-top:30px; }
+    .activity-section h2 { margin:0 0 14px; color:var(--gold); font:500 30px var(--serif); }
+    .activity-item { padding:15px 0; border-top:1px solid var(--line); }
+    .activity-item h3 { margin:0 0 5px; color:var(--ivory); font:500 22px var(--serif); }
+    .activity-item p { margin:0 0 9px; color:var(--muted); font-size:11px; line-height:1.6; overflow-wrap:anywhere; }
+    .activity-item a { font-size:10px; letter-spacing:.1em; }
+    .activity-empty { padding:14px 0; color:var(--muted); font-size:12px; line-height:1.7; }
+    .activity-remove { margin-left:14px; border:0; background:none; color:#d7a49a; font:10px var(--sans); cursor:pointer; }
+    @media(max-width:480px) { header { padding:16px 18px; } .brand { font-size:17px; } main { margin-top:45px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="brand" href="index.html">LUMINOUS INK</a>
+    <a href="library.html">RETURN TO LIBRARY</a>
+  </header>
+
+  <main>
+    <div class="eyebrow">A space of your own</div>
+    <h1>Reader Account</h1>
+    <p class="intro">Your stories, your reading journey, all in one place.</p>
+
+    <section class="panel" id="authPanel">
+      <div class="tabs" role="tablist" aria-label="Account options">
+        <button class="tab active" id="loginTab" type="button" role="tab" aria-selected="true">SIGN IN</button>
+        <button class="tab" id="signupTab" type="button" role="tab" aria-selected="false">CREATE ACCOUNT</button>
+      </div>
+
+      <form id="authForm">
+        <div id="nameField" hidden>
+          <label for="displayName">DISPLAY NAME</label>
+          <input id="displayName" name="displayName" type="text" maxlength="60" autocomplete="nickname" placeholder="How should we address you?">
+        </div>
+        <label for="email">EMAIL ADDRESS</label>
+        <input id="email" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com">
+        <label for="password">PASSWORD</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required minlength="8" placeholder="At least 8 characters">
+        <button class="submit" id="submitButton" type="submit">SIGN IN</button>
+      </form>
+      <button class="text-button" id="resetButton" type="button">Forgot your password?</button>
+      <div class="message" id="message" role="status" aria-live="polite"></div>
+      <p class="helper" id="helperText">Sign in to continue your reading journey.</p>
+    </section>
+
+    <section class="panel account-view" id="recoveryView">
+      <div class="eyebrow">Account security</div>
+      <h1 style="font-size:42px">Choose a New Password</h1>
+      <p class="helper">Enter a new password for your account.</p>
+      <form id="recoveryForm">
+        <label for="newPassword">NEW PASSWORD</label>
+        <input id="newPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="At least 8 characters">
+        <button class="submit" type="submit">UPDATE PASSWORD</button>
+      </form>
+      <div class="message" id="recoveryMessage" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="panel account-view" id="accountView">
+      <div class="eyebrow">Welcome back</div>
+      <h1 id="readerHeading" style="font-size:42px">Your Reading Room</h1>
+      <p class="account-email" id="accountEmail"></p>
+      <div class="library-actions"><a href="library.html">BROWSE THE LIBRARY</a></div>
+      <section class="saved-books" aria-labelledby="savedBooksHeading">
+        <h2 id="savedBooksHeading">My Library</h2>
+        <div id="savedBooksList" class="empty-library">Your personal shelf is waiting for its first story.</div>
+        <p id="savedBooksStatus" class="library-status" role="status" aria-live="polite"></p>
+      </section>
+      <section class="activity-section" aria-labelledby="readingProgressHeading">
+        <h2 id="readingProgressHeading">Reading Progress</h2>
+        <div id="readingProgressList" class="activity-empty">Your reading journey will appear here.</div>
+      </section>
+      <section class="activity-section" aria-labelledby="bookmarksHeading">
+        <h2 id="bookmarksHeading">Bookmarks</h2>
+        <p class="library-status">Your saved passages and private notes.</p>
+        <div id="bookmarksList" class="activity-empty">You haven't saved any passages yet.</div>
+      </section>
+      <p id="activityStatus" class="library-status" role="status" aria-live="polite"></p>
+      <button class="submit" id="signOutButton" type="button">SIGN OUT</button>
+      <div class="message" id="accountMessage" role="status" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <footer>© <span id="year"></span> LUMINOUS INK BY M.L. · SILENCE, PUT INTO WORDS.</footer>
+
+  <script type="module">
+    import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+    const SUPABASE_URL = "https://mnybxvikfpwelililpjz.supabase.co";
+    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_n44JxaT5QQTYZeCfxXCRig_LY6e1eYr";
+    const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+    const BOOKS = {
+      "crimson-trails": {
+        title: "Crimson Trails", cover: "crimson-trails-cover.png", href: "crimson-trails.html", status: "Available to read",
+        chapters: {
+          "chapter-1": { title: "Chapter 1: It Begins", href: "reading-room.html" },
+          "chapter-2": { title: "Chapter 2: The Veridian Thorn", href: "chapter-2.html" },
+          "chapter-3": { title: "Chapter 3: The Broken Rhythm", href: "chapter-3.html" }
+        }
+      },
+      "broken-hearts": { title: "Broken Hearts", cover: "broken-hearts-cover.png", href: "broken-hearts.html", status: "Coming soon" },
+      "deadly-alliance": { title: "Deadly Alliance", cover: "deadly-alliance-cover.png", href: "deadly-alliance.html", status: "Coming soon" }
+    };
+
+    const $ = (id) => document.getElementById(id);
+    let mode = "login";
+    $("year").textContent = new Date().getFullYear();
+
+    function showMessage(text, isError = false) {
+      const box = $("message");
+      box.textContent = text;
+      box.className = "message show" + (isError ? " error" : "");
+    }
+
+    function setMode(nextMode) {
+      mode = nextMode;
+      const signup = mode === "signup";
+      $("loginTab").classList.toggle("active", !signup);
+      $("signupTab").classList.toggle("active", signup);
+      $("loginTab").setAttribute("aria-selected", String(!signup));
+      $("signupTab").setAttribute("aria-selected", String(signup));
+      $("nameField").hidden = !signup;
+      $("password").autocomplete = signup ? "new-password" : "current-password";
+      $("submitButton").textContent = signup ? "CREATE MY ACCOUNT" : "SIGN IN";
+      $("resetButton").style.display = signup ? "none" : "block";
+      $("helperText").textContent = signup
+        ? "Use an email address you can access. We will send a confirmation link before your account is ready."
+        : "Sign in to continue your reading journey.";
+      $("message").className = "message";
+    }
+
+    $("loginTab").addEventListener("click", () => setMode("login"));
+    $("signupTab").addEventListener("click", () => setMode("signup"));
+
+    async function showAccount(user) {
+      $("authPanel").style.display = "none";
+      $("accountView").classList.add("show");
+      $("accountEmail").textContent = user.email || "";
+      const { data } = await supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle();
+      const name = data?.display_name || user.user_metadata?.display_name || "Reader";
+      $("readerHeading").textContent = "Welcome, " + name;
+      await Promise.all([loadSavedBooks(user), loadReadingActivity(user)]);
+    }
+
+    async function loadSavedBooks(user) {
+      const list = $("savedBooksList");
+      const status = $("savedBooksStatus");
+      list.textContent = "Loading your saved books…";
+      status.textContent = "";
+      const { data, error } = await supabase
+        .from("saved_books")
+        .select("id, book_slug, added_at")
+        .eq("user_id", user.id)
+        .order("added_at", { ascending: false });
+
+      if (error) {
+        list.textContent = "Your library could not be loaded right now. Please refresh and try again.";
+        status.textContent = error.message;
+        return;
+      }
+
+      list.replaceChildren();
+      const knownBooks = (data || []).filter(row => BOOKS[row.book_slug]);
+      if (!knownBooks.length) {
+        list.className = "empty-library";
+        list.textContent = "Your personal shelf is waiting for its first story. Browse the library and save a book to see it here.";
+        return;
+      }
+
+      list.className = "";
+      knownBooks.forEach(row => {
+        const book = BOOKS[row.book_slug];
+        const item = document.createElement("article");
+        item.className = "saved-book";
+        const cover = document.createElement("img");
+        cover.src = book.cover;
+        cover.alt = book.title + " cover";
+        const details = document.createElement("div");
+        const title = document.createElement("h3");
+        title.textContent = book.title;
+        const note = document.createElement("p");
+        note.textContent = book.status;
+        const open = document.createElement("a");
+        open.href = book.href;
+        open.textContent = book.status === "Available to read" ? "OPEN BOOK" : "VIEW BOOK DETAILS";
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "remove-book";
+        remove.textContent = "REMOVE";
+        remove.addEventListener("click", async () => {
+          remove.disabled = true;
+          const { error: removeError } = await supabase.from("saved_books")
+            .delete().eq("user_id", user.id).eq("book_slug", row.book_slug);
+          if (removeError) {
+            status.textContent = "We couldn't remove that book. Please try again.";
+            remove.disabled = false;
+          } else {
+            await loadSavedBooks(user);
+          }
+        });
+        details.append(title, note, open, remove);
+        item.append(cover, details);
+        list.append(item);
+      });
+    }
+
+
+    async function loadReadingActivity(user) {
+      const progressList = $("readingProgressList");
+      const bookmarksList = $("bookmarksList");
+      const status = $("activityStatus");
+      progressList.textContent = "Loading your reading progress…";
+      bookmarksList.textContent = "Loading your bookmarks…";
+      status.textContent = "";
+      const [progressResult, bookmarkResult] = await Promise.all([
+        supabase.from("reading_progress").select("id, book_slug, chapter_slug, last_position, updated_at").eq("user_id", user.id).order("updated_at", { ascending: false }),
+        supabase.from("bookmarks").select("id, book_slug, chapter_slug, position, note, created_at").eq("user_id", user.id).order("created_at", { ascending: false })
+      ]);
+      if (progressResult.error) {
+        progressList.textContent = "Your reading progress could not be loaded.";
+        status.textContent = progressResult.error.message;
+      } else {
+        progressList.replaceChildren();
+        const records = (progressResult.data || []).filter(row => BOOKS[row.book_slug]?.chapters?.[row.chapter_slug]);
+        if (!records.length) {
+          progressList.className = "activity-empty";
+          progressList.textContent = "Your reading journey will appear here. Open a chapter while signed in and your place will be saved automatically.";
+        } else {
+          progressList.className = "";
+          records.forEach(row => {
+            const book = BOOKS[row.book_slug], chapter = book.chapters[row.chapter_slug];
+            const item = document.createElement("article"); item.className = "activity-item";
+            const title = document.createElement("h3"); title.textContent = book.title;
+            const detail = document.createElement("p"); detail.textContent = chapter.title + " · Last read " + new Date(row.updated_at).toLocaleString();
+            const link = document.createElement("a"); link.href = chapter.href + "?position=" + encodeURIComponent(row.last_position); link.textContent = "CONTINUE READING";
+            item.append(title, detail, link); progressList.append(item);
+          });
+        }
+      }
+      if (bookmarkResult.error) {
+        bookmarksList.textContent = "Your bookmarks could not be loaded.";
+        status.textContent = bookmarkResult.error.message;
+      } else {
+        bookmarksList.replaceChildren();
+        const records = (bookmarkResult.data || []).filter(row => BOOKS[row.book_slug]?.chapters?.[row.chapter_slug]);
+        if (!records.length) {
+          bookmarksList.className = "activity-empty";
+          bookmarksList.textContent = "You haven't saved any passages yet. Use “Bookmark this spot” while reading to save a passage here.";
+        } else {
+          bookmarksList.className = "";
+          records.forEach(row => {
+            const book = BOOKS[row.book_slug], chapter = book.chapters[row.chapter_slug];
+            const item = document.createElement("article"); item.className = "activity-item";
+            const title = document.createElement("h3"); title.textContent = book.title;
+            const detail = document.createElement("p"); detail.textContent = chapter.title + " · Passage " + (row.position + 1) + (row.note ? " · " + row.note : "");
+            const link = document.createElement("a"); link.href = chapter.href + "?position=" + encodeURIComponent(row.position); link.textContent = "RETURN TO PASSAGE";
+            const remove = document.createElement("button"); remove.type = "button"; remove.className = "activity-remove"; remove.textContent = "REMOVE";
+            remove.addEventListener("click", async () => {
+              remove.disabled = true;
+              const { error } = await supabase.from("bookmarks").delete().eq("id", row.id).eq("user_id", user.id);
+              if (error) { status.textContent = "We couldn't remove that bookmark. Please try again."; remove.disabled = false; }
+              else await loadReadingActivity(user);
+            });
+            item.append(title, detail, link, remove); bookmarksList.append(item);
+          });
+        }
+      }
+    }
+
+    $("authForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = $("submitButton");
+      button.disabled = true;
+      button.textContent = mode === "signup" ? "CREATING ACCOUNT…" : "SIGNING IN…";
+      $("message").className = "message";
+
+      const email = $("email").value.trim();
+      const password = $("password").value;
+      let result;
+
+      try {
+        if (mode === "signup") {
+          const displayName = $("displayName").value.trim() || "Reader";
+          result = await supabase.auth.signUp({
+            email,
+            password,
+            options: {
+              data: { display_name: displayName },
+              emailRedirectTo: window.location.origin + "/account.html"
+            }
+          });
+          if (!result.error) {
+            showMessage("Your registration has been received. Check your email and follow the confirmation link before signing in. If the email does not arrive, check your spam folder.");
+          }
+        } else {
+          result = await supabase.auth.signInWithPassword({ email, password });
+          if (!result.error && result.data.user) await showAccount(result.data.user);
+        }
+        if (result?.error) showMessage(result.error.message, true);
+      } catch (error) {
+        showMessage("We couldn't complete that request. Please check your connection and try again.", true);
+      } finally {
+        button.disabled = false;
+        button.textContent = mode === "signup" ? "CREATE MY ACCOUNT" : "SIGN IN";
+      }
+    });
+
+    $("resetButton").addEventListener("click", async () => {
+      const email = $("email").value.trim();
+      if (!email) {
+        showMessage("Enter your email address above first, then choose password recovery.", true);
+        $("email").focus();
+        return;
+      }
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: window.location.origin + "/account.html"
+      });
+      if (error) showMessage(error.message, true);
+      else showMessage("If an account exists for that email, a password recovery link will be sent.");
+    });
+
+    $("signOutButton").addEventListener("click", async () => {
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        $("accountMessage").textContent = error.message;
+        $("accountMessage").className = "message show error";
+      } else {
+        $("accountView").classList.remove("show");
+        $("authPanel").style.display = "block";
+        setMode("login");
+      }
+    });
+
+    $("recoveryForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const password = $("newPassword").value;
+      const { error } = await supabase.auth.updateUser({ password });
+      const box = $("recoveryMessage");
+      box.textContent = error ? error.message : "Your password has been updated. You can now sign in with your new password.";
+      box.className = "message show" + (error ? " error" : "");
+      if (!error) {
+        await supabase.auth.signOut();
+        $("recoveryView").classList.remove("show");
+        $("authPanel").style.display = "block";
+        setMode("login");
+      }
+    });
+
+    supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY") {
+        $("authPanel").style.display = "none";
+        $("accountView").classList.remove("show");
+        $("recoveryView").classList.add("show");
+      } else if (session?.user) {
+        showAccount(session.user);
+      }
+    });
+
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session?.user) await showAccount(session.user);
+    setMode("login");
+  </script>
+</body>
+</html>

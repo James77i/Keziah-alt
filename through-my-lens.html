@@ -1,0 +1,385 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Through My Lens | Luminous Ink</title>
+
+  <style>
+    :root {
+      --background: #0D1216;
+      --gold: #E1B373;
+      --ivory: #F5F0E6;
+      --muted: #B9B4AA;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--background);
+      color: var(--ivory);
+      font-family: Georgia, serif;
+    }
+
+    header {
+      padding: 22px 7%;
+      border-bottom: 1px solid #343a3d;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 15px;
+    }
+
+    .brand {
+      color: var(--gold);
+      letter-spacing: 3px;
+      font-size: 14px;
+    }
+
+    nav a {
+      color: var(--ivory);
+      text-decoration: none;
+      font-size: 13px;
+      margin-left: 18px;
+    }
+
+    nav a:hover {
+      color: var(--gold);
+    }
+
+    .hero {
+      text-align: center;
+      padding: 85px 20px 65px;
+    }
+
+    .hero h1 {
+      color: var(--gold);
+      font-size: clamp(36px, 7vw, 58px);
+      font-weight: normal;
+      font-style: italic;
+      margin: 0 0 15px;
+    }
+
+    .hero h2 {
+      font-size: 18px;
+      font-weight: normal;
+      letter-spacing: 2px;
+    }
+
+    .hero p {
+      color: var(--muted);
+      font-style: italic;
+      line-height: 1.8;
+      margin-top: 25px;
+    }
+
+    .categories {
+      text-align: center;
+      padding: 20px;
+      color: var(--gold);
+      line-height: 2.5;
+    }
+
+    .categories button {
+  background: transparent;
+  color: var(--gold);
+  border: 1px solid #343a3d;
+  padding: 10px 18px;
+  margin: 6px;
+  border-radius: 25px;
+  font-family: Georgia, serif;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.categories button:hover {
+  background: var(--gold);
+  color: var(--background);
+  border-color: var(--gold);
+}
+
+    .gallery {
+      max-width: 1100px;
+      margin: 30px auto 80px;
+      padding: 0 20px;
+      text-align: center;
+    }
+
+    .empty-message {
+      color: var(--muted);
+      padding: 60px 15px;
+      line-height: 1.8;
+    }
+
+    footer {
+      text-align: center;
+      padding: 30px 15px;
+      border-top: 1px solid #343a3d;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    @media (max-width: 600px) {
+      header {
+        justify-content: center;
+      }
+
+      nav {
+        text-align: center;
+      }
+
+      nav a {
+        margin: 0 7px;
+      }
+
+      .hero {
+        padding-top: 65px;
+      }
+    }
+    
+/* PHOTO GALLERY */
+
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+}
+    /* ALBUM COLLECTION */
+
+.album-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 22px;
+  margin-bottom: 40px;
+}
+
+.album-card {
+  background: #151c21;
+  border: 1px solid #343a3d;
+  border-radius: 8px;
+  overflow: hidden;
+  cursor: pointer;
+  text-align: center;
+  transition: transform 0.3s ease, border-color 0.3s ease;
+}
+
+.album-card:hover {
+  transform: translateY(-5px);
+  border-color: var(--gold);
+}
+
+.album-card img {
+  width: 100%;
+  height: 190px;
+  object-fit: cover;
+  display: block;
+}
+
+.album-card h3 {
+  color: var(--gold);
+  font-weight: normal;
+  font-size: 17px;
+  margin: 16px 8px 5px;
+}
+
+.album-card p {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 5px 8px 16px;
+}
+
+.photo-card {
+  overflow: hidden;
+  border-radius: 8px;
+  background: #151c21;
+  aspect-ratio: 4 / 5;
+}
+
+.photo-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.4s ease;
+}
+
+.photo-card:hover img {
+  transform: scale(1.04);
+}
+
+@media (max-width: 700px) {
+  .photo-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+  .album-card img {
+  height: 145px;
+  }
+}
+
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <div class="brand">LUMINOUS INK</div>
+
+    <nav>
+      <a href="index.html">Home</a>
+      <a href="library.html">Library</a>
+      <a href="about.html">About</a>
+      <a href="account.html">Reader Account</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <h1>Through My Lens</h1>
+    <h2>The World, As I See It.</h2>
+
+    <p>
+      Fragments of beauty captured along the way.<br>
+      Little moments of the world, just as I found them.
+    </p>
+  </section>
+
+  
+
+
+
+<section class="gallery">
+
+  <!-- ALBUM COVERS -->
+  <div class="album-grid" id="albumGrid">
+
+    <div class="album-card" onclick="openAlbum('sky')">
+      <img src="IMG-20260209-WA0038.jpg" alt="Open Skies">
+      <h3>Open Skies</h3>
+      <p>3 photographs</p>
+    </div>
+
+    <div class="album-card" onclick="openAlbum('bloom')">
+      <img src="20260619_092851.jpg" alt="In Bloom">
+      <h3>In Bloom</h3>
+      <p>3 photographs</p>
+    </div>
+
+    <div class="album-card" onclick="openAlbum('nature')">
+      <img src="IMG-20260528-WA0010.jpg" alt="Nature's Canvas">
+      <h3>Nature's Canvas</h3>
+      <p>3 photographs</p>
+    </div>
+
+    <div class="album-card" onclick="openAlbum('moments')">
+      <img src="IMG-20261017-WA0014.jpg" alt="Little Moments">
+      <h3>Little Moments</h3>
+      <p>3 photographs</p>
+    </div>
+
+  </div>
+
+  <!-- BACK TO ALBUMS -->
+  <button id="backButton" onclick="closeAlbum()" style="display:none;">
+    ← Back to Albums
+  </button>
+
+  <!-- PHOTOGRAPHS -->
+  <div class="photo-grid" id="photoGrid" style="display:none;">
+
+    <div class="photo-card" data-category="sky">
+      <img src="IMG-20260209-WA0038.jpg" alt="Sky photograph">
+    </div>
+
+    <div class="photo-card" data-category="sky">
+      <img src="IMG-20260917-WA0035.jpg" alt="Sky photograph">
+    </div>
+
+    <div class="photo-card" data-category="sky">
+      <img src="IMG-20260917-WA0037.jpg" alt="Sky photograph">
+    </div>
+
+    <div class="photo-card" data-category="bloom">
+      <img src="20260619_092851.jpg" alt="Flower photograph">
+    </div>
+
+    <div class="photo-card" data-category="bloom">
+      <img src="20251126_120318.jpg" alt="Flower photograph">
+    </div>
+
+    <div class="photo-card" data-category="bloom">
+      <img src="IMG-20260610-WA0007.jpg" alt="Flower photograph">
+    </div>
+
+    <div class="photo-card" data-category="nature">
+      <img src="IMG-20260528-WA0010.jpg" alt="Nature photograph">
+    </div>
+
+    <div class="photo-card" data-category="nature">
+      <img src="IMG-20260429-WA0097.jpg" alt="Nature photograph">
+    </div>
+
+    <div class="photo-card" data-category="nature">
+      <img src="20260730_153430.jpg" alt="Nature photograph">
+    </div>
+
+    <div class="photo-card" data-category="moments">
+      <img src="IMG-20261017-WA0014.jpg" alt="A little moment">
+    </div>
+
+    <div class="photo-card" data-category="moments">
+      <img src="IMG-20261007-WA0007.jpg" alt="A little moment">
+    </div>
+
+    <div class="photo-card" data-category="moments">
+      <img src="IMG-20260714-WA0119.jpg" alt="A little moment">
+    </div>
+
+  </div>
+
+</section>
+
+
+
+  <footer>
+    © 2026 Luminous Ink · Silence, Put Into Words.
+  </footer>
+  
+<script>
+  function openAlbum(category) {
+    const albumGrid = document.getElementById('albumGrid');
+    const photoGrid = document.getElementById('photoGrid');
+    const backButton = document.getElementById('backButton');
+    const photos = document.querySelectorAll('.photo-card');
+
+    albumGrid.style.display = 'none';
+    photoGrid.style.display = 'grid';
+    backButton.style.display = 'block';
+
+    photos.forEach(photo => {
+      if (photo.dataset.category === category) {
+        photo.style.display = 'block';
+      } else {
+        photo.style.display = 'none';
+      }
+    });
+  }
+
+  function closeAlbum() {
+    document.getElementById('albumGrid').style.display = 'grid';
+    document.getElementById('photoGrid').style.display = 'none';
+    document.getElementById('backButton').style.display = 'none';
+
+    document.querySelectorAll('.photo-card').forEach(photo => {
+      photo.style.display = 'block';
+    });
+  }
+</script>
+
+</body>
+</html>
