@@ -146,7 +146,7 @@ export function BookDetailPage() {
   const relatedBooks = BOOKS.filter((b) => b.slug !== book.slug);
 
   return (
-    <div className="max-w-[1000px] mx-auto px-5 sm:px-8 py-8 sm:py-12 space-y-8">
+    <div className="max-w-[1040px] mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-4">
       <Link
         to="/library"
         className="animate-enter inline-flex items-center gap-2 text-xs font-medium text-[#6f6a62] hover:text-[#111111] dark:text-white/60 dark:hover:text-white transition-colors"
@@ -156,8 +156,8 @@ export function BookDetailPage() {
       </Link>
 
       {/* Book Header Card */}
-      <section className="animate-enter-1 rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl p-6 sm:p-10 grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-12 items-center shadow-sm">
-        <div className="md:col-span-4 max-w-[220px] mx-auto md:max-w-none w-full rounded-2xl overflow-hidden shadow-[0_20px_48px_rgba(0,0,0,0.45)] ring-1 ring-inset ring-black/10 dark:ring-white/10">
+      <section className="animate-enter-1 rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl p-6 sm:p-10 grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-12 items-center shadow-sm">
+        <div className="md:col-span-4 max-w-[220px] mx-auto md:max-w-none w-full rounded-lg overflow-hidden shadow-[0_20px_48px_rgba(0,0,0,0.45)] ring-1 ring-inset ring-black/10 dark:ring-white/10">
           <ImageWithFallback
             src={book.cover}
             alt={`${book.title} book cover`}
@@ -237,7 +237,7 @@ export function BookDetailPage() {
       </section>
 
       {/* Segmented Chapters / Synopsis Card */}
-      <section className="animate-enter-2 rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-6 sm:p-9">
+      <section className="animate-enter-2 rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-6 sm:p-9">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5">
           <div
             role="tablist"
@@ -282,7 +282,7 @@ export function BookDetailPage() {
             ))}
           </div>
         ) : !user && book.status === 'available' ? (
-          <div className="animate-enter mt-6 rounded-2xl bg-[#FAF8F5] dark:bg-black/60 p-8 text-center">
+          <div className="animate-enter mt-6 rounded-lg bg-[#FAF8F5] dark:bg-black/60 p-8 text-center">
             <div className="w-11 h-11 rounded-full mx-auto bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 flex items-center justify-center text-[#8a642f] dark:text-[#dfb777]">
               <Lock className="w-4 h-4" />
             </div>
@@ -335,7 +335,7 @@ export function BookDetailPage() {
                     <Link
                       key={ch.id}
                       to={`/read/${book.slug}/${ch.slug}`}
-                      className="group flex items-center justify-between gap-4 p-4 rounded-2xl bg-[#FAF8F5] dark:bg-black/55 hover:bg-[#EFEBE3] dark:hover:bg-white/[0.08] hover:translate-x-1 transition-all duration-200"
+                      className="group flex items-center justify-between gap-4 p-4 rounded-lg bg-[#FAF8F5] dark:bg-black/55 hover:bg-[#EFEBE3] dark:hover:bg-white/[0.08] hover:translate-x-1 transition-all duration-200"
                     >
                       <div className="flex items-center gap-4 min-w-0">
                         <span className="w-9 h-9 rounded-full bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-xs font-mono tabular-nums text-[#8a642f] dark:text-[#dfb777] flex items-center justify-center shrink-0">
@@ -357,7 +357,7 @@ export function BookDetailPage() {
                     </Link>
                   ))}
                 {book.lockedChapterTitle && (
-                  <div className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-[#FAF8F5]/60 dark:bg-black/30 opacity-65">
+                  <div className="flex items-center justify-between gap-4 p-4 rounded-lg bg-[#FAF8F5]/60 dark:bg-black/30 opacity-65">
                     <div className="flex items-center gap-4 min-w-0">
                       <span className="w-9 h-9 rounded-full bg-black/[0.04] dark:bg-white/[0.05] text-xs font-mono tabular-nums text-[#8e887f] flex items-center justify-center shrink-0">
                         04
@@ -379,7 +379,7 @@ export function BookDetailPage() {
                   <Link
                     key={ch.slug}
                     to={`/read/${book.slug}/${ch.slug}`}
-                    className="group flex items-center justify-between gap-4 p-4 rounded-2xl bg-[#FAF8F5] dark:bg-black/55 hover:bg-[#EFEBE3] dark:hover:bg-white/[0.08] hover:translate-x-1 transition-all duration-200"
+                    className="group flex items-center justify-between gap-4 p-4 rounded-lg bg-[#FAF8F5] dark:bg-black/55 hover:bg-[#EFEBE3] dark:hover:bg-white/[0.08] hover:translate-x-1 transition-all duration-200"
                   >
                     <div className="flex items-center gap-4 min-w-0">
                       <span className="w-9 h-9 rounded-full bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-xs font-mono tabular-nums text-[#8a642f] dark:text-[#dfb777] flex items-center justify-center shrink-0">
@@ -401,7 +401,7 @@ export function BookDetailPage() {
                   </Link>
                 ))}
                 {book.lockedChapterTitle && (
-                  <div className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-[#FAF8F5]/60 dark:bg-black/30 opacity-65">
+                  <div className="flex items-center justify-between gap-4 p-4 rounded-lg bg-[#FAF8F5]/60 dark:bg-black/30 opacity-65">
                     <div className="flex items-center gap-4 min-w-0">
                       <span className="w-9 h-9 rounded-full bg-black/[0.04] dark:bg-white/[0.05] text-xs font-mono tabular-nums text-[#8e887f] flex items-center justify-center shrink-0">
                         04
@@ -433,14 +433,14 @@ export function BookDetailPage() {
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {relatedBooks.map((item) => (
             <Link
               key={item.slug}
               to={`/books/${item.slug}`}
-              className="group rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-5 flex items-center gap-4 hover:-translate-y-0.5 hover:shadow-md transition-all duration-300"
+              className="group rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-5 flex items-center gap-4 hover:-translate-y-0.5 hover:shadow-md transition-all duration-300"
             >
-              <div className="w-16 shrink-0 rounded-xl overflow-hidden shadow-md ring-1 ring-inset ring-black/10 dark:ring-white/10">
+              <div className="w-16 shrink-0 rounded-lg overflow-hidden shadow-md ring-1 ring-inset ring-black/10 dark:ring-white/10">
                 <ImageWithFallback
                   src={item.cover}
                   alt={`${item.title} cover`}

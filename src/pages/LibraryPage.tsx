@@ -112,7 +112,7 @@ export function LibraryPage() {
   }
 
   return (
-    <div className="max-w-[1160px] mx-auto px-5 sm:px-8 py-10 sm:py-12 space-y-8">
+    <div className="max-w-[1200px] mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-5">
       <div className="animate-enter flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="max-w-2xl">
           <p className="text-xs font-medium tracking-[0.2em] uppercase text-[#8a642f] dark:text-[#dfb777]">
@@ -128,8 +128,8 @@ export function LibraryPage() {
         </div>
 
         {!user && (
-          <div className="inline-flex items-center gap-3 rounded-2xl px-4 py-3 bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs shrink-0">
-            <div className="w-8 h-8 rounded-xl bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] flex items-center justify-center shrink-0">
+          <div className="inline-flex items-center gap-3 rounded-lg px-4 py-3 bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] flex items-center justify-center shrink-0">
               <Lock className="w-4 h-4" />
             </div>
             <div className="text-xs">
@@ -198,7 +198,7 @@ export function LibraryPage() {
 
       {/* Book List */}
       {filteredBooks.length === 0 ? (
-        <div className="animate-enter-2 rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs py-16 px-6 text-center">
+        <div className="animate-enter-2 rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs py-16 px-6 text-center">
           <p className="font-serif text-2xl text-[#111111] dark:text-white">
             No matching stories found.
           </p>
@@ -217,19 +217,19 @@ export function LibraryPage() {
           </button>
         </div>
       ) : (
-        <div className="animate-enter-2 space-y-6">
+        <div className="animate-enter-2 space-y-3">
           {filteredBooks.map((book) => {
             const isSaved = effectiveSavedSlugs.has(book.slug);
             const isBusy = busySlug === book.slug;
             return (
               <article
                 key={book.slug}
-                className="group rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-6 sm:p-8 grid grid-cols-1 md:grid-cols-12 gap-7 sm:gap-9 items-center hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
+                className="group rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-6 sm:p-8 grid grid-cols-1 md:grid-cols-12 gap-7 sm:gap-9 items-center hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
               >
                 <div className="md:col-span-4 max-w-[220px] mx-auto md:max-w-none w-full">
                   <Link
                     to={`/books/${book.slug}`}
-                    className="block rounded-2xl overflow-hidden shadow-[0_18px_40px_rgba(0,0,0,0.4)] ring-1 ring-inset ring-black/10 dark:ring-white/10"
+                    className="block rounded-lg overflow-hidden shadow-[0_18px_40px_rgba(0,0,0,0.4)] ring-1 ring-inset ring-black/10 dark:ring-white/10"
                   >
                     <ImageWithFallback
                       src={book.cover}

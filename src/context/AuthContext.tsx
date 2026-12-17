@@ -38,10 +38,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    const metaName =
-      typeof activeUser.user_metadata?.display_name === 'string'
-        ? activeUser.user_metadata.display_name
-        : 'Reader';
+    const rawMetaName =
+      (typeof activeUser.user_metadata?.display_name === 'string' &&
+        activeUser.user_metadata.display_name.trim()) ||
+      (typeof activeUser.user_metadata?.full_name === 'string' &&
+        activeUser.user_metadata.full_name.trim()) ||
+      (typeof activeUser.user_metadata?.name === 'string' &&
+        activeUser.user_metadata.name.trim()) ||
+      '';
 
     const emailIsAdmin = activeUser.email?.toLowerCase() === CONFIGURED_ADMIN_EMAIL;
     const appMetaAdmin = activeUser.app_metadata?.role === 'admin';
@@ -54,12 +58,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         .maybeSingle();
 
       const profileRecord = data as { display_name?: string; role?: string } | null;
-      setDisplayName(profileRecord?.display_name || metaName || 'Reader');
+      const profileName = profileRecord?.display_name?.trim() || '';
+      const resolvedName =
+        profileName && profileName !== 'Reader'
+          ? profileName
+          : rawMetaName || profileName || 'Reader';
+
+      setDisplayName(resolvedName);
       const resolvedAdmin =
         profileRecord?.role === 'admin' || appMetaAdmin || emailIsAdmin;
       setRole(resolvedAdmin ? 'admin' : 'reader');
     } catch {
-      setDisplayName(metaName || 'Reader');
+      setDisplayName(rawMetaName || 'Reader');
       setRole(appMetaAdmin || emailIsAdmin ? 'admin' : 'reader');
     }
   }, []);

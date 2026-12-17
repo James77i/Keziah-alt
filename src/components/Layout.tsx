@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   BookMarked,
@@ -28,8 +28,18 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   const [searchValue, setSearchValue] = useState('');
   const [moreOpen, setMoreOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
 
   const isReadingRoom = pathname.startsWith('/read/');
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setIsScrolled(window.scrollY > 8);
+    };
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -50,8 +60,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FAF8F5] text-[#111111] dark:bg-black dark:text-white transition-colors duration-300">
-      {/* Full-Width Top Bar (Spotify-Inspired Editorial Header) */}
-      <header className="sticky top-0 z-40 h-16 bg-[#FAF8F5]/95 dark:bg-black/95 backdrop-blur-2xl">
+      {/* Full-Width Top Bar (Frosted Glass on Scroll) */}
+      <header
+        className={`sticky top-0 z-40 h-16 transition-all duration-300 ${
+          isScrolled
+            ? 'bg-[#FAF8F5]/65 dark:bg-black/45 backdrop-blur-2xl backdrop-saturate-150 shadow-[0_8px_32px_rgba(0,0,0,0.08)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.65)]'
+            : 'bg-[#FAF8F5] dark:bg-black'
+        }`}
+      >
         <div className="h-full px-4 sm:px-6 flex items-center justify-between gap-4">
           {/* Left: Brand Lockup */}
           <Link
@@ -77,7 +93,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
               className={`w-11 h-11 rounded-full inline-flex items-center justify-center shrink-0 transition-all duration-200 active:scale-95 ${
                 pathname === '/'
                   ? 'bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black'
-                  : 'bg-black/[0.06] hover:bg-black/[0.1] text-[#111111] dark:bg-[#1a1a1a] dark:hover:bg-[#242424] dark:text-white'
+                  : isScrolled
+                    ? 'bg-black/[0.07] hover:bg-black/[0.12] text-[#111111] dark:bg-white/[0.1] dark:hover:bg-white/[0.16] dark:text-white backdrop-blur-md'
+                    : 'bg-black/[0.06] hover:bg-black/[0.1] text-[#111111] dark:bg-[#1a1a1a] dark:hover:bg-[#242424] dark:text-white'
               }`}
             >
               <Home className="w-[18px] h-[18px]" />
@@ -85,7 +103,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
             <form
               onSubmit={handleSearchSubmit}
-              className="flex-1 min-w-0 flex items-center h-11 rounded-full bg-black/[0.05] hover:bg-black/[0.08] dark:bg-[#1a1a1a] dark:hover:bg-[#222222] focus-within:ring-2 focus-within:ring-black/20 dark:focus-within:ring-white/30 px-4 transition-all"
+              className={`flex-1 min-w-0 flex items-center h-11 rounded-full px-4 transition-all duration-300 focus-within:ring-2 focus-within:ring-black/20 dark:focus-within:ring-white/30 ${
+                isScrolled
+                  ? 'bg-black/[0.07] hover:bg-black/[0.11] dark:bg-white/[0.09] dark:hover:bg-white/[0.14] backdrop-blur-md'
+                  : 'bg-black/[0.05] hover:bg-black/[0.08] dark:bg-[#1a1a1a] dark:hover:bg-[#222222]'
+              }`}
             >
               <Search className="w-[18px] h-[18px] text-[#6f6a62] dark:text-white/60 shrink-0 pointer-events-none" />
               <input
@@ -130,7 +152,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <Link
               to="/library"
               aria-label="Search library"
-              className="sm:hidden w-9 h-9 rounded-full inline-flex items-center justify-center bg-black/[0.05] dark:bg-[#1a1a1a] text-[#5c564e] dark:text-white/85"
+              className={`sm:hidden w-9 h-9 rounded-full inline-flex items-center justify-center text-[#5c564e] dark:text-white/85 transition-colors ${
+                isScrolled
+                  ? 'bg-black/[0.07] dark:bg-white/[0.1] backdrop-blur-md'
+                  : 'bg-black/[0.05] dark:bg-[#1a1a1a]'
+              }`}
             >
               <Search className="w-4 h-4" />
             </Link>
@@ -139,7 +165,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <Link
                 to="/admin"
                 title="Website Admin Dashboard"
-                className="hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium bg-black/[0.05] hover:bg-black/[0.09] dark:bg-[#1a1a1a] dark:hover:bg-[#242424] text-[#111111] dark:text-white whitespace-nowrap shrink-0 transition-colors"
+                className={`hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium text-[#111111] dark:text-white whitespace-nowrap shrink-0 transition-colors ${
+                  isScrolled
+                    ? 'bg-black/[0.07] hover:bg-black/[0.12] dark:bg-white/[0.09] dark:hover:bg-white/[0.15] backdrop-blur-md'
+                    : 'bg-black/[0.05] hover:bg-black/[0.09] dark:bg-[#1a1a1a] dark:hover:bg-[#242424]'
+                }`}
               >
                 <Shield className="w-3.5 h-3.5 text-[#8a642f] dark:text-[#dfb777]" />
                 <span>Admin</span>
@@ -151,7 +181,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
               onClick={toggleTheme}
               aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
               title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="w-10 h-10 rounded-full inline-flex items-center justify-center bg-black/[0.05] hover:bg-black/[0.09] dark:bg-[#1a1a1a] dark:hover:bg-[#242424] text-[#5c564e] hover:text-[#111111] dark:text-white/80 dark:hover:text-white transition-all duration-200 active:scale-95 cursor-pointer shrink-0"
+              className={`w-10 h-10 rounded-full inline-flex items-center justify-center text-[#5c564e] hover:text-[#111111] dark:text-white/80 dark:hover:text-white transition-all duration-200 active:scale-95 cursor-pointer shrink-0 ${
+                isScrolled
+                  ? 'bg-black/[0.07] hover:bg-black/[0.12] dark:bg-white/[0.09] dark:hover:bg-white/[0.15] backdrop-blur-md'
+                  : 'bg-black/[0.05] hover:bg-black/[0.09] dark:bg-[#1a1a1a] dark:hover:bg-[#242424]'
+              }`}
             >
               {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
@@ -160,7 +194,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <Link
                 to="/account"
                 title={`${displayName} · User Dashboard`}
-                className="inline-flex items-center gap-2 p-1 md:pr-3.5 rounded-full bg-black/[0.05] hover:bg-black/[0.09] dark:bg-[#1a1a1a] dark:hover:bg-[#242424] transition-all duration-200 active:scale-95 shrink-0"
+                className={`inline-flex items-center gap-2 p-1 md:pr-3.5 rounded-full transition-all duration-200 active:scale-95 shrink-0 ${
+                  isScrolled
+                    ? 'bg-black/[0.07] hover:bg-black/[0.12] dark:bg-white/[0.09] dark:hover:bg-white/[0.15] backdrop-blur-md'
+                    : 'bg-black/[0.05] hover:bg-black/[0.09] dark:bg-[#1a1a1a] dark:hover:bg-[#242424]'
+                }`}
               >
                 <span className="w-8 h-8 rounded-full bg-[#b98b4d] dark:bg-[#dfb777] text-white dark:text-black text-xs font-bold inline-flex items-center justify-center shrink-0">
                   {userInitial}
@@ -185,8 +223,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {/* Body Row Below Full-Width Header */}
       <div className="flex-1 flex min-h-0">
         {/* Desktop Left Sidebar Rail */}
-        <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 sticky top-16 h-[calc(100vh-4rem)] p-3 pr-0">
-          <div className="h-full rounded-3xl bg-white/90 dark:bg-[#0d0d0d] backdrop-blur-2xl shadow-xs dark:shadow-none px-3.5 py-5 flex flex-col justify-between overflow-y-auto">
+        <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 sticky top-16 h-[calc(100vh-4rem)] p-2 pr-0">
+          <div className="h-full rounded-xl bg-white/90 dark:bg-[#0d0d0d] backdrop-blur-2xl shadow-xs dark:shadow-none px-3.5 py-5 flex flex-col justify-between overflow-y-auto">
             <div>
               <p className="px-3 text-[11px] font-medium uppercase tracking-[0.16em] text-[#8a642f] dark:text-[#dfb777]">
                 Your Reading World
@@ -217,7 +255,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                       to={item.to}
                       end={item.end}
                       className={({ isActive }) =>
-                        `flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-[14px] font-medium transition-all duration-200 active:scale-[0.98] ${
+                        `flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[14px] font-medium transition-all duration-200 active:scale-[0.98] ${
                           isActive
                             ? 'bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black shadow-sm'
                             : 'text-[#5c564e] hover:bg-black/[0.04] hover:text-[#111111] dark:text-white/65 dark:hover:bg-white/[0.07] dark:hover:text-[#dfb777]'
@@ -239,12 +277,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   ? '/read/crimson-trails/chapter-1'
                   : '/account?redirect=%2Fread%2Fcrimson-trails%2Fchapter-1'
               }
-              className="mt-4 group rounded-2xl bg-[#FAF8F5] dark:bg-[#161616] p-3.5 flex items-center gap-3 hover:-translate-y-0.5 hover:shadow-md transition-all duration-300"
+              className="mt-4 group rounded-lg bg-[#FAF8F5] dark:bg-[#161616] p-3.5 flex items-center gap-3 hover:-translate-y-0.5 hover:shadow-md transition-all duration-300"
             >
               <img
                 src="/crimson-trails-cover.png"
                 alt="Crimson Trails cover"
-                className="w-10 aspect-[2/3] rounded-lg object-cover shrink-0 shadow-sm group-hover:scale-105 transition-transform duration-300"
+                className="w-10 aspect-[2/3] rounded-md object-cover shrink-0 shadow-sm group-hover:scale-105 transition-transform duration-300"
               />
               <div className="min-w-0 flex-1">
                 <span className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-[0.12em] text-[#8a642f] dark:text-[#dfb777]">
@@ -294,14 +332,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {/* Mobile Floating Bottom App Bar with Frosted Blur */}
       <nav
         aria-label="Mobile app navigation"
-        className="lg:hidden fixed bottom-4 inset-x-4 z-40 max-w-md mx-auto rounded-full bg-white/90 dark:bg-[#141414]/90 backdrop-blur-2xl shadow-[0_14px_38px_rgba(0,0,0,0.3)] px-3 h-16 flex items-center justify-around"
+        className="lg:hidden fixed bottom-4 inset-x-4 z-40 max-w-md mx-auto rounded-xl bg-white/90 dark:bg-[#141414]/90 backdrop-blur-2xl shadow-[0_14px_38px_rgba(0,0,0,0.3)] px-3 h-16 flex items-center justify-around"
       >
         <NavLink
           to="/"
           end
           onClick={() => setMoreOpen(false)}
           className={({ isActive }) =>
-            `flex flex-col items-center justify-center gap-1 px-3 py-1 rounded-2xl text-[10px] font-medium transition-all ${
+            `flex flex-col items-center justify-center gap-1 px-3 py-1 rounded-lg text-[10px] font-medium transition-all ${
               isActive ? 'text-[#8a642f] dark:text-[#dfb777]' : 'text-[#6f6a62] dark:text-white/50'
             }`
           }
@@ -314,7 +352,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           to="/library"
           onClick={() => setMoreOpen(false)}
           className={({ isActive }) =>
-            `flex flex-col items-center justify-center gap-1 px-3 py-1 rounded-2xl text-[10px] font-medium transition-all ${
+            `flex flex-col items-center justify-center gap-1 px-3 py-1 rounded-lg text-[10px] font-medium transition-all ${
               isActive ? 'text-[#8a642f] dark:text-[#dfb777]' : 'text-[#6f6a62] dark:text-white/50'
             }`
           }
@@ -341,7 +379,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           to="/poetry"
           onClick={() => setMoreOpen(false)}
           className={({ isActive }) =>
-            `flex flex-col items-center justify-center gap-1 px-3 py-1 rounded-2xl text-[10px] font-medium transition-all ${
+            `flex flex-col items-center justify-center gap-1 px-3 py-1 rounded-lg text-[10px] font-medium transition-all ${
               isActive ? 'text-[#8a642f] dark:text-[#dfb777]' : 'text-[#6f6a62] dark:text-white/50'
             }`
           }
@@ -355,7 +393,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           onClick={() => setMoreOpen((prev) => !prev)}
           aria-label="More pages"
           aria-expanded={moreOpen}
-          className={`flex flex-col items-center justify-center gap-1 px-3 py-1 rounded-2xl text-[10px] font-medium transition-all cursor-pointer ${
+          className={`flex flex-col items-center justify-center gap-1 px-3 py-1 rounded-lg text-[10px] font-medium transition-all cursor-pointer ${
             moreOpen ? 'text-[#8a642f] dark:text-[#dfb777]' : 'text-[#6f6a62] dark:text-white/50'
           }`}
         >
@@ -371,7 +409,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           onClick={() => setMoreOpen(false)}
         >
           <div
-            className="animate-enter w-full max-w-md rounded-3xl bg-white/95 dark:bg-[#141414]/95 backdrop-blur-2xl p-5 shadow-2xl space-y-2"
+            className="animate-enter w-full max-w-md rounded-xl bg-white/95 dark:bg-[#141414]/95 backdrop-blur-2xl p-5 shadow-2xl space-y-2"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between px-2 pb-2">
@@ -415,7 +453,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   key={item.to}
                   to={item.to}
                   onClick={() => setMoreOpen(false)}
-                  className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-[#FAF8F5] dark:bg-black/60 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-all active:scale-[0.98]"
+                  className="flex items-center gap-3.5 p-3.5 rounded-lg bg-[#FAF8F5] dark:bg-black/60 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-all active:scale-[0.98]"
                 >
                   <div className="w-10 h-10 rounded-full bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] inline-flex items-center justify-center shrink-0">
                     <Icon className="w-4 h-4" />

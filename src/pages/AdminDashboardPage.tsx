@@ -269,7 +269,7 @@ export function AdminDashboardPage() {
   if (authLoading) {
     return (
       <div className="max-w-[900px] mx-auto px-5 sm:px-8 py-16">
-        <div className="rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-10 text-center text-sm text-[#6f6a62] dark:text-white/60">
+        <div className="rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-10 text-center text-sm text-[#6f6a62] dark:text-white/60">
           Verifying administrator access…
         </div>
       </div>
@@ -279,8 +279,8 @@ export function AdminDashboardPage() {
   if (!user || !isAdmin) {
     return (
       <div className="max-w-[680px] mx-auto px-5 sm:px-8 py-14 sm:py-20">
-        <div className="animate-enter rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl p-8 sm:p-12 text-center shadow-sm">
-          <div className="w-12 h-12 rounded-2xl bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] flex items-center justify-center mx-auto mb-5">
+        <div className="animate-enter rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl p-8 sm:p-12 text-center shadow-sm">
+          <div className="w-12 h-12 rounded-lg bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] flex items-center justify-center mx-auto mb-5">
             <Lock className="w-5 h-5" />
           </div>
           <p className="text-xs font-medium tracking-[0.2em] uppercase text-[#8a642f] dark:text-[#dfb777]">
@@ -315,7 +315,7 @@ export function AdminDashboardPage() {
   }
 
   return (
-    <div className="max-w-[1160px] mx-auto px-5 sm:px-8 py-10 sm:py-12 space-y-8">
+    <div className="max-w-[1200px] mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-4">
       {/* Header */}
       <header className="animate-enter flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -354,7 +354,7 @@ export function AdminDashboardPage() {
       {statusBanner && (
         <div
           role="status"
-          className={`rounded-2xl px-4 py-3 text-xs font-medium ${
+          className={`rounded-lg px-4 py-3 text-xs font-medium ${
             statusBanner.isError
               ? 'bg-red-500/10 text-[#9b3d35] dark:text-[#f0c1b9]'
               : 'bg-white/90 dark:bg-[#121212] shadow-xs text-[#8a642f] dark:text-[#dfb777]'
@@ -402,8 +402,8 @@ export function AdminDashboardPage() {
 
       {/* Overview Stats */}
       {activeTab === 'overview' && (
-        <div className="animate-enter-2 space-y-6">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="animate-enter-2 space-y-3">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             {[
               { label: 'Catalog Books', value: BOOKS.length, sub: `${remoteBooks.length} synced in DB` },
               {
@@ -420,7 +420,7 @@ export function AdminDashboardPage() {
             ].map((stat) => (
               <div
                 key={stat.label}
-                className="rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-5 sm:p-6"
+                className="rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-5 sm:p-6"
               >
                 <p className="text-xs font-medium text-[#8a642f] dark:text-[#dfb777]">{stat.label}</p>
                 <p className="mt-2 text-3xl font-bold tabular-nums text-[#111111] dark:text-white">
@@ -431,9 +431,9 @@ export function AdminDashboardPage() {
             ))}
           </div>
 
-          <div className="rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-4">
-              <div className="w-11 h-11 rounded-2xl bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] flex items-center justify-center shrink-0">
+              <div className="w-11 h-11 rounded-lg bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] flex items-center justify-center shrink-0">
                 <CheckCircle2 className="w-5 h-5" />
               </div>
               <div>
@@ -459,7 +459,7 @@ export function AdminDashboardPage() {
 
       {/* Books Catalog Management */}
       {activeTab === 'books' && (
-        <section className="animate-enter-2 space-y-4">
+        <section className="animate-enter-2 space-y-3">
           {BOOKS.map((book) => {
             const remote = remoteBooks.find((r) => r.slug === book.slug);
             const busy = busyBookSlug === book.slug;
@@ -467,13 +467,13 @@ export function AdminDashboardPage() {
             return (
               <article
                 key={book.slug}
-                className="rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5"
+                className="rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5"
               >
                 <div className="flex items-center gap-4 min-w-0">
                   <img
                     src={book.cover}
                     alt={`${book.title} cover`}
-                    className="w-14 aspect-[2/3] rounded-xl object-cover shrink-0 shadow-sm"
+                    className="w-14 aspect-[2/3] rounded-md object-cover shrink-0 shadow-sm"
                   />
                   <div className="min-w-0">
                     <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white truncate">
@@ -519,8 +519,8 @@ export function AdminDashboardPage() {
 
       {/* Chapter Publisher */}
       {activeTab === 'chapters' && (
-        <div className="animate-enter-2 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <section className="lg:col-span-5 rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-6 sm:p-7">
+        <div className="animate-enter-2 grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+          <section className="lg:col-span-5 rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-6 sm:p-7">
             <div className="flex items-center gap-2 mb-4">
               <Plus className="w-4 h-4 text-[#8a642f] dark:text-[#dfb777]" />
               <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
@@ -540,7 +540,7 @@ export function AdminDashboardPage() {
                   id="adminBookSelect"
                   value={selectedBookId}
                   onChange={(e) => setSelectedBookId(e.target.value)}
-                  className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#b98b4d]/40 dark:focus:ring-[#dfb777]/40"
+                  className="w-full rounded-lg px-3.5 py-2.5 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#b98b4d]/40 dark:focus:ring-[#dfb777]/40"
                 >
                   {remoteBooks.length === 0 ? (
                     <option value="">No synced books yet</option>
@@ -568,7 +568,7 @@ export function AdminDashboardPage() {
                     min={1}
                     value={chapterNumber}
                     onChange={(e) => setChapterNumber(e.target.value)}
-                    className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none"
+                    className="w-full rounded-lg px-3.5 py-2.5 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none"
                   />
                 </div>
                 <div>
@@ -584,7 +584,7 @@ export function AdminDashboardPage() {
                     value={chapterSlug}
                     onChange={(e) => setChapterSlug(e.target.value)}
                     placeholder={`chapter-${chapterNumber || '1'}`}
-                    className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none"
+                    className="w-full rounded-lg px-3.5 py-2.5 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none"
                   />
                 </div>
               </div>
@@ -603,7 +603,7 @@ export function AdminDashboardPage() {
                   value={chapterTitle}
                   onChange={(e) => setChapterTitle(e.target.value)}
                   placeholder="Enter chapter title"
-                  className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none"
+                  className="w-full rounded-lg px-3.5 py-2.5 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none"
                 />
               </div>
 
@@ -619,7 +619,7 @@ export function AdminDashboardPage() {
                     id="chapterAccessSelect"
                     value={chapterAccess}
                     onChange={(e) => setChapterAccess(e.target.value as 'free' | 'premium')}
-                    className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none"
+                    className="w-full rounded-lg px-3.5 py-2.5 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none"
                   >
                     <option value="free">Reader Account (Free)</option>
                     <option value="premium">Premium Reserved</option>
@@ -638,7 +638,7 @@ export function AdminDashboardPage() {
                     onChange={(e) =>
                       setChapterPubStatus(e.target.value as 'published_public' | 'draft')
                     }
-                    className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none"
+                    className="w-full rounded-lg px-3.5 py-2.5 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none"
                   >
                     <option value="published_public">Published</option>
                     <option value="draft">Draft</option>
@@ -660,7 +660,7 @@ export function AdminDashboardPage() {
                   value={chapterContent}
                   onChange={(e) => setChapterContent(e.target.value)}
                   placeholder="Write or paste the chapter prose here..."
-                  className="w-full rounded-2xl px-4 py-3 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none"
+                  className="w-full rounded-lg px-4 py-3 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none"
                 />
               </div>
 
@@ -674,8 +674,8 @@ export function AdminDashboardPage() {
             </form>
           </section>
 
-          <section className="lg:col-span-7 space-y-4">
-            <div className="rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-6 sm:p-7">
+          <section className="lg:col-span-7 space-y-3">
+            <div className="rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-6 sm:p-7">
               <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
                 Database Chapters ({remoteChapters.length})
               </h2>
@@ -692,7 +692,7 @@ export function AdminDashboardPage() {
                   {remoteChapters.map((ch) => (
                     <article
                       key={ch.id}
-                      className="rounded-2xl bg-black/[0.03] dark:bg-white/[0.05] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      className="rounded-lg bg-black/[0.03] dark:bg-white/[0.05] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
                         <p className="text-[11px] font-medium text-[#8a642f] dark:text-[#dfb777]">
@@ -763,7 +763,7 @@ export function AdminDashboardPage() {
 
       {/* Readers & Access */}
       {activeTab === 'readers' && (
-        <section className="animate-enter-2 rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-6 sm:p-8">
+        <section className="animate-enter-2 rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-6 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
             <div>
               <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">

@@ -23,7 +23,7 @@ export function ImageWithFallback({
   if (failed) {
     return (
       <div
-        className={`flex flex-col items-center justify-center p-6 text-center rounded-xl bg-[#EAE5DC] dark:bg-[#141414] ${containerClassName}`}
+        className={`flex flex-col items-center justify-center p-6 text-center rounded-lg bg-[#EAE5DC] dark:bg-[#141414] ${containerClassName}`}
       >
         <BookOpen className="w-7 h-7 text-[#5c564e] dark:text-white/70 mb-3" strokeWidth={1.5} />
         <span className="font-serif text-base text-[#111111] dark:text-white">

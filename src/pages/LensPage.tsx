@@ -46,7 +46,7 @@ export function LensPage() {
     lightboxIndex !== null && visiblePhotos[lightboxIndex] ? visiblePhotos[lightboxIndex] : null;
 
   return (
-    <div className="max-w-[1140px] mx-auto px-5 sm:px-8 py-12 sm:py-16">
+    <div className="max-w-[1160px] mx-auto px-3 sm:px-4 py-6 sm:py-8">
       <div className="animate-enter text-center max-w-2xl mx-auto">
         <p className="text-xs font-medium tracking-[0.2em] uppercase text-[#8a642f] dark:text-[#dfb777]">
           Visual Fragments
@@ -64,7 +64,7 @@ export function LensPage() {
       </div>
 
       {/* Rounded Album Filter Bar */}
-      <div className="animate-enter-1 mt-10 pb-6 flex flex-wrap items-center justify-center gap-2">
+      <div className="animate-enter-1 mt-6 pb-4 flex flex-wrap items-center justify-center gap-2">
         <button
           type="button"
           onClick={() => {
@@ -103,14 +103,14 @@ export function LensPage() {
       {view === 'albums' ? (
         <section
           aria-label="Photography albums"
-          className="animate-enter-2 mt-10 grid grid-cols-1 sm:grid-cols-2 gap-6"
+          className="animate-enter-2 mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3"
         >
           {PHOTO_ALBUMS.map((album) => (
             <button
               key={album.id}
               type="button"
               onClick={() => setView(album.id)}
-              className="group text-left rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl overflow-hidden shadow-sm hover:-translate-y-1 hover:shadow-lg transition-all duration-300 cursor-pointer"
+              className="group text-left rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl overflow-hidden shadow-sm hover:-translate-y-1 hover:shadow-lg transition-all duration-300 cursor-pointer"
             >
               <div className="aspect-[16/10] overflow-hidden bg-[#EAE5DC] dark:bg-[#181818]">
                 <ImageWithFallback
@@ -137,8 +137,8 @@ export function LensPage() {
           ))}
         </section>
       ) : (
-        <section aria-label={activeAlbum?.title || 'Photographs'} className="animate-enter mt-10">
-          <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+        <section aria-label={activeAlbum?.title || 'Photographs'} className="animate-enter mt-5">
+          <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
             <div>
               <h2 className="font-serif text-3xl font-medium text-[#111111] dark:text-white">
                 {activeAlbum?.title}
@@ -157,13 +157,13 @@ export function LensPage() {
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {visiblePhotos.map((photo, index) => (
               <button
                 key={photo.id}
                 type="button"
                 onClick={() => setLightboxIndex(index)}
-                className="group text-left rounded-2xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl overflow-hidden shadow-sm hover:-translate-y-1 hover:shadow-lg transition-all duration-300 cursor-pointer focus-visible:outline-2 focus-visible:outline-black dark:focus-visible:outline-white"
+                className="group text-left rounded-lg bg-white/90 dark:bg-[#121212] backdrop-blur-xl overflow-hidden shadow-sm hover:-translate-y-1 hover:shadow-lg transition-all duration-300 cursor-pointer focus-visible:outline-2 focus-visible:outline-black dark:focus-visible:outline-white"
               >
                 <div className="aspect-[4/5] overflow-hidden bg-[#EAE5DC] dark:bg-[#181818]">
                   <ImageWithFallback
@@ -226,8 +226,8 @@ export function LensPage() {
                 src={activeLightboxPhoto.src}
                 alt={activeLightboxPhoto.alt}
                 priority
-                className="max-h-[78vh] max-w-full rounded-2xl object-contain shadow-[0_24px_70px_rgba(0,0,0,0.85)]"
-                containerClassName="w-72 h-72 rounded-2xl"
+                className="max-h-[78vh] max-w-full rounded-lg object-contain shadow-[0_24px_70px_rgba(0,0,0,0.85)]"
+                containerClassName="w-72 h-72 rounded-lg"
               />
             </div>
 

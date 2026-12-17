@@ -71,7 +71,11 @@ export function AccountPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(() => {
+    const errDesc = searchParams.get('error_description') || searchParams.get('error');
+    return errDesc ? { text: errDesc, isError: true } : null;
+  });
 
   // Inline profile name editor
   const [editingName, setEditingName] = useState(false);
@@ -186,6 +190,39 @@ export function AccountPage() {
     }
   }
 
+  async function handleGoogleSignIn() {
+    setGoogleLoading(true);
+    setMessage(null);
+    const redirectSuffix = safeRedirect
+      ? `?redirect=${encodeURIComponent(safeRedirect)}`
+      : '';
+
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/account${redirectSuffix}`
+        }
+      });
+
+      if (error) {
+        const friendly =
+          error.message.toLowerCase().includes('not enabled') ||
+          error.message.toLowerCase().includes('unsupported provider')
+            ? "Google sign-in isn't enabled in Supabase yet. Turn it on under Authentication → Providers."
+            : error.message;
+        setMessage({ text: friendly, isError: true });
+        setGoogleLoading(false);
+      }
+    } catch {
+      setMessage({
+        text: "We couldn't start Google sign-in. Please check your connection and try again.",
+        isError: true
+      });
+      setGoogleLoading(false);
+    }
+  }
+
   async function handlePasswordReset() {
     const cleanEmail = email.trim();
     if (!cleanEmail) {
@@ -277,7 +314,7 @@ export function AccountPage() {
   }
 
   return (
-    <div className="max-w-[920px] mx-auto px-5 sm:px-8 py-12 sm:py-16">
+    <div className="max-w-[960px] mx-auto px-3 sm:px-4 py-5 sm:py-8">
       <div className="animate-enter text-center">
         <p className="text-xs font-medium tracking-[0.2em] uppercase text-[#8a642f] dark:text-[#dfb777]">
           {user ? 'Personal Reading Space' : 'Members-Only Reading Room'}
@@ -293,11 +330,11 @@ export function AccountPage() {
       </div>
 
       {authLoading ? (
-        <div className="animate-enter-1 mt-10 p-10 rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs text-center text-sm text-[#6E675F] dark:text-white/60">
+        <div className="animate-enter-1 mt-10 p-10 rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs text-center text-sm text-[#6E675F] dark:text-white/60">
           Loading your dashboard…
         </div>
       ) : isPasswordRecovery ? (
-        <section className="animate-enter-1 max-w-[540px] mx-auto mt-10 p-7 sm:p-10 rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-sm">
+        <section className="animate-enter-1 max-w-[540px] mx-auto mt-10 p-7 sm:p-10 rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-sm">
           <p className="text-xs font-medium tracking-[0.18em] uppercase text-[#8a642f] dark:text-[#dfb777] text-center">
             Account Security
           </p>
@@ -320,7 +357,7 @@ export function AccountPage() {
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="At least 8 characters"
-                className="w-full rounded-xl px-4 py-3 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white placeholder:opacity-50 focus:outline-none focus:ring-2 focus:ring-[#b98b4d]/40 dark:focus:ring-[#dfb777]/40"
+                className="w-full rounded-lg px-4 py-3 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white placeholder:opacity-50 focus:outline-none focus:ring-2 focus:ring-[#b98b4d]/40 dark:focus:ring-[#dfb777]/40"
               />
             </div>
             <button
@@ -333,7 +370,7 @@ export function AccountPage() {
           {recoveryMsg && (
             <p
               role="status"
-              className={`mt-4 p-3.5 rounded-2xl text-xs ${
+              className={`mt-4 p-3.5 rounded-lg text-xs ${
                 recoveryMsg.isError
                   ? 'bg-red-500/10 text-[#9b3d35] dark:text-[#f0c1b9]'
                   : 'bg-black/[0.04] dark:bg-white/[0.06] text-[#111111] dark:text-white'
@@ -344,9 +381,9 @@ export function AccountPage() {
           )}
         </section>
       ) : user ? (
-        <div className="animate-enter-1 mt-10 space-y-6">
+        <div className="animate-enter-1 mt-6 space-y-3">
           {/* Profile Summary Card */}
-          <section className="p-7 sm:p-9 rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-sm">
+          <section className="p-7 sm:p-9 rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-sm">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -446,7 +483,7 @@ export function AccountPage() {
           </section>
 
           {/* Reader Stats Overview */}
-          <section className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {[
               { label: 'In Progress', value: progressRows.length, icon: Clock },
               { label: 'Want to Read', value: savedBooks.length, icon: BookOpen },
@@ -457,7 +494,7 @@ export function AccountPage() {
               return (
                 <div
                   key={stat.label}
-                  className="rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-5 flex items-center justify-between gap-3"
+                  className="rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-5 flex items-center justify-between gap-3"
                 >
                   <div>
                     <p className="text-xs font-medium text-[#6E675F] dark:text-white/55">
@@ -467,7 +504,7 @@ export function AccountPage() {
                       {stat.value}
                     </p>
                   </div>
-                  <div className="w-10 h-10 rounded-2xl bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-lg bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] flex items-center justify-center shrink-0">
                     <Icon className="w-4 h-4" />
                   </div>
                 </div>
@@ -476,7 +513,7 @@ export function AccountPage() {
           </section>
 
           {/* Reading Progress */}
-          <section className="p-6 sm:p-8 rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-sm">
+          <section className="p-6 sm:p-8 rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-sm">
             <div className="flex items-center gap-2.5 mb-4">
               <Clock className="w-4 h-4 text-[#8a642f] dark:text-[#dfb777]" />
               <h3 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
@@ -501,7 +538,7 @@ export function AccountPage() {
                   return (
                     <article
                       key={row.id}
-                      className="p-4 rounded-2xl bg-black/[0.03] dark:bg-white/[0.05] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      className="p-4 rounded-lg bg-black/[0.03] dark:bg-white/[0.05] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
                         <h4 className="font-serif text-xl font-medium text-[#111111] dark:text-white">
@@ -525,9 +562,9 @@ export function AccountPage() {
             )}
           </section>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
             {/* My Library Shelf */}
-            <section className="p-6 sm:p-8 rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-sm">
+            <section className="p-6 sm:p-8 rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-sm">
               <div className="flex items-center gap-2.5 mb-4">
                 <BookOpen className="w-4 h-4 text-[#8a642f] dark:text-[#dfb777]" />
                 <h3 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
@@ -553,8 +590,8 @@ export function AccountPage() {
                         <ImageWithFallback
                           src={book.cover}
                           alt={`${book.title} cover`}
-                          className="w-14 aspect-[2/3] rounded-lg object-cover shadow-sm"
-                          containerClassName="w-14 aspect-[2/3] rounded-lg shrink-0"
+                          className="w-14 aspect-[2/3] rounded-md object-cover shadow-sm"
+                          containerClassName="w-14 aspect-[2/3] rounded-md shrink-0"
                         />
                         <div className="flex-1 min-w-0">
                           <h4 className="font-serif text-2xl font-medium text-[#111111] dark:text-white truncate">
@@ -587,7 +624,7 @@ export function AccountPage() {
             </section>
 
             {/* Bookmarks */}
-            <section className="p-6 sm:p-8 rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-sm">
+            <section className="p-6 sm:p-8 rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-sm">
               <div className="flex items-center gap-2.5 mb-1">
                 <Bookmark className="w-4 h-4 text-[#8a642f] dark:text-[#dfb777]" />
                 <h3 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
@@ -615,7 +652,7 @@ export function AccountPage() {
                     return (
                       <article
                         key={row.id}
-                        className="p-4 rounded-2xl bg-black/[0.03] dark:bg-white/[0.05]"
+                        className="p-4 rounded-lg bg-black/[0.03] dark:bg-white/[0.05]"
                       >
                         <h4 className="font-serif text-xl font-medium text-[#111111] dark:text-white">
                           {book.title}
@@ -650,7 +687,7 @@ export function AccountPage() {
           </div>
         </div>
       ) : (
-        <div className="animate-enter-1 relative overflow-hidden rounded-3xl mt-8 p-5 sm:p-10 md:p-14 shadow-2xl">
+        <div className="animate-enter-1 relative overflow-hidden rounded-xl mt-5 p-5 sm:p-10 md:p-14 shadow-2xl">
           <img
             src={readingBackdrop}
             alt=""
@@ -662,9 +699,9 @@ export function AccountPage() {
             aria-hidden="true"
             className="absolute inset-0 bg-gradient-to-b from-[#FAF8F5]/72 via-[#FAF8F5]/56 to-[#FAF8F5]/78 dark:from-black/72 dark:via-black/58 dark:to-black/82"
           />
-          <section className="relative z-10 max-w-[500px] mx-auto p-6 sm:p-9 rounded-3xl bg-white/88 dark:bg-[#0a0a0a]/82 backdrop-blur-2xl shadow-2xl">
+          <section className="relative z-10 max-w-[500px] mx-auto p-6 sm:p-9 rounded-xl bg-white/88 dark:bg-[#0a0a0a]/82 backdrop-blur-2xl shadow-2xl">
           {safeRedirect && (
-            <div className="mb-6 rounded-2xl px-4 py-3 bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-xs font-medium text-[#8a642f] dark:text-[#dfb777] text-center">
+            <div className="mb-6 rounded-lg px-4 py-3 bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-xs font-medium text-[#8a642f] dark:text-[#dfb777] text-center">
               Sign in or create a free reader account to unlock that chapter. You will be taken right
               back once signed in.
             </div>
@@ -710,6 +747,50 @@ export function AccountPage() {
             </button>
           </div>
 
+          {/* Social Auth: Google */}
+          <div className="mb-6">
+            <button
+              type="button"
+              disabled={submitting || googleLoading}
+              onClick={handleGoogleSignIn}
+              className="w-full h-11 rounded-full px-4 flex items-center justify-center gap-3 text-sm font-medium bg-black/[0.045] hover:bg-black/[0.08] text-[#111111] dark:bg-white/[0.08] dark:hover:bg-white/[0.13] dark:text-white transition-all active:scale-[0.98] cursor-pointer disabled:opacity-60"
+            >
+              <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="#4285F4"
+                  d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+                />
+                <path
+                  fill="#EA4335"
+                  d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+                />
+              </svg>
+              <span>
+                {googleLoading
+                  ? 'Connecting to Google…'
+                  : mode === 'signup'
+                    ? 'Sign up with Google'
+                    : 'Continue with Google'}
+              </span>
+            </button>
+          </div>
+
+          <div className="flex items-center gap-3 mb-6">
+            <span className="flex-1 h-px bg-black/10 dark:bg-white/10" aria-hidden="true" />
+            <span className="text-[11px] uppercase tracking-[0.14em] text-[#6E675F] dark:text-white/50">
+              or with email
+            </span>
+            <span className="flex-1 h-px bg-black/10 dark:bg-white/10" aria-hidden="true" />
+          </div>
+
           <form onSubmit={handleAuthSubmit} className="space-y-4">
             {mode === 'signup' && (
               <div>
@@ -727,7 +808,7 @@ export function AccountPage() {
                   value={nameInput}
                   onChange={(e) => setNameInput(e.target.value)}
                   placeholder="How should we address you?"
-                  className="w-full rounded-xl px-4 py-3 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white placeholder:opacity-50 focus:outline-none focus:ring-2 focus:ring-[#b98b4d]/40 dark:focus:ring-[#dfb777]/40"
+                  className="w-full rounded-lg px-4 py-3 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white placeholder:opacity-50 focus:outline-none focus:ring-2 focus:ring-[#b98b4d]/40 dark:focus:ring-[#dfb777]/40"
                 />
               </div>
             )}
@@ -748,7 +829,7 @@ export function AccountPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full rounded-xl px-4 py-3 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white placeholder:opacity-50 focus:outline-none focus:ring-2 focus:ring-[#b98b4d]/40 dark:focus:ring-[#dfb777]/40"
+                className="w-full rounded-lg px-4 py-3 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white placeholder:opacity-50 focus:outline-none focus:ring-2 focus:ring-[#b98b4d]/40 dark:focus:ring-[#dfb777]/40"
               />
             </div>
 
@@ -768,7 +849,7 @@ export function AccountPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="At least 8 characters"
-                className="w-full rounded-xl px-4 py-3 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white placeholder:opacity-50 focus:outline-none focus:ring-2 focus:ring-[#b98b4d]/40 dark:focus:ring-[#dfb777]/40"
+                className="w-full rounded-lg px-4 py-3 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white placeholder:opacity-50 focus:outline-none focus:ring-2 focus:ring-[#b98b4d]/40 dark:focus:ring-[#dfb777]/40"
               />
             </div>
 
@@ -800,7 +881,7 @@ export function AccountPage() {
           {message && (
             <div
               role="status"
-              className={`mt-5 p-4 rounded-2xl text-xs leading-relaxed ${
+              className={`mt-5 p-4 rounded-lg text-xs leading-relaxed ${
                 message.isError
                   ? 'bg-red-500/10 text-[#9b3d35] dark:text-[#f0c1b9]'
                   : 'bg-black/[0.04] dark:bg-white/[0.06] text-[#111111] dark:text-white'

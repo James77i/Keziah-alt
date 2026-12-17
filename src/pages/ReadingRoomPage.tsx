@@ -487,7 +487,7 @@ export function ReadingRoomPage() {
         <div aria-hidden="true" className={`absolute inset-0 ${GATE_SCRIM[canvas]}`} />
 
         <div
-          className={`relative z-10 animate-enter max-w-2xl w-full rounded-3xl p-6 sm:p-10 backdrop-blur-2xl shadow-2xl ${GATE_GLASS_CARD[canvas]}`}
+          className={`relative z-10 animate-enter max-w-2xl w-full rounded-xl p-6 sm:p-10 backdrop-blur-2xl shadow-2xl ${GATE_GLASS_CARD[canvas]}`}
         >
           <div className="flex flex-col md:flex-row items-center md:items-stretch gap-7 sm:gap-9">
             <div className="shrink-0 flex flex-col items-center">
@@ -496,8 +496,8 @@ export function ReadingRoomPage() {
                 alt={`${book.title} cover`}
                 priority
                 fallbackTitle={book.title}
-                className="w-36 sm:w-44 aspect-[2/3] rounded-2xl object-cover shadow-2xl"
-                containerClassName="w-36 sm:w-44 aspect-[2/3] rounded-2xl shadow-2xl"
+                className="w-36 sm:w-44 aspect-[2/3] rounded-lg object-cover shadow-2xl"
+                containerClassName="w-36 sm:w-44 aspect-[2/3] rounded-lg shadow-2xl"
               />
             </div>
 
@@ -677,7 +677,7 @@ export function ReadingRoomPage() {
               <div
                 role="dialog"
                 aria-label="Reader appearance settings"
-                className={`animate-enter absolute right-0 top-12 w-72 rounded-2xl p-4 shadow-2xl backdrop-blur-2xl z-50 ${ELEVATED_SURFACE[canvas]}`}
+                className={`animate-enter absolute right-0 top-12 w-72 rounded-xl p-4 shadow-2xl backdrop-blur-2xl z-50 ${ELEVATED_SURFACE[canvas]}`}
               >
                 <div className="flex items-center justify-between mb-3">
                   <span className={`text-xs font-medium ${CANVAS_MUTED[canvas]}`}>
@@ -765,7 +765,7 @@ export function ReadingRoomPage() {
                       key={opt.id}
                       type="button"
                       onClick={() => setCanvas(opt.id)}
-                      className={`h-12 rounded-2xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-all cursor-pointer ${opt.bg} ${
+                      className={`h-12 rounded-lg flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-all cursor-pointer ${opt.bg} ${
                         canvas === opt.id
                           ? 'ring-2 ring-offset-2 ring-[#b98b4d] dark:ring-[#dfb777] dark:ring-offset-[#111111]'
                           : 'opacity-85 hover:opacity-100 ring-1 ring-black/15 dark:ring-white/15'
@@ -789,7 +789,7 @@ export function ReadingRoomPage() {
         {showBookmarkBar && (
           <section
             aria-label="Bookmark current passage"
-            className={`animate-enter mb-8 p-4 sm:p-5 rounded-2xl shadow-lg backdrop-blur-xl ${ELEVATED_SURFACE[canvas]}`}
+            className={`animate-enter mb-8 p-4 sm:p-5 rounded-xl shadow-lg backdrop-blur-xl ${ELEVATED_SURFACE[canvas]}`}
           >
             <div className="flex items-center justify-between gap-2 mb-3">
               <span className={`text-xs font-medium ${CANVAS_MUTED[canvas]}`}>
@@ -812,7 +812,7 @@ export function ReadingRoomPage() {
                 onChange={(e) => setBookmarkNote(e.target.value)}
                 placeholder="Optional private note for this passage…"
                 aria-label="Optional private bookmark note"
-                className="flex-1 min-w-0 rounded-xl px-4 py-2.5 text-sm bg-black/[0.04] dark:bg-white/[0.06] placeholder:opacity-60 focus:outline-none focus:ring-2 focus:ring-black/20 dark:focus:ring-white/25"
+                className="flex-1 min-w-0 rounded-lg px-4 py-2.5 text-sm bg-black/[0.04] dark:bg-white/[0.06] placeholder:opacity-60 focus:outline-none focus:ring-2 focus:ring-black/20 dark:focus:ring-white/25"
               />
               <button
                 type="button"
@@ -855,7 +855,7 @@ export function ReadingRoomPage() {
             Preparing pages…
           </div>
         ) : loadError ? (
-          <div className={`py-14 px-7 rounded-3xl text-center ${ELEVATED_SURFACE[canvas]}`}>
+          <div className={`py-14 px-7 rounded-xl text-center ${ELEVATED_SURFACE[canvas]}`}>
             <p className="font-serif text-2xl leading-relaxed">{loadError}</p>
             <Link
               to={`/books/${book.slug}`}
@@ -934,7 +934,7 @@ export function ReadingRoomPage() {
         {/* Chapter Footer Navigation */}
         <nav
           aria-label="Chapter navigation"
-          className={`mt-16 rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 ${ELEVATED_SURFACE[canvas]}`}
+          className={`mt-16 rounded-xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 ${ELEVATED_SURFACE[canvas]}`}
         >
           {prevStatic ? (
             <Link

@@ -99,7 +99,7 @@ export function HomePage() {
   const samplePhotos = [PHOTOS[0], PHOTOS[3], PHOTOS[6]];
 
   return (
-    <div className="max-w-[1160px] mx-auto px-5 sm:px-8 py-8 sm:py-10 space-y-10">
+    <div className="max-w-[1200px] mx-auto px-3 sm:px-4 py-4 sm:py-5 space-y-5">
       {/* Today Header Row */}
       <header className="animate-enter flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -120,14 +120,14 @@ export function HomePage() {
       </header>
 
       {/* Top Dashboard Grid: Currently Reading + Streak & Today's Quote */}
-      <section className="animate-enter-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+      <section className="animate-enter-1 grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
         {/* Currently Reading Dot-Matrix Hero Card */}
         <div className="lg:col-span-7 flex flex-col">
-          <h2 className="font-sans text-base font-semibold text-[#111111] dark:text-white mb-3">
+          <h2 className="font-sans text-base font-semibold text-[#111111] dark:text-white mb-2">
             Currently reading
           </h2>
 
-          <div className="group flex-1 rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl bg-dot-matrix p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-8 shadow-sm hover:shadow-lg transition-all duration-300">
+          <div className="group flex-1 rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl bg-dot-matrix p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-8 shadow-sm hover:shadow-lg transition-all duration-300">
             {/* Circular Progress Ring + Gold Continue Pill */}
             <div className="flex flex-col items-center justify-center gap-5 shrink-0">
               <div className="relative w-36 h-36 flex items-center justify-center">
@@ -174,7 +174,7 @@ export function HomePage() {
             <div className="flex flex-col items-center sm:items-start text-center sm:text-left min-w-0 flex-1">
               <Link
                 to={`/books/${activeBook.slug}`}
-                className="w-32 sm:w-36 block rounded-xl overflow-hidden shadow-[0_18px_38px_rgba(0,0,0,0.42)] ring-1 ring-inset ring-black/10 dark:ring-white/10 group-hover:-translate-y-1 group-hover:scale-[1.03] transition-all duration-300 ease-out"
+                className="w-32 sm:w-36 block rounded-lg overflow-hidden shadow-[0_18px_38px_rgba(0,0,0,0.42)] ring-1 ring-inset ring-black/10 dark:ring-white/10 group-hover:-translate-y-1 group-hover:scale-[1.03] transition-all duration-300 ease-out"
               >
                 <ImageWithFallback
                   src={activeBook.cover}
@@ -199,11 +199,11 @@ export function HomePage() {
         </div>
 
         {/* Right Column: Streak Tracker + Today's Quote */}
-        <div className="lg:col-span-5 flex flex-col justify-between gap-5 pt-0 lg:pt-9">
+        <div className="lg:col-span-5 flex flex-col justify-between gap-3 pt-0 lg:pt-8">
           {/* Streak Card */}
-          <div className="rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl p-5 sm:p-6 flex items-center justify-between gap-4 shadow-xs hover:shadow-md transition-all duration-300">
+          <div className="rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl p-5 sm:p-6 flex items-center justify-between gap-4 shadow-xs hover:shadow-md transition-all duration-300">
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] flex items-center justify-center shrink-0">
+              <div className="w-11 h-11 rounded-lg bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] flex items-center justify-center shrink-0">
                 <Flame className="w-5 h-5" />
               </div>
               <div>
@@ -242,7 +242,7 @@ export function HomePage() {
           </div>
 
           {/* Today's Quote Card */}
-          <div className="flex-1 rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl p-6 flex flex-col justify-between shadow-xs hover:shadow-md transition-all duration-300">
+          <div className="flex-1 rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl p-6 flex flex-col justify-between shadow-xs hover:shadow-md transition-all duration-300">
             <div>
               <div className="flex items-center gap-2 text-xs font-semibold text-[#8a642f] dark:text-[#dfb777]">
                 <Quote className="w-4 h-4" />
@@ -269,7 +269,7 @@ export function HomePage() {
 
       {/* Also on the shelf Strip with Progress Bars */}
       <section className="animate-enter-2">
-        <div className="flex items-center justify-between gap-4 mb-4">
+        <div className="flex items-center justify-between gap-4 mb-2.5">
           <h2 className="font-sans text-base font-semibold text-[#111111] dark:text-white">
             Also on the shelf
           </h2>
@@ -278,7 +278,7 @@ export function HomePage() {
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {BOOKS.map((book) => {
             const isCurrent = book.slug === activeBook.slug;
             const barPct = isCurrent ? progressPct : book.status === 'available' ? 35 : 0;
@@ -287,9 +287,9 @@ export function HomePage() {
               <Link
                 key={book.slug}
                 to={`/books/${book.slug}`}
-                className="group rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl p-5 shadow-xs hover:-translate-y-1 hover:shadow-md transition-all duration-300 flex gap-4 items-center"
+                className="group rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl p-5 shadow-xs hover:-translate-y-1 hover:shadow-md transition-all duration-300 flex gap-4 items-center"
               >
-                <div className="w-20 shrink-0 rounded-xl overflow-hidden shadow-[0_12px_26px_rgba(0,0,0,0.35)] ring-1 ring-inset ring-black/10 dark:ring-white/10">
+                <div className="w-20 shrink-0 rounded-lg overflow-hidden shadow-[0_12px_26px_rgba(0,0,0,0.35)] ring-1 ring-inset ring-black/10 dark:ring-white/10">
                   <ImageWithFallback
                     src={book.cover}
                     alt={`${book.title} cover`}
@@ -329,10 +329,10 @@ export function HomePage() {
       </section>
 
       {/* Poetry & Through My Lens Discovery Cards */}
-      <section className="animate-enter-3 grid grid-cols-1 md:grid-cols-2 gap-6">
+      <section className="animate-enter-3 grid grid-cols-1 md:grid-cols-2 gap-3">
         <Link
           to="/poetry"
-          className="group rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl p-6 sm:p-8 shadow-xs hover:-translate-y-1 hover:shadow-md transition-all duration-300 flex flex-col justify-between"
+          className="group rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl p-6 sm:p-8 shadow-xs hover:-translate-y-1 hover:shadow-md transition-all duration-300 flex flex-col justify-between"
         >
           <div>
             <div className="flex items-center justify-between gap-2">
@@ -355,7 +355,7 @@ export function HomePage() {
 
         <Link
           to="/lens"
-          className="group rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl p-6 sm:p-8 shadow-xs hover:-translate-y-1 hover:shadow-md transition-all duration-300 flex flex-col justify-between"
+          className="group rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl p-6 sm:p-8 shadow-xs hover:-translate-y-1 hover:shadow-md transition-all duration-300 flex flex-col justify-between"
         >
           <div>
             <div className="flex items-center justify-between gap-2">
@@ -369,7 +369,7 @@ export function HomePage() {
             </h2>
             <div className="mt-4 grid grid-cols-3 gap-3">
               {samplePhotos.map((photo) => (
-                <div key={photo.id} className="aspect-[4/3] rounded-xl overflow-hidden bg-black/10">
+                <div key={photo.id} className="aspect-[4/3] rounded-lg overflow-hidden bg-black/10">
                   <ImageWithFallback
                     src={photo.src}
                     alt={photo.alt}

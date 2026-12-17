@@ -75,7 +75,7 @@ export function PoetryPage() {
 
   return (
     <div className={`min-h-screen transition-colors duration-300 ${CANVAS_SURFACE[canvas]}`}>
-      <div className="max-w-[920px] mx-auto px-5 sm:px-8 py-12 sm:py-16">
+      <div className="max-w-[960px] mx-auto px-3 sm:px-4 py-6 sm:py-8">
         <div className="animate-enter text-center max-w-xl mx-auto">
           <p className={`text-xs font-medium tracking-[0.2em] uppercase ${ACCENT_COLOR[canvas]}`}>
             Selected Verse
@@ -91,7 +91,7 @@ export function PoetryPage() {
         {/* Rounded Filter & Paper Controls */}
         <section
           aria-label="Poetry reading controls"
-          className={`animate-enter-1 mt-10 p-4 sm:p-5 rounded-3xl flex flex-col lg:flex-row items-center justify-between gap-4 ${CARD_SURFACE[canvas]}`}
+          className={`animate-enter-1 mt-6 p-4 sm:p-5 rounded-xl flex flex-col lg:flex-row items-center justify-between gap-4 ${CARD_SURFACE[canvas]}`}
         >
           <div
             className="flex flex-wrap items-center justify-center gap-2"
@@ -148,12 +148,12 @@ export function PoetryPage() {
         </section>
 
         {/* Poems */}
-        <div className="animate-enter-2 mt-8 space-y-6">
+        <div className="animate-enter-2 mt-4 space-y-3">
           {visiblePoems.map((poem) => (
             <article
               key={poem.id}
               onContextMenu={(e) => e.preventDefault()}
-              className={`p-7 sm:p-12 rounded-3xl shadow-sm hover:shadow-md transition-all duration-300 ${CARD_SURFACE[canvas]}`}
+              className={`p-7 sm:p-12 rounded-xl shadow-sm hover:shadow-md transition-all duration-300 ${CARD_SURFACE[canvas]}`}
             >
               <p className={`text-xs font-mono tracking-[0.14em] uppercase ${ACCENT_COLOR[canvas]}`}>
                 {poem.number} · {poem.byline}
@@ -168,7 +168,7 @@ export function PoetryPage() {
             </article>
           ))}
 
-          <div className={`p-8 sm:p-10 rounded-3xl text-center ${CARD_SURFACE[canvas]}`}>
+          <div className={`p-8 sm:p-10 rounded-xl text-center ${CARD_SURFACE[canvas]}`}>
             <p className={`text-xs font-medium tracking-[0.2em] uppercase ${ACCENT_COLOR[canvas]}`}>
               More verses, in their own time
             </p>

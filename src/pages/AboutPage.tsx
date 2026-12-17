@@ -3,7 +3,7 @@ import { ImageWithFallback } from '../components/ImageWithFallback';
 
 export function AboutPage() {
   return (
-    <div className="max-w-[900px] mx-auto px-5 sm:px-8 py-14 sm:py-20">
+    <div className="max-w-[920px] mx-auto px-3 sm:px-4 py-6 sm:py-10">
       <div className="animate-enter text-center max-w-2xl mx-auto">
         <p className="text-xs font-medium tracking-[0.22em] uppercase text-[#8a642f] dark:text-[#dfb777]">
           Behind the words
@@ -16,8 +16,8 @@ export function AboutPage() {
         </p>
       </div>
 
-      <div className="animate-enter-1 mt-12 rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-7 sm:p-10 grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
-        <div className="md:col-span-5 flex items-center justify-center p-8 rounded-2xl bg-[#FAF8F5] dark:bg-black/60">
+      <div className="animate-enter-1 mt-6 rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-7 sm:p-10 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+        <div className="md:col-span-5 flex items-center justify-center p-8 rounded-lg bg-[#FAF8F5] dark:bg-black/60">
           <ImageWithFallback
             src="/logo.png"
             alt="Luminous Ink monogram"
