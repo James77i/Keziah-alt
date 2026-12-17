@@ -269,7 +269,7 @@ export function AdminDashboardPage() {
   if (authLoading) {
     return (
       <div className="max-w-[900px] mx-auto px-5 sm:px-8 py-16">
-        <div className="rounded-3xl bg-white/85 dark:bg-[#121212]/85 backdrop-blur-xl border border-black/[0.06] dark:border-white/[0.08] p-10 text-center text-sm text-[#6f6a62] dark:text-white/60">
+        <div className="rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-10 text-center text-sm text-[#6f6a62] dark:text-white/60">
           Verifying administrator access…
         </div>
       </div>
@@ -279,11 +279,11 @@ export function AdminDashboardPage() {
   if (!user || !isAdmin) {
     return (
       <div className="max-w-[680px] mx-auto px-5 sm:px-8 py-14 sm:py-20">
-        <div className="animate-enter rounded-3xl bg-white/85 dark:bg-[#121212]/85 backdrop-blur-xl border border-black/[0.06] dark:border-white/[0.08] p-8 sm:p-12 text-center shadow-sm">
-          <div className="w-12 h-12 rounded-2xl bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white flex items-center justify-center mx-auto mb-5">
+        <div className="animate-enter rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl p-8 sm:p-12 text-center shadow-sm">
+          <div className="w-12 h-12 rounded-2xl bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] flex items-center justify-center mx-auto mb-5">
             <Lock className="w-5 h-5" />
           </div>
-          <p className="text-xs font-medium tracking-[0.2em] uppercase text-[#6f6a62] dark:text-white/55">
+          <p className="text-xs font-medium tracking-[0.2em] uppercase text-[#8a642f] dark:text-[#dfb777]">
             Administration
           </p>
           <h1 className="mt-2 font-serif text-3xl sm:text-5xl font-medium text-[#111111] dark:text-white">
@@ -297,7 +297,7 @@ export function AdminDashboardPage() {
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link
               to="/account"
-              className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-xs font-semibold bg-[#111111] text-white dark:bg-white dark:text-black hover:opacity-90 transition-all active:scale-95"
+              className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-xs font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] transition-all active:scale-95"
             >
               <span>{user ? 'Open User Dashboard' : 'Sign In'}</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -319,7 +319,7 @@ export function AdminDashboardPage() {
       {/* Header */}
       <header className="animate-enter flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 text-xs font-medium tracking-[0.18em] uppercase text-[#6f6a62] dark:text-white/55">
+          <div className="inline-flex items-center gap-2 text-xs font-medium tracking-[0.18em] uppercase text-[#8a642f] dark:text-[#dfb777]">
             <Shield className="w-3.5 h-3.5" />
             <span>Website Control Center</span>
           </div>
@@ -343,7 +343,7 @@ export function AdminDashboardPage() {
           </button>
           <Link
             to="/account"
-            className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold bg-[#111111] text-white dark:bg-white dark:text-black hover:opacity-90 transition-all"
+            className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] transition-all"
           >
             <span>User Dashboard</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -357,7 +357,7 @@ export function AdminDashboardPage() {
           className={`rounded-2xl px-4 py-3 text-xs font-medium ${
             statusBanner.isError
               ? 'bg-red-500/10 text-[#9b3d35] dark:text-[#f0c1b9]'
-              : 'bg-white/90 dark:bg-[#121212]/90 border border-black/[0.06] dark:border-white/[0.08] text-[#111111] dark:text-white'
+              : 'bg-white/90 dark:bg-[#121212] shadow-xs text-[#8a642f] dark:text-[#dfb777]'
           }`}
         >
           {statusBanner.text}
@@ -389,8 +389,8 @@ export function AdminDashboardPage() {
               onClick={() => setActiveTab(tab.id)}
               className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium transition-all cursor-pointer ${
                 active
-                  ? 'bg-white dark:bg-white text-[#111111] dark:text-black shadow-sm'
-                  : 'text-[#6f6a62] dark:text-white/65 hover:text-[#111111] dark:hover:text-white'
+                  ? 'bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black shadow-sm'
+                  : 'text-[#6f6a62] dark:text-white/65 hover:text-[#111111] dark:hover:text-[#dfb777]'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -420,9 +420,9 @@ export function AdminDashboardPage() {
             ].map((stat) => (
               <div
                 key={stat.label}
-                className="rounded-3xl bg-white/85 dark:bg-[#121212]/85 backdrop-blur-xl border border-black/[0.06] dark:border-white/[0.08] p-5 sm:p-6"
+                className="rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-5 sm:p-6"
               >
-                <p className="text-xs font-medium text-[#6f6a62] dark:text-white/55">{stat.label}</p>
+                <p className="text-xs font-medium text-[#8a642f] dark:text-[#dfb777]">{stat.label}</p>
                 <p className="mt-2 text-3xl font-bold tabular-nums text-[#111111] dark:text-white">
                   {stat.value}
                 </p>
@@ -431,9 +431,9 @@ export function AdminDashboardPage() {
             ))}
           </div>
 
-          <div className="rounded-3xl bg-white/85 dark:bg-[#121212]/85 backdrop-blur-xl border border-black/[0.06] dark:border-white/[0.08] p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-4">
-              <div className="w-11 h-11 rounded-2xl bg-black/[0.05] dark:bg-white/[0.1] text-[#111111] dark:text-white flex items-center justify-center shrink-0">
+              <div className="w-11 h-11 rounded-2xl bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] flex items-center justify-center shrink-0">
                 <CheckCircle2 className="w-5 h-5" />
               </div>
               <div>
@@ -449,7 +449,7 @@ export function AdminDashboardPage() {
             <button
               type="button"
               onClick={() => setActiveTab('chapters')}
-              className="rounded-full px-5 py-2.5 text-xs font-semibold bg-[#111111] text-white dark:bg-white dark:text-black shrink-0 cursor-pointer hover:opacity-90 transition-all"
+              className="rounded-full px-5 py-2.5 text-xs font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] shrink-0 cursor-pointer transition-all"
             >
               Manage Chapters
             </button>
@@ -467,7 +467,7 @@ export function AdminDashboardPage() {
             return (
               <article
                 key={book.slug}
-                className="rounded-3xl bg-white/85 dark:bg-[#121212]/85 backdrop-blur-xl border border-black/[0.06] dark:border-white/[0.08] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5"
+                className="rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5"
               >
                 <div className="flex items-center gap-4 min-w-0">
                   <img
@@ -502,7 +502,7 @@ export function AdminDashboardPage() {
                     type="button"
                     disabled={busy}
                     onClick={() => void handleSyncOrToggleBook(book.slug, book.title, remote)}
-                    className="rounded-full px-4 py-2 text-xs font-semibold bg-[#111111] text-white dark:bg-white dark:text-black hover:opacity-90 transition-all cursor-pointer disabled:opacity-60"
+                    className="rounded-full px-4 py-2 text-xs font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] transition-all cursor-pointer disabled:opacity-60"
                   >
                     {!remote
                       ? 'Sync to Database'
@@ -520,9 +520,9 @@ export function AdminDashboardPage() {
       {/* Chapter Publisher */}
       {activeTab === 'chapters' && (
         <div className="animate-enter-2 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <section className="lg:col-span-5 rounded-3xl bg-white/85 dark:bg-[#121212]/85 backdrop-blur-xl border border-black/[0.06] dark:border-white/[0.08] p-6 sm:p-7">
+          <section className="lg:col-span-5 rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-6 sm:p-7">
             <div className="flex items-center gap-2 mb-4">
-              <Plus className="w-4 h-4 text-[#111111] dark:text-white" />
+              <Plus className="w-4 h-4 text-[#8a642f] dark:text-[#dfb777]" />
               <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
                 Publish New Chapter
               </h2>
@@ -540,7 +540,7 @@ export function AdminDashboardPage() {
                   id="adminBookSelect"
                   value={selectedBookId}
                   onChange={(e) => setSelectedBookId(e.target.value)}
-                  className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none focus:ring-2 focus:ring-black/15 dark:focus:ring-white/25"
+                  className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#b98b4d]/40 dark:focus:ring-[#dfb777]/40"
                 >
                   {remoteBooks.length === 0 ? (
                     <option value="">No synced books yet</option>
@@ -667,7 +667,7 @@ export function AdminDashboardPage() {
               <button
                 type="submit"
                 disabled={savingChapter}
-                className="w-full rounded-full py-3 text-xs font-semibold bg-[#111111] text-white dark:bg-white dark:text-black hover:opacity-90 transition-all cursor-pointer disabled:opacity-60"
+                className="w-full rounded-full py-3 text-xs font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] transition-all cursor-pointer disabled:opacity-60"
               >
                 {savingChapter ? 'Saving Chapter…' : 'Save & Publish Chapter'}
               </button>
@@ -675,7 +675,7 @@ export function AdminDashboardPage() {
           </section>
 
           <section className="lg:col-span-7 space-y-4">
-            <div className="rounded-3xl bg-white/85 dark:bg-[#121212]/85 backdrop-blur-xl border border-black/[0.06] dark:border-white/[0.08] p-6 sm:p-7">
+            <div className="rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-6 sm:p-7">
               <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
                 Database Chapters ({remoteChapters.length})
               </h2>
@@ -695,7 +695,7 @@ export function AdminDashboardPage() {
                       className="rounded-2xl bg-black/[0.03] dark:bg-white/[0.05] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
-                        <p className="text-[11px] font-medium text-[#6f6a62] dark:text-white/55">
+                        <p className="text-[11px] font-medium text-[#8a642f] dark:text-[#dfb777]">
                           {bookTitleById.get(ch.book_id) || 'Book'} · Chapter {ch.chapter_number}
                         </p>
                         <h3 className="font-serif text-xl font-medium text-[#111111] dark:text-white truncate">
@@ -709,7 +709,7 @@ export function AdminDashboardPage() {
                           onClick={() => void handleToggleChapterPub(ch)}
                           className={`rounded-full px-3 py-1 text-xs font-medium cursor-pointer transition-colors ${
                             ch.publication_status === 'published_public'
-                              ? 'bg-[#111111] text-white dark:bg-white dark:text-black'
+                              ? 'bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black'
                               : 'bg-black/[0.06] dark:bg-white/[0.1] text-[#6f6a62] dark:text-white/70'
                           }`}
                         >
@@ -763,7 +763,7 @@ export function AdminDashboardPage() {
 
       {/* Readers & Access */}
       {activeTab === 'readers' && (
-        <section className="animate-enter-2 rounded-3xl bg-white/85 dark:bg-[#121212]/85 backdrop-blur-xl border border-black/[0.06] dark:border-white/[0.08] p-6 sm:p-8">
+        <section className="animate-enter-2 rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-6 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
             <div>
               <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
@@ -794,7 +794,7 @@ export function AdminDashboardPage() {
                       {profile.id}
                     </p>
                   </div>
-                  <span className="rounded-full px-3 py-1 text-[11px] font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white capitalize shrink-0">
+                  <span className="rounded-full px-3 py-1 text-[11px] font-medium bg-[#b98b4d]/15 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] capitalize shrink-0">
                     {profile.role || 'reader'}
                   </span>
                 </div>

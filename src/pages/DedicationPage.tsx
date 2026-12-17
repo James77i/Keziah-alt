@@ -4,7 +4,7 @@ export function DedicationPage() {
   return (
     <div className="max-w-[820px] mx-auto px-5 sm:px-8 py-14 sm:py-20 text-center">
       <div className="animate-enter">
-        <p className="text-xs font-medium tracking-[0.22em] uppercase text-[#6f6a62] dark:text-white/55">
+        <p className="text-xs font-medium tracking-[0.22em] uppercase text-[#8a642f] dark:text-[#dfb777]">
           A place of love and gratitude
         </p>
         <h1 className="mt-3 font-serif text-4xl sm:text-6xl font-medium text-[#111111] dark:text-white">
@@ -12,8 +12,8 @@ export function DedicationPage() {
         </h1>
       </div>
 
-      <section className="animate-enter-1 mt-10 rounded-3xl bg-white/85 dark:bg-[#121212]/85 backdrop-blur-xl border border-black/[0.06] dark:border-white/[0.08] p-8 sm:p-12">
-        <p className="text-xs tracking-[0.2em] uppercase text-[#6f6a62] dark:text-white/55">
+      <section className="animate-enter-1 mt-10 rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-8 sm:p-12">
+        <p className="text-xs tracking-[0.2em] uppercase text-[#8a642f] dark:text-[#dfb777]">
           Forever remembered
         </p>
         <h2 className="mt-3 font-serif text-3xl sm:text-4xl text-[#111111] dark:text-white">
@@ -28,8 +28,8 @@ export function DedicationPage() {
         </p>
       </section>
 
-      <section className="animate-enter-2 mt-6 rounded-3xl bg-white/85 dark:bg-[#121212]/85 backdrop-blur-xl border border-black/[0.06] dark:border-white/[0.08] p-8 sm:p-12">
-        <p className="text-xs tracking-[0.2em] uppercase text-[#6f6a62] dark:text-white/55">
+      <section className="animate-enter-2 mt-6 rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-8 sm:p-12">
+        <p className="text-xs tracking-[0.2em] uppercase text-[#8a642f] dark:text-[#dfb777]">
           With love and appreciation
         </p>
         <h2 className="mt-3 font-serif text-3xl text-[#111111] dark:text-white">
@@ -48,7 +48,7 @@ export function DedicationPage() {
       <div className="animate-enter-3 mt-10">
         <Link
           to="/library"
-          className="inline-block px-5 py-2.5 rounded-full text-xs font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white hover:bg-black/[0.1] dark:hover:bg-white/[0.14] transition-colors"
+          className="inline-block px-6 py-2.5 rounded-full text-xs font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] transition-colors"
         >
           ← Return to The Library
         </Link>

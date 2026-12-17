@@ -46,182 +46,255 @@ export function Layout({ children }: { children: React.ReactNode }) {
     );
   }
 
+  const userInitial = (displayName || user?.email || 'R').trim().charAt(0).toUpperCase();
+
   return (
-    <div className="min-h-screen flex bg-[#FAF8F5] text-[#111111] dark:bg-black dark:text-white transition-colors duration-300">
-      {/* Desktop Left Sidebar Rail */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 sticky top-0 h-screen border-r border-black/[0.06] dark:border-white/[0.08] bg-[#FAF8F5]/85 dark:bg-black/85 backdrop-blur-2xl px-4 py-6 justify-between">
-        <div>
+    <div className="min-h-screen flex flex-col bg-[#FAF8F5] text-[#111111] dark:bg-black dark:text-white transition-colors duration-300">
+      {/* Full-Width Top Bar (Spotify-Inspired Editorial Header) */}
+      <header className="sticky top-0 z-40 h-16 bg-[#FAF8F5]/95 dark:bg-black/95 backdrop-blur-2xl">
+        <div className="h-full px-4 sm:px-6 flex items-center justify-between gap-4">
+          {/* Left: Brand Lockup */}
           <Link
             to="/"
-            className="flex items-center gap-3 px-3 py-2 rounded-2xl hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-all duration-200 group"
+            className="flex items-center gap-2.5 shrink-0 rounded-full pr-2 py-1 hover:opacity-90 transition-opacity whitespace-nowrap"
           >
             <img
               src="/logo.png"
-              alt="Luminous Ink monogram"
-              className="w-9 h-9 object-contain shrink-0 transition-transform duration-300 group-hover:scale-105"
+              alt="Luminous Ink"
+              className="w-8 h-8 object-contain shrink-0"
             />
-            <div className="min-w-0">
-              <span className="block font-serif text-xl font-semibold tracking-[0.04em] text-[#b98b4d] dark:text-[#dfb777] leading-none">
-                Luminous Ink
-              </span>
-              <span className="block mt-1 text-[10px] tracking-[0.22em] uppercase text-[#6f6a62] dark:text-white/55">
-                By M.L.
-              </span>
-            </div>
+            <span className="font-serif text-[21px] font-semibold tracking-[0.03em] text-[#b98b4d] dark:text-[#dfb777] whitespace-nowrap">
+              Luminous Ink
+            </span>
           </Link>
 
-          <nav aria-label="Sidebar navigation" className="mt-7 space-y-1.5">
-            {[
-              { to: '/', label: 'Today', icon: Home, end: true },
-              { to: '/library', label: 'Library', icon: BookMarked, end: false },
-              { to: '/poetry', label: 'Poetry', icon: Feather, end: false },
-              { to: '/lens', label: 'Through My Lens', icon: Camera, end: false },
-              { to: '/about', label: 'About', icon: Info, end: false },
-              { to: '/dedication', label: 'Dedication', icon: Heart, end: false },
-              {
-                to: '/account',
-                label: user ? 'User Dashboard' : 'Reader Account',
-                icon: User,
-                end: false
-              },
-              ...(isAdmin
-                ? [{ to: '/admin', label: 'Admin Dashboard', icon: Shield, end: false }]
-                : [])
-            ].map((item) => {
-              const Icon = item.icon;
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.end}
-                  className={({ isActive }) =>
-                    `flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-[14px] font-medium transition-all duration-200 active:scale-[0.98] ${
-                      isActive
-                        ? 'bg-[#111111] text-white dark:bg-white dark:text-black shadow-sm'
-                        : 'text-[#5c564e] hover:bg-black/[0.04] hover:text-[#111111] dark:text-white/60 dark:hover:bg-white/[0.07] dark:hover:text-white'
-                    }`
-                  }
-                >
-                  <Icon className="w-[17px] h-[17px] shrink-0" />
-                  <span className="truncate">{item.label}</span>
-                </NavLink>
-              );
-            })}
-          </nav>
-        </div>
-
-        {/* Sidebar Quick-Resume Card */}
-        <Link
-          to={
-            user
-              ? '/read/crimson-trails/chapter-1'
-              : '/account?redirect=%2Fread%2Fcrimson-trails%2Fchapter-1'
-          }
-          className="group rounded-2xl bg-white/85 dark:bg-[#121212]/85 backdrop-blur-xl border border-black/[0.06] dark:border-white/[0.08] p-3.5 flex items-center gap-3 hover:-translate-y-0.5 hover:shadow-md transition-all duration-300"
-        >
-          <img
-            src="/crimson-trails-cover.png"
-            alt="Crimson Trails cover"
-            className="w-10 aspect-[2/3] rounded-lg object-cover shrink-0 shadow-sm group-hover:scale-105 transition-transform duration-300"
-          />
-          <div className="min-w-0 flex-1">
-            <span className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-[0.12em] text-[#6f6a62] dark:text-white/55">
-              {!user && <Lock className="w-2.5 h-2.5" />}
-              <span>{user ? 'Reading Room' : 'Account Required'}</span>
-            </span>
-            <span className="block text-xs font-medium text-[#111111] dark:text-white truncate">
-              Crimson Trails
-            </span>
-            <span className="block text-[11px] text-[#6f6a62] dark:text-white/60">
-              {user ? 'Open Chapter 1 →' : 'Sign in to read →'}
-            </span>
-          </div>
-        </Link>
-      </aside>
-
-      {/* Main Content Column */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        {/* Top Search & Utility Bar */}
-        <header className="sticky top-0 z-30 border-b border-black/[0.06] dark:border-white/[0.08] bg-[#FAF8F5]/75 dark:bg-black/75 backdrop-blur-2xl">
-          <div className="max-w-[1160px] mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-4">
-            {/* Mobile Brand */}
-            <Link to="/" className="lg:hidden flex items-center gap-2.5 shrink-0">
-              <img src="/logo.png" alt="Luminous Ink" className="w-8 h-8 object-contain" />
-              <span className="font-serif text-[21px] font-semibold text-[#b98b4d] dark:text-[#dfb777] whitespace-nowrap">
-                Luminous Ink
-              </span>
+          {/* Center: Circular Home Button + Pill Search Bar with Browse Library Shortcut */}
+          <div className="hidden sm:flex flex-1 max-w-[540px] items-center justify-center gap-2.5 mx-auto">
+            <Link
+              to="/"
+              aria-label="Home"
+              title="Home"
+              className={`w-11 h-11 rounded-full inline-flex items-center justify-center shrink-0 transition-all duration-200 active:scale-95 ${
+                pathname === '/'
+                  ? 'bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black'
+                  : 'bg-black/[0.06] hover:bg-black/[0.1] text-[#111111] dark:bg-[#1a1a1a] dark:hover:bg-[#242424] dark:text-white'
+              }`}
+            >
+              <Home className="w-[18px] h-[18px]" />
             </Link>
 
-            {/* Desktop & Tablet Search Bar */}
-            <form onSubmit={handleSearchSubmit} className="hidden sm:block flex-1 max-w-md relative">
-              <Search className="w-4 h-4 text-[#8e887f] dark:text-white/45 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <form
+              onSubmit={handleSearchSubmit}
+              className="flex-1 min-w-0 flex items-center h-11 rounded-full bg-black/[0.05] hover:bg-black/[0.08] dark:bg-[#1a1a1a] dark:hover:bg-[#222222] focus-within:ring-2 focus-within:ring-black/20 dark:focus-within:ring-white/30 px-4 transition-all"
+            >
+              <Search className="w-[18px] h-[18px] text-[#6f6a62] dark:text-white/60 shrink-0 pointer-events-none" />
               <input
                 type="search"
                 value={searchValue}
                 onChange={(e) => setSearchValue(e.target.value)}
-                placeholder="Search stories, genres, or chapters..."
-                aria-label="Search stories, genres, or chapters"
-                className="w-full pl-10 pr-4 py-2 rounded-full text-sm bg-black/[0.04] dark:bg-white/[0.07] backdrop-blur-md border border-black/[0.05] dark:border-white/[0.08] text-[#111111] dark:text-white placeholder:text-[#8e887f] dark:placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-black/15 dark:focus:ring-white/25 transition-all"
+                placeholder="What do you want to read?"
+                aria-label="What do you want to read?"
+                className="flex-1 min-w-0 bg-transparent px-3 text-sm text-[#111111] dark:text-white placeholder:text-[#6f6a62] dark:placeholder:text-white/55 focus:outline-none"
               />
-            </form>
-
-            {/* Right Controls */}
-            <div className="flex items-center gap-2.5 shrink-0">
+              {searchValue && (
+                <button
+                  type="button"
+                  onClick={() => setSearchValue('')}
+                  aria-label="Clear search"
+                  className="p-1 rounded-full text-[#6f6a62] hover:text-[#111111] dark:text-white/55 dark:hover:text-white cursor-pointer shrink-0"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+              <span
+                aria-hidden="true"
+                className="h-5 w-px bg-black/15 dark:bg-white/15 mx-2 shrink-0"
+              />
               <Link
                 to="/library"
-                aria-label="Search library"
-                className="sm:hidden w-9 h-9 rounded-full inline-flex items-center justify-center bg-black/[0.04] dark:bg-white/[0.08] text-[#5c564e] dark:text-white/80"
+                aria-label="Browse Library"
+                title="Browse Library"
+                className={`p-1 rounded-full transition-colors shrink-0 ${
+                  pathname === '/library'
+                    ? 'text-[#8a642f] dark:text-[#dfb777]'
+                    : 'text-[#6f6a62] hover:text-[#111111] dark:text-white/65 dark:hover:text-white'
+                }`}
               >
-                <Search className="w-4 h-4" />
+                <BookMarked className="w-[18px] h-[18px]" />
               </Link>
+            </form>
+          </div>
 
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-                title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-                className="w-9 h-9 rounded-full inline-flex items-center justify-center bg-black/[0.04] hover:bg-black/[0.08] dark:bg-white/[0.08] dark:hover:bg-white/[0.15] text-[#5c564e] hover:text-[#111111] dark:text-white/80 dark:hover:text-white transition-all duration-200 active:scale-95 cursor-pointer"
+          {/* Right: Action & Profile Zone */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <Link
+              to="/library"
+              aria-label="Search library"
+              className="sm:hidden w-9 h-9 rounded-full inline-flex items-center justify-center bg-black/[0.05] dark:bg-[#1a1a1a] text-[#5c564e] dark:text-white/85"
+            >
+              <Search className="w-4 h-4" />
+            </Link>
+
+            {isAdmin && (
+              <Link
+                to="/admin"
+                title="Website Admin Dashboard"
+                className="hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium bg-black/[0.05] hover:bg-black/[0.09] dark:bg-[#1a1a1a] dark:hover:bg-[#242424] text-[#111111] dark:text-white whitespace-nowrap shrink-0 transition-colors"
               >
-                {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-              </button>
+                <Shield className="w-3.5 h-3.5 text-[#8a642f] dark:text-[#dfb777]" />
+                <span>Admin</span>
+              </Link>
+            )}
 
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="w-10 h-10 rounded-full inline-flex items-center justify-center bg-black/[0.05] hover:bg-black/[0.09] dark:bg-[#1a1a1a] dark:hover:bg-[#242424] text-[#5c564e] hover:text-[#111111] dark:text-white/80 dark:hover:text-white transition-all duration-200 active:scale-95 cursor-pointer shrink-0"
+            >
+              {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+
+            {user ? (
               <Link
                 to="/account"
-                className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-medium bg-[#111111] text-white hover:bg-[#2a2a2a] dark:bg-white dark:text-black dark:hover:bg-white/90 transition-all duration-200 hover:-translate-y-0.5 active:scale-95 whitespace-nowrap max-w-[160px] truncate"
+                title={`${displayName} · User Dashboard`}
+                className="inline-flex items-center gap-2 p-1 md:pr-3.5 rounded-full bg-black/[0.05] hover:bg-black/[0.09] dark:bg-[#1a1a1a] dark:hover:bg-[#242424] transition-all duration-200 active:scale-95 shrink-0"
+              >
+                <span className="w-8 h-8 rounded-full bg-[#b98b4d] dark:bg-[#dfb777] text-white dark:text-black text-xs font-bold inline-flex items-center justify-center shrink-0">
+                  {userInitial}
+                </span>
+                <span className="hidden md:inline text-xs font-medium text-[#111111] dark:text-white whitespace-nowrap max-w-[110px] truncate">
+                  {displayName}
+                </span>
+              </Link>
+            ) : (
+              <Link
+                to="/account"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] transition-all duration-200 active:scale-95 whitespace-nowrap shrink-0"
               >
                 <User className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">{user ? displayName : 'Sign In'}</span>
+                <span>Sign In</span>
               </Link>
-            </div>
+            )}
           </div>
-        </header>
+        </div>
+      </header>
 
-        <main className="flex-1 pb-24 lg:pb-12">{children}</main>
+      {/* Body Row Below Full-Width Header */}
+      <div className="flex-1 flex min-h-0">
+        {/* Desktop Left Sidebar Rail */}
+        <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 sticky top-16 h-[calc(100vh-4rem)] p-3 pr-0">
+          <div className="h-full rounded-3xl bg-white/90 dark:bg-[#0d0d0d] backdrop-blur-2xl shadow-xs dark:shadow-none px-3.5 py-5 flex flex-col justify-between overflow-y-auto">
+            <div>
+              <p className="px-3 text-[11px] font-medium uppercase tracking-[0.16em] text-[#8a642f] dark:text-[#dfb777]">
+                Your Reading World
+              </p>
 
-        <footer className="hidden lg:block border-t border-black/[0.06] dark:border-white/[0.08] bg-[#F3EFE8]/75 dark:bg-black/60 backdrop-blur-md">
-          <div className="max-w-[1160px] mx-auto px-8 py-8 flex items-center justify-between gap-6">
-            <p className="text-xs text-[#6f6a62] dark:text-white/50">
-              © {new Date().getFullYear()} Luminous Ink by M.L. · Silence, Put Into Words.
-            </p>
-            <div className="flex items-center gap-5 text-xs text-[#5c564e] dark:text-white/60">
-              <Link to="/about" className="hover:text-[#111111] dark:hover:text-white transition-colors">
-                About
-              </Link>
-              <Link to="/dedication" className="hover:text-[#111111] dark:hover:text-white transition-colors">
-                Dedication
-              </Link>
-              <Link to="/library" className="hover:text-[#111111] dark:hover:text-white transition-colors">
-                Library
-              </Link>
+              <nav aria-label="Sidebar navigation" className="mt-3 space-y-1">
+                {[
+                  { to: '/', label: 'Today', icon: Home, end: true },
+                  { to: '/library', label: 'Library', icon: BookMarked, end: false },
+                  { to: '/poetry', label: 'Poetry', icon: Feather, end: false },
+                  { to: '/lens', label: 'Through My Lens', icon: Camera, end: false },
+                  { to: '/about', label: 'About', icon: Info, end: false },
+                  { to: '/dedication', label: 'Dedication', icon: Heart, end: false },
+                  {
+                    to: '/account',
+                    label: user ? 'User Dashboard' : 'Reader Account',
+                    icon: User,
+                    end: false
+                  },
+                  ...(isAdmin
+                    ? [{ to: '/admin', label: 'Admin Dashboard', icon: Shield, end: false }]
+                    : [])
+                ].map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      end={item.end}
+                      className={({ isActive }) =>
+                        `flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-[14px] font-medium transition-all duration-200 active:scale-[0.98] ${
+                          isActive
+                            ? 'bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black shadow-sm'
+                            : 'text-[#5c564e] hover:bg-black/[0.04] hover:text-[#111111] dark:text-white/65 dark:hover:bg-white/[0.07] dark:hover:text-[#dfb777]'
+                        }`
+                      }
+                    >
+                      <Icon className="w-[17px] h-[17px] shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </NavLink>
+                  );
+                })}
+              </nav>
             </div>
+
+            {/* Sidebar Quick-Resume Card */}
+            <Link
+              to={
+                user
+                  ? '/read/crimson-trails/chapter-1'
+                  : '/account?redirect=%2Fread%2Fcrimson-trails%2Fchapter-1'
+              }
+              className="mt-4 group rounded-2xl bg-[#FAF8F5] dark:bg-[#161616] p-3.5 flex items-center gap-3 hover:-translate-y-0.5 hover:shadow-md transition-all duration-300"
+            >
+              <img
+                src="/crimson-trails-cover.png"
+                alt="Crimson Trails cover"
+                className="w-10 aspect-[2/3] rounded-lg object-cover shrink-0 shadow-sm group-hover:scale-105 transition-transform duration-300"
+              />
+              <div className="min-w-0 flex-1">
+                <span className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-[0.12em] text-[#8a642f] dark:text-[#dfb777]">
+                  {!user && <Lock className="w-2.5 h-2.5" />}
+                  <span>{user ? 'Reading Room' : 'Account Required'}</span>
+                </span>
+                <span className="block text-xs font-medium text-[#111111] dark:text-white truncate">
+                  Crimson Trails
+                </span>
+                <span className="block text-[11px] font-medium text-[#8a642f] dark:text-[#dfb777]">
+                  {user ? 'Open Chapter 1 →' : 'Sign in to read →'}
+                </span>
+              </div>
+            </Link>
           </div>
-        </footer>
+        </aside>
+
+        {/* Main Content Column */}
+        <div className="flex-1 min-w-0 flex flex-col">
+          <main className="flex-1 pb-24 lg:pb-12">{children}</main>
+
+          <footer className="hidden lg:block bg-[#F3EFE8]/75 dark:bg-black/60 backdrop-blur-md">
+            <div className="max-w-[1160px] mx-auto px-8 py-8 flex items-center justify-between gap-6">
+              <p className="text-xs text-[#6f6a62] dark:text-white/50">
+                © {new Date().getFullYear()}{' '}
+                <span className="font-medium text-[#8a642f] dark:text-[#dfb777]">
+                  Luminous Ink by M.L.
+                </span>{' '}
+                · Silence, Put Into Words.
+              </p>
+              <div className="flex items-center gap-5 text-xs text-[#5c564e] dark:text-white/60">
+                <Link to="/about" className="hover:text-[#8a642f] dark:hover:text-[#dfb777] transition-colors">
+                  About
+                </Link>
+                <Link to="/dedication" className="hover:text-[#8a642f] dark:hover:text-[#dfb777] transition-colors">
+                  Dedication
+                </Link>
+                <Link to="/library" className="hover:text-[#8a642f] dark:hover:text-[#dfb777] transition-colors">
+                  Library
+                </Link>
+              </div>
+            </div>
+          </footer>
+        </div>
       </div>
 
       {/* Mobile Floating Bottom App Bar with Frosted Blur */}
       <nav
         aria-label="Mobile app navigation"
-        className="lg:hidden fixed bottom-4 inset-x-4 z-40 max-w-md mx-auto rounded-full bg-white/85 dark:bg-[#141414]/85 backdrop-blur-2xl border border-black/[0.08] dark:border-white/[0.1] shadow-[0_14px_38px_rgba(0,0,0,0.3)] px-3 h-16 flex items-center justify-around"
+        className="lg:hidden fixed bottom-4 inset-x-4 z-40 max-w-md mx-auto rounded-full bg-white/90 dark:bg-[#141414]/90 backdrop-blur-2xl shadow-[0_14px_38px_rgba(0,0,0,0.3)] px-3 h-16 flex items-center justify-around"
       >
         <NavLink
           to="/"
@@ -229,7 +302,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           onClick={() => setMoreOpen(false)}
           className={({ isActive }) =>
             `flex flex-col items-center justify-center gap-1 px-3 py-1 rounded-2xl text-[10px] font-medium transition-all ${
-              isActive ? 'text-[#111111] dark:text-white' : 'text-[#6f6a62] dark:text-white/50'
+              isActive ? 'text-[#8a642f] dark:text-[#dfb777]' : 'text-[#6f6a62] dark:text-white/50'
             }`
           }
         >
@@ -242,7 +315,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           onClick={() => setMoreOpen(false)}
           className={({ isActive }) =>
             `flex flex-col items-center justify-center gap-1 px-3 py-1 rounded-2xl text-[10px] font-medium transition-all ${
-              isActive ? 'text-[#111111] dark:text-white' : 'text-[#6f6a62] dark:text-white/50'
+              isActive ? 'text-[#8a642f] dark:text-[#dfb777]' : 'text-[#6f6a62] dark:text-white/50'
             }`
           }
         >
@@ -259,7 +332,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           }
           onClick={() => setMoreOpen(false)}
           aria-label="Open Reading Room"
-          className="-mt-6 w-12 h-12 rounded-full bg-[#111111] dark:bg-white text-white dark:text-black shadow-lg inline-flex items-center justify-center hover:scale-105 active:scale-95 transition-transform duration-200"
+          className="-mt-6 w-12 h-12 rounded-full bg-[#b98b4d] dark:bg-[#dfb777] text-white dark:text-black shadow-lg inline-flex items-center justify-center hover:scale-105 active:scale-95 transition-transform duration-200"
         >
           <BookOpen className="w-5 h-5" />
         </Link>
@@ -269,7 +342,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           onClick={() => setMoreOpen(false)}
           className={({ isActive }) =>
             `flex flex-col items-center justify-center gap-1 px-3 py-1 rounded-2xl text-[10px] font-medium transition-all ${
-              isActive ? 'text-[#111111] dark:text-white' : 'text-[#6f6a62] dark:text-white/50'
+              isActive ? 'text-[#8a642f] dark:text-[#dfb777]' : 'text-[#6f6a62] dark:text-white/50'
             }`
           }
         >
@@ -283,7 +356,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           aria-label="More pages"
           aria-expanded={moreOpen}
           className={`flex flex-col items-center justify-center gap-1 px-3 py-1 rounded-2xl text-[10px] font-medium transition-all cursor-pointer ${
-            moreOpen ? 'text-[#111111] dark:text-white' : 'text-[#6f6a62] dark:text-white/50'
+            moreOpen ? 'text-[#8a642f] dark:text-[#dfb777]' : 'text-[#6f6a62] dark:text-white/50'
           }`}
         >
           <MoreHorizontal className="w-[18px] h-[18px]" />
@@ -298,11 +371,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
           onClick={() => setMoreOpen(false)}
         >
           <div
-            className="animate-enter w-full max-w-md rounded-3xl bg-white/95 dark:bg-[#141414]/95 backdrop-blur-2xl border border-black/[0.08] dark:border-white/[0.1] p-5 shadow-2xl space-y-2"
+            className="animate-enter w-full max-w-md rounded-3xl bg-white/95 dark:bg-[#141414]/95 backdrop-blur-2xl p-5 shadow-2xl space-y-2"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between px-2 pb-2">
-              <span className="text-xs font-medium uppercase tracking-[0.16em] text-[#6f6a62] dark:text-white/60">
+              <span className="text-xs font-medium uppercase tracking-[0.16em] text-[#8a642f] dark:text-[#dfb777]">
                 Explore Luminous Ink
               </span>
               <button
@@ -344,7 +417,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   onClick={() => setMoreOpen(false)}
                   className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-[#FAF8F5] dark:bg-black/60 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-all active:scale-[0.98]"
                 >
-                  <div className="w-10 h-10 rounded-full bg-black/[0.06] dark:bg-white/[0.1] text-[#111111] dark:text-white inline-flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-full bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] inline-flex items-center justify-center shrink-0">
                     <Icon className="w-4 h-4" />
                   </div>
                   <div className="min-w-0 flex-1">

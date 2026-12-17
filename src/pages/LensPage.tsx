@@ -48,13 +48,13 @@ export function LensPage() {
   return (
     <div className="max-w-[1140px] mx-auto px-5 sm:px-8 py-12 sm:py-16">
       <div className="animate-enter text-center max-w-2xl mx-auto">
-        <p className="text-xs font-medium tracking-[0.2em] uppercase text-[#6E675F] dark:text-white/55">
+        <p className="text-xs font-medium tracking-[0.2em] uppercase text-[#8a642f] dark:text-[#dfb777]">
           Visual Fragments
         </p>
         <h1 className="mt-3 font-serif italic text-4xl sm:text-6xl font-medium text-[#111111] dark:text-white">
           Through My Lens
         </h1>
-        <p className="mt-3 text-xs font-medium tracking-[0.18em] uppercase text-[#6E675F] dark:text-white/60">
+        <p className="mt-3 text-xs font-medium tracking-[0.18em] uppercase text-[#8a642f] dark:text-[#dfb777]">
           The World, As I See It
         </p>
         <p className="mt-4 font-serif italic text-lg leading-relaxed text-[#6E675F] dark:text-white/60">
@@ -64,16 +64,16 @@ export function LensPage() {
       </div>
 
       {/* Rounded Album Filter Bar */}
-      <div className="animate-enter-1 mt-10 pb-6 border-b border-black/[0.06] dark:border-white/[0.08] flex flex-wrap items-center justify-center gap-2">
+      <div className="animate-enter-1 mt-10 pb-6 flex flex-wrap items-center justify-center gap-2">
         <button
           type="button"
           onClick={() => {
             setView('albums');
             setLightboxIndex(null);
           }}
-          className={`rounded-full px-4 py-2 text-xs font-medium transition-all duration-200 active:scale-95 cursor-pointer whitespace-nowrap ${
+          className={`rounded-full px-4 py-2 text-xs font-semibold transition-all duration-200 active:scale-95 cursor-pointer whitespace-nowrap ${
             view === 'albums'
-              ? 'bg-[#111111] text-white dark:bg-white dark:text-black shadow-sm'
+              ? 'bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black shadow-sm'
               : 'bg-black/[0.05] dark:bg-white/[0.08] text-[#44403c] dark:text-white/75 hover:bg-black/[0.09] dark:hover:bg-white/[0.14]'
           }`}
         >
@@ -88,9 +88,9 @@ export function LensPage() {
               setView(album.id);
               setLightboxIndex(null);
             }}
-            className={`rounded-full px-4 py-2 text-xs font-medium transition-all duration-200 active:scale-95 cursor-pointer whitespace-nowrap ${
+            className={`rounded-full px-4 py-2 text-xs font-semibold transition-all duration-200 active:scale-95 cursor-pointer whitespace-nowrap ${
               view === album.id
-                ? 'bg-[#111111] text-white dark:bg-white dark:text-black shadow-sm'
+                ? 'bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black shadow-sm'
                 : 'bg-black/[0.05] dark:bg-white/[0.08] text-[#44403c] dark:text-white/75 hover:bg-black/[0.09] dark:hover:bg-white/[0.14]'
             }`}
           >
@@ -110,7 +110,7 @@ export function LensPage() {
               key={album.id}
               type="button"
               onClick={() => setView(album.id)}
-              className="group text-left rounded-3xl border border-black/[0.07] dark:border-white/[0.08] bg-white/85 dark:bg-[#121212]/85 backdrop-blur-xl overflow-hidden shadow-sm hover:-translate-y-1 hover:shadow-lg transition-all duration-300 cursor-pointer"
+              className="group text-left rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl overflow-hidden shadow-sm hover:-translate-y-1 hover:shadow-lg transition-all duration-300 cursor-pointer"
             >
               <div className="aspect-[16/10] overflow-hidden bg-[#EAE5DC] dark:bg-[#181818]">
                 <ImageWithFallback
@@ -129,7 +129,7 @@ export function LensPage() {
                     {album.subtitle}
                   </p>
                 </div>
-                <span className="text-xs font-mono tabular-nums text-[#6E675F] dark:text-white/55 whitespace-nowrap">
+                <span className="text-xs font-mono tabular-nums text-[#8a642f] dark:text-[#dfb777] whitespace-nowrap">
                   {album.count} frames
                 </span>
               </div>
@@ -163,7 +163,7 @@ export function LensPage() {
                 key={photo.id}
                 type="button"
                 onClick={() => setLightboxIndex(index)}
-                className="group text-left rounded-2xl border border-black/[0.07] dark:border-white/[0.08] bg-white/85 dark:bg-[#121212]/85 backdrop-blur-xl overflow-hidden shadow-sm hover:-translate-y-1 hover:shadow-lg transition-all duration-300 cursor-pointer focus-visible:outline-2 focus-visible:outline-black dark:focus-visible:outline-white"
+                className="group text-left rounded-2xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl overflow-hidden shadow-sm hover:-translate-y-1 hover:shadow-lg transition-all duration-300 cursor-pointer focus-visible:outline-2 focus-visible:outline-black dark:focus-visible:outline-white"
               >
                 <div className="aspect-[4/5] overflow-hidden bg-[#EAE5DC] dark:bg-[#181818]">
                   <ImageWithFallback

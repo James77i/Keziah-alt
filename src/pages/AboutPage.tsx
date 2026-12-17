@@ -5,18 +5,18 @@ export function AboutPage() {
   return (
     <div className="max-w-[900px] mx-auto px-5 sm:px-8 py-14 sm:py-20">
       <div className="animate-enter text-center max-w-2xl mx-auto">
-        <p className="text-xs font-medium tracking-[0.22em] uppercase text-[#6f6a62] dark:text-white/55">
+        <p className="text-xs font-medium tracking-[0.22em] uppercase text-[#8a642f] dark:text-[#dfb777]">
           Behind the words
         </p>
         <h1 className="mt-3 font-serif text-4xl sm:text-6xl font-medium text-[#111111] dark:text-white">
           About Luminous Ink
         </h1>
-        <p className="mt-5 font-serif italic text-xl sm:text-2xl leading-relaxed text-[#5c564e] dark:text-white/80">
+        <p className="mt-5 font-serif italic text-xl sm:text-2xl leading-relaxed text-[#8a642f] dark:text-[#dfb777]">
           Every story begins somewhere. Some begin with a thought that refuses to remain silent.
         </p>
       </div>
 
-      <div className="animate-enter-1 mt-12 rounded-3xl bg-white/85 dark:bg-[#121212]/85 backdrop-blur-xl border border-black/[0.06] dark:border-white/[0.08] p-7 sm:p-10 grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
+      <div className="animate-enter-1 mt-12 rounded-3xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-7 sm:p-10 grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
         <div className="md:col-span-5 flex items-center justify-center p-8 rounded-2xl bg-[#FAF8F5] dark:bg-black/60">
           <ImageWithFallback
             src="/logo.png"
@@ -47,14 +47,14 @@ export function AboutPage() {
       </div>
 
       <div className="animate-enter-2 mt-12 text-center">
-        <p className="font-serif text-2xl font-medium text-[#111111] dark:text-white">M.L.</p>
+        <p className="font-serif text-2xl font-medium text-[#8a642f] dark:text-[#dfb777]">M.L.</p>
         <p className="mt-1.5 text-xs tracking-[0.2em] uppercase text-[#6f6a62] dark:text-white/55">
           Silence, Put Into Words.
         </p>
-        <div className="mt-8 flex justify-center gap-4 text-xs font-medium">
+        <div className="mt-8 flex justify-center gap-4 text-xs font-semibold">
           <Link
             to="/library"
-            className="px-5 py-2.5 rounded-full bg-[#111111] text-white dark:bg-white dark:text-black hover:-translate-y-0.5 transition-all"
+            className="px-5 py-2.5 rounded-full bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] hover:-translate-y-0.5 transition-all"
           >
             Explore the Library
           </Link>

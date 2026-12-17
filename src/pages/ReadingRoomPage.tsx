@@ -19,6 +19,8 @@ import { supabase } from '../lib/supabase';
 import { saveLocalReadingSnapshot } from '../lib/readingActivity';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { ImageWithFallback } from '../components/ImageWithFallback';
+import readingBackdrop from '../assets/images/reading_room_backdrop_1797472538830.jpg';
 
 type ReaderCanvas = 'midnight' | 'paper' | 'sepia';
 type ReadingMode = 'vertical' | 'horizontal';
@@ -30,15 +32,15 @@ const CANVAS_STYLES: Record<ReaderCanvas, string> = {
 };
 
 const HEADER_BAR_STYLES: Record<ReaderCanvas, string> = {
-  midnight: 'bg-black/85 border-white/[0.08]',
-  paper: 'bg-[#FAF8F5]/85 border-black/[0.06]',
-  sepia: 'bg-[#F2E7D3]/88 border-[#433422]/[0.08]'
+  midnight: 'bg-black/85',
+  paper: 'bg-[#FAF8F5]/85',
+  sepia: 'bg-[#F2E7D3]/88'
 };
 
 const ELEVATED_SURFACE: Record<ReaderCanvas, string> = {
-  midnight: 'bg-[#111111] border border-white/[0.09]',
-  paper: 'bg-white border border-black/[0.07]',
-  sepia: 'bg-[#EAE0CC] border border-[#433422]/[0.1]'
+  midnight: 'bg-[#111111]',
+  paper: 'bg-white shadow-sm',
+  sepia: 'bg-[#EAE0CC]'
 };
 
 const SOFT_CONTROL_SURFACE: Record<ReaderCanvas, string> = {
@@ -48,9 +50,9 @@ const SOFT_CONTROL_SURFACE: Record<ReaderCanvas, string> = {
 };
 
 const ACTIVE_CTA_SURFACE: Record<ReaderCanvas, string> = {
-  midnight: 'bg-white text-black font-medium',
-  paper: 'bg-[#111111] text-white font-medium',
-  sepia: 'bg-[#433422] text-[#FAF8F5] font-medium'
+  midnight: 'bg-[#dfb777] text-black font-semibold',
+  paper: 'bg-[#b98b4d] text-white font-semibold',
+  sepia: 'bg-[#9a6b2f] text-white font-semibold'
 };
 
 const CANVAS_MUTED: Record<ReaderCanvas, string> = {
@@ -60,9 +62,21 @@ const CANVAS_MUTED: Record<ReaderCanvas, string> = {
 };
 
 const CANVAS_ACCENT: Record<ReaderCanvas, string> = {
-  midnight: 'text-white',
-  paper: 'text-[#111111]',
-  sepia: 'text-[#433422]'
+  midnight: 'text-[#dfb777]',
+  paper: 'text-[#8a642f]',
+  sepia: 'text-[#8a642f]'
+};
+
+const GATE_SCRIM: Record<ReaderCanvas, string> = {
+  midnight: 'bg-gradient-to-b from-black/72 via-black/58 to-black/82',
+  paper: 'bg-gradient-to-b from-[#FAF8F5]/78 via-[#FAF8F5]/64 to-[#FAF8F5]/82',
+  sepia: 'bg-gradient-to-b from-[#F2E7D3]/80 via-[#F2E7D3]/66 to-[#F2E7D3]/84'
+};
+
+const GATE_GLASS_CARD: Record<ReaderCanvas, string> = {
+  midnight: 'bg-[#0a0a0a]/80 text-[#f5f0e6]',
+  paper: 'bg-white/88 text-[#1C1917]',
+  sepia: 'bg-[#F2E7D3]/90 text-[#433422]'
 };
 
 export function ReadingRoomPage() {
@@ -442,7 +456,7 @@ export function ReadingRoomPage() {
         <h1 className="font-serif text-4xl text-[#1C1917] dark:text-[#f5f0e6]">Story Not Found</h1>
         <Link
           to="/library"
-          className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#111111] dark:bg-white text-white dark:text-black px-5 py-2.5 text-sm font-medium"
+          className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#b98b4d] dark:bg-[#dfb777] text-white dark:text-black px-5 py-2.5 text-sm font-semibold"
         >
           <ArrowLeft className="w-4 h-4" />
           Return to Library
@@ -462,40 +476,81 @@ export function ReadingRoomPage() {
   if (!user) {
     const redirectTarget = encodeURIComponent(`${location.pathname}${location.search}`);
     return (
-      <div className={`min-h-screen flex items-center justify-center px-5 py-16 ${CANVAS_STYLES[canvas]}`}>
-        <div className={`animate-enter max-w-md w-full rounded-3xl p-8 sm:p-10 text-center shadow-lg ${ELEVATED_SURFACE[canvas]}`}>
-          <div className="w-12 h-12 rounded-full mx-auto bg-black/[0.06] dark:bg-white/[0.1] flex items-center justify-center">
-            <Lock className="w-5 h-5" />
-          </div>
-          <p className={`mt-5 text-xs font-medium tracking-[0.18em] uppercase ${CANVAS_MUTED[canvas]}`}>
-            Members-Only Reading Room
-          </p>
-          <h1 className="mt-2 font-serif text-3xl sm:text-4xl font-medium">
-            Sign in to read {book.title}
-          </h1>
-          <p className={`mt-3 text-sm leading-relaxed ${CANVAS_MUTED[canvas]}`}>
-            Books in Luminous Ink are reserved for registered readers. Sign in or create a free
-            account to unlock every chapter and sync your reading progress.
-          </p>
-          <div className="mt-7 flex flex-col gap-2.5">
-            <Link
-              to={`/account?redirect=${redirectTarget}`}
-              className={`w-full rounded-full py-3 text-xs font-semibold transition-all hover:opacity-90 ${ACTIVE_CTA_SURFACE[canvas]}`}
-            >
-              Sign In to Read
-            </Link>
-            <Link
-              to={`/account?mode=signup&redirect=${redirectTarget}`}
-              className={`w-full rounded-full py-3 text-xs font-medium transition-all ${SOFT_CONTROL_SURFACE[canvas]}`}
-            >
-              Create Reader Account
-            </Link>
-            <Link
-              to={`/books/${book.slug}`}
-              className={`mt-2 text-xs hover:underline ${CANVAS_MUTED[canvas]}`}
-            >
-              ← Back to {book.title}
-            </Link>
+      <div className={`relative min-h-screen overflow-hidden flex items-center justify-center px-5 py-12 sm:py-16 ${CANVAS_STYLES[canvas]}`}>
+        <img
+          src={readingBackdrop}
+          alt=""
+          aria-hidden="true"
+          referrerPolicy="no-referrer"
+          className="absolute inset-0 w-full h-full object-cover scale-[1.03]"
+        />
+        <div aria-hidden="true" className={`absolute inset-0 ${GATE_SCRIM[canvas]}`} />
+
+        <div
+          className={`relative z-10 animate-enter max-w-2xl w-full rounded-3xl p-6 sm:p-10 backdrop-blur-2xl shadow-2xl ${GATE_GLASS_CARD[canvas]}`}
+        >
+          <div className="flex flex-col md:flex-row items-center md:items-stretch gap-7 sm:gap-9">
+            <div className="shrink-0 flex flex-col items-center">
+              <ImageWithFallback
+                src={book.cover}
+                alt={`${book.title} cover`}
+                priority
+                fallbackTitle={book.title}
+                className="w-36 sm:w-44 aspect-[2/3] rounded-2xl object-cover shadow-2xl"
+                containerClassName="w-36 sm:w-44 aspect-[2/3] rounded-2xl shadow-2xl"
+              />
+            </div>
+
+            <div className="flex-1 min-w-0 flex flex-col justify-center text-center md:text-left">
+              <div className="inline-flex items-center justify-center md:justify-start gap-2">
+                <span
+                  className={`w-7 h-7 rounded-full bg-[#b98b4d]/15 dark:bg-[#dfb777]/15 inline-flex items-center justify-center ${CANVAS_ACCENT[canvas]}`}
+                >
+                  <Lock className="w-3.5 h-3.5" />
+                </span>
+                <p className={`text-xs font-medium tracking-[0.18em] uppercase ${CANVAS_ACCENT[canvas]}`}>
+                  Members-Only Reading Room
+                </p>
+              </div>
+
+              <h1 className="mt-3.5 font-serif text-3xl sm:text-4xl font-medium leading-[1.12] text-balance">
+                Sign in to read {book.title}
+              </h1>
+
+              <p className={`mt-2 text-xs ${CANVAS_MUTED[canvas]}`}>
+                by {book.author} · {book.genres.slice(0, 2).join(' · ')}
+              </p>
+
+              <p className={`mt-4 text-sm leading-relaxed ${CANVAS_MUTED[canvas]}`}>
+                Books in Luminous Ink are reserved for registered readers. Sign in or create a free
+                account to unlock every chapter and sync your reading progress.
+              </p>
+
+              <div className="mt-6 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                <Link
+                  to={`/account?redirect=${redirectTarget}`}
+                  className={`rounded-full px-6 py-3 text-xs font-semibold text-center whitespace-nowrap transition-all hover:opacity-90 active:scale-95 ${ACTIVE_CTA_SURFACE[canvas]}`}
+                >
+                  Sign In to Read
+                </Link>
+                <Link
+                  to={`/account?mode=signup&redirect=${redirectTarget}`}
+                  className={`rounded-full px-6 py-3 text-xs font-medium text-center whitespace-nowrap transition-all active:scale-95 ${SOFT_CONTROL_SURFACE[canvas]}`}
+                >
+                  Create Reader Account
+                </Link>
+              </div>
+
+              <div className="mt-5">
+                <Link
+                  to={`/books/${book.slug}`}
+                  className={`inline-flex items-center gap-1.5 text-xs hover:underline ${CANVAS_MUTED[canvas]}`}
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Back to {book.title}</span>
+                </Link>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -558,16 +613,16 @@ export function ReadingRoomPage() {
   return (
     <div className={`min-h-screen transition-colors duration-300 ${CANVAS_STYLES[canvas]}`}>
       {/* Thin top reading progress bar */}
-      <div className="fixed top-0 left-0 right-0 z-50 h-[2px] bg-black/10 dark:bg-white/10 pointer-events-none">
+      <div className="fixed top-0 left-0 right-0 z-50 h-[3px] bg-black/10 dark:bg-white/10 pointer-events-none">
         <div
-          className="h-full bg-[#111111] dark:bg-white transition-[width] duration-150"
+          className="h-full bg-[#b98b4d] dark:bg-[#dfb777] transition-[width] duration-150"
           style={{ width: `${progressPercent}%` }}
         />
       </div>
 
       {/* Apple Books style compact top reader bar */}
       <div
-        className={`sticky top-0 z-40 border-b backdrop-blur-2xl transition-colors duration-200 ${HEADER_BAR_STYLES[canvas]}`}
+        className={`sticky top-0 z-40 backdrop-blur-2xl transition-colors duration-200 ${HEADER_BAR_STYLES[canvas]}`}
       >
         <div className="max-w-[820px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
           <Link
@@ -712,7 +767,7 @@ export function ReadingRoomPage() {
                       onClick={() => setCanvas(opt.id)}
                       className={`h-12 rounded-2xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-all cursor-pointer ${opt.bg} ${
                         canvas === opt.id
-                          ? 'ring-2 ring-offset-2 ring-black/60 dark:ring-white/80 dark:ring-offset-[#111111]'
+                          ? 'ring-2 ring-offset-2 ring-[#b98b4d] dark:ring-[#dfb777] dark:ring-offset-[#111111]'
                           : 'opacity-85 hover:opacity-100 ring-1 ring-black/15 dark:ring-white/15'
                       }`}
                     >
