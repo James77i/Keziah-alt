@@ -611,7 +611,7 @@ export function ReadingRoomPage() {
   };
 
   return (
-    <div className={`min-h-screen transition-colors duration-300 ${CANVAS_STYLES[canvas]}`}>
+    <div className={`min-h-screen overflow-x-clip transition-colors duration-300 ${CANVAS_STYLES[canvas]}`}>
       {/* Thin top reading progress bar */}
       <div className="fixed top-0 left-0 right-0 z-50 h-[3px] bg-black/10 dark:bg-white/10 pointer-events-none">
         <div
@@ -624,7 +624,7 @@ export function ReadingRoomPage() {
       <div
         className={`sticky top-0 z-40 backdrop-blur-2xl transition-colors duration-200 ${HEADER_BAR_STYLES[canvas]}`}
       >
-        <div className="max-w-[820px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+        <div className="max-w-[860px] mx-auto px-5 sm:px-8 lg:px-10 h-14 flex items-center justify-between gap-3">
           <Link
             to={`/books/${book.slug}`}
             className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${SOFT_CONTROL_SURFACE[canvas]}`}
@@ -784,7 +784,7 @@ export function ReadingRoomPage() {
         </div>
       </div>
 
-      <div className="max-w-[740px] mx-auto px-5 sm:px-8 pt-6 pb-20">
+      <div className="max-w-[780px] mx-auto px-6 sm:px-10 lg:px-12 pt-8 pb-24">
         {/* Inline Bookmark Composer Drawer */}
         {showBookmarkBar && (
           <section

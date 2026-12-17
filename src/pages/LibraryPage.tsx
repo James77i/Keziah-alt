@@ -112,7 +112,7 @@ export function LibraryPage() {
   }
 
   return (
-    <div className="max-w-[1200px] mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-5">
+    <div className="max-w-[1260px] mx-auto px-5 sm:px-8 lg:px-12 py-7 sm:py-10 space-y-5">
       <div className="animate-enter flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="max-w-2xl">
           <p className="text-xs font-medium tracking-[0.2em] uppercase text-[#8a642f] dark:text-[#dfb777]">
@@ -128,7 +128,7 @@ export function LibraryPage() {
         </div>
 
         {!user && (
-          <div className="inline-flex items-center gap-3 rounded-lg px-4 py-3 bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs shrink-0">
+          <div className="inline-flex items-center gap-3 rounded-lg px-4 py-3 bg-white dark:bg-[#121212] backdrop-blur-xl shadow-xs shrink-0">
             <div className="w-8 h-8 rounded-lg bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] flex items-center justify-center shrink-0">
               <Lock className="w-4 h-4" />
             </div>
@@ -151,7 +151,7 @@ export function LibraryPage() {
         <div
           role="tablist"
           aria-label="Filter library works"
-          className="inline-flex items-center p-1 rounded-full bg-black/[0.05] dark:bg-white/[0.08] backdrop-blur-md self-start"
+          className="inline-flex flex-wrap max-w-full items-center p-1 rounded-full bg-black/[0.05] dark:bg-white/[0.08] backdrop-blur-md self-start"
         >
           {(
             [
@@ -198,7 +198,7 @@ export function LibraryPage() {
 
       {/* Book List */}
       {filteredBooks.length === 0 ? (
-        <div className="animate-enter-2 rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs py-16 px-6 text-center">
+        <div className="animate-enter-2 rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-xs py-16 px-6 text-center">
           <p className="font-serif text-2xl text-[#111111] dark:text-white">
             No matching stories found.
           </p>
@@ -224,7 +224,7 @@ export function LibraryPage() {
             return (
               <article
                 key={book.slug}
-                className="group rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-6 sm:p-8 grid grid-cols-1 md:grid-cols-12 gap-7 sm:gap-9 items-center hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
+                className="group rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-xs p-6 sm:p-8 grid grid-cols-1 md:grid-cols-12 gap-7 sm:gap-9 items-center hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
               >
                 <div className="md:col-span-4 max-w-[220px] mx-auto md:max-w-none w-full">
                   <Link
@@ -240,7 +240,7 @@ export function LibraryPage() {
                   </Link>
                 </div>
 
-                <div className="md:col-span-8 flex flex-col justify-between">
+                <div className="md:col-span-8 min-w-0 flex flex-col justify-between">
                   <div>
                     <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#8a642f] dark:text-[#dfb777]">
                       <span>{book.genres.join(' · ')}</span>
@@ -262,15 +262,34 @@ export function LibraryPage() {
                       {book.tagline}
                     </p>
 
-                    <div className="mt-3.5 space-y-2.5 text-[14px] leading-[1.8] text-[#44403c] dark:text-white/75">
-                      {book.synopsis.slice(0, 2).map((para, i) => (
-                        <p key={i}>{para}</p>
-                      ))}
-                    </div>
+                    {user ? (
+                      <>
+                        <div className="mt-3.5 space-y-2.5 text-[14px] leading-[1.8] text-[#44403c] dark:text-white/75">
+                          {book.synopsis.slice(0, 2).map((para, i) => (
+                            <p key={i}>{para}</p>
+                          ))}
+                        </div>
 
-                    <p className="mt-3.5 text-xs text-[#6f6a62] dark:text-white/55">
-                      {book.chapterNote}
-                    </p>
+                        <p className="mt-3.5 text-xs text-[#6f6a62] dark:text-white/55">
+                          {book.chapterNote}
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="mt-3.5 text-[14px] leading-[1.8] text-[#44403c] dark:text-white/75">
+                          {book.summary}
+                        </p>
+
+                        <p className="mt-3.5 inline-flex items-center gap-1.5 text-xs text-[#6f6a62] dark:text-white/55">
+                          <Lock className="w-3.5 h-3.5 text-[#8a642f] dark:text-[#dfb777]" />
+                          <span>
+                            {book.status === 'available'
+                              ? 'Chapters and the Reading Room unlock with a Reader Account.'
+                              : 'Coming soon · Sign in to save this book to your shelf.'}
+                          </span>
+                        </p>
+                      </>
+                    )}
                   </div>
 
                   <div className="mt-6 pt-5 flex flex-wrap items-center gap-3">

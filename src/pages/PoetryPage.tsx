@@ -1,18 +1,21 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Lock } from 'lucide-react';
 import { POEMS } from '../data/catalog';
 import { useTheme } from '../context/ThemeContext';
+import { useAuth } from '../context/AuthContext';
 
 type PoetryCanvas = 'midnight' | 'paper' | 'sepia';
 
 const CANVAS_SURFACE: Record<PoetryCanvas, string> = {
   midnight: 'bg-black text-white',
-  paper: 'bg-[#FAF8F5] text-[#111111]',
+  paper: 'bg-[#F2F3F5] text-[#111111]',
   sepia: 'bg-[#F2E7D3] text-[#433422]'
 };
 
 const CARD_SURFACE: Record<PoetryCanvas, string> = {
   midnight: 'bg-[#121212] backdrop-blur-xl',
-  paper: 'bg-white/90 backdrop-blur-xl shadow-xs',
+  paper: 'bg-white shadow-xs',
   sepia: 'bg-[#EAE0CC]/90 backdrop-blur-xl'
 };
 
@@ -42,6 +45,7 @@ const ACCENT_COLOR: Record<PoetryCanvas, string> = {
 
 export function PoetryPage() {
   const { theme } = useTheme();
+  const { user } = useAuth();
   const [canvasOverride, setCanvasOverride] = useState<{
     theme: string;
     value: PoetryCanvas;
@@ -70,12 +74,17 @@ export function PoetryPage() {
     return () => document.removeEventListener('copy', onCopy);
   }, []);
 
-  const visiblePoems =
-    selectedPoemId === 'all' ? POEMS : POEMS.filter((p) => p.id === selectedPoemId);
+  const previewPoem = POEMS[0];
+  const lockedPoems = POEMS.slice(1);
+  const visiblePoems = user
+    ? selectedPoemId === 'all'
+      ? POEMS
+      : POEMS.filter((p) => p.id === selectedPoemId)
+    : [previewPoem];
 
   return (
     <div className={`min-h-screen transition-colors duration-300 ${CANVAS_SURFACE[canvas]}`}>
-      <div className="max-w-[960px] mx-auto px-3 sm:px-4 py-6 sm:py-8">
+      <div className="max-w-[1040px] mx-auto px-5 sm:px-8 lg:px-12 py-7 sm:py-10">
         <div className="animate-enter text-center max-w-xl mx-auto">
           <p className={`text-xs font-medium tracking-[0.2em] uppercase ${ACCENT_COLOR[canvas]}`}>
             Selected Verse
@@ -93,37 +102,52 @@ export function PoetryPage() {
           aria-label="Poetry reading controls"
           className={`animate-enter-1 mt-6 p-4 sm:p-5 rounded-xl flex flex-col lg:flex-row items-center justify-between gap-4 ${CARD_SURFACE[canvas]}`}
         >
-          <div
-            className="flex flex-wrap items-center justify-center gap-2"
-            role="tablist"
-            aria-label="Select poem"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={selectedPoemId === 'all'}
-              onClick={() => setSelectedPoemId('all')}
-              className={`rounded-full px-4 py-2 text-xs transition-all duration-200 active:scale-95 cursor-pointer whitespace-nowrap ${
-                selectedPoemId === 'all' ? ACTIVE_BTN[canvas] : SOFT_BTN[canvas]
-              }`}
+          {user ? (
+            <div
+              className="flex flex-wrap items-center justify-center gap-2"
+              role="tablist"
+              aria-label="Select poem"
             >
-              All ({POEMS.length})
-            </button>
-            {POEMS.map((poem) => (
               <button
-                key={poem.id}
                 type="button"
                 role="tab"
-                aria-selected={selectedPoemId === poem.id}
-                onClick={() => setSelectedPoemId(poem.id)}
+                aria-selected={selectedPoemId === 'all'}
+                onClick={() => setSelectedPoemId('all')}
                 className={`rounded-full px-4 py-2 text-xs transition-all duration-200 active:scale-95 cursor-pointer whitespace-nowrap ${
-                  selectedPoemId === poem.id ? ACTIVE_BTN[canvas] : SOFT_BTN[canvas]
+                  selectedPoemId === 'all' ? ACTIVE_BTN[canvas] : SOFT_BTN[canvas]
                 }`}
               >
-                {poem.number}. {poem.title}
+                All ({POEMS.length})
               </button>
-            ))}
-          </div>
+              {POEMS.map((poem) => (
+                <button
+                  key={poem.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selectedPoemId === poem.id}
+                  onClick={() => setSelectedPoemId(poem.id)}
+                  className={`rounded-full px-4 py-2 text-xs transition-all duration-200 active:scale-95 cursor-pointer whitespace-nowrap ${
+                    selectedPoemId === poem.id ? ACTIVE_BTN[canvas] : SOFT_BTN[canvas]
+                  }`}
+                >
+                  {poem.number}. {poem.title}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <span className={`rounded-full px-4 py-2 text-xs ${ACTIVE_BTN[canvas]}`}>
+                Preview Poem (1 of {POEMS.length})
+              </span>
+              <Link
+                to="/account?redirect=%2Fpoetry"
+                className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs transition-all ${SOFT_BTN[canvas]}`}
+              >
+                <Lock className="w-3 h-3" />
+                <span>Sign in to unlock all {POEMS.length} poems</span>
+              </Link>
+            </div>
+          )}
 
           <div className="flex items-center gap-1.5 p-1 rounded-full bg-black/[0.05] dark:bg-white/[0.06]">
             {(
@@ -157,6 +181,7 @@ export function PoetryPage() {
             >
               <p className={`text-xs font-mono tracking-[0.14em] uppercase ${ACCENT_COLOR[canvas]}`}>
                 {poem.number} · {poem.byline}
+                {!user && ' · Free Preview'}
               </p>
               <h2 className="mt-3 font-serif text-3xl sm:text-5xl font-medium leading-[1.12]">
                 {poem.title}
@@ -168,14 +193,45 @@ export function PoetryPage() {
             </article>
           ))}
 
-          <div className={`p-8 sm:p-10 rounded-xl text-center ${CARD_SURFACE[canvas]}`}>
-            <p className={`text-xs font-medium tracking-[0.2em] uppercase ${ACCENT_COLOR[canvas]}`}>
-              More verses, in their own time
-            </p>
-            <p className={`mt-3 font-serif italic text-xl ${MUTED_COLOR[canvas]}`}>
-              A home for the poems still finding their place.
-            </p>
-          </div>
+          {!user && lockedPoems.length > 0 && (
+            <div className={`p-8 sm:p-10 rounded-xl text-center space-y-4 ${CARD_SURFACE[canvas]}`}>
+              <div className="w-11 h-11 rounded-full mx-auto bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 flex items-center justify-center text-[#8a642f] dark:text-[#dfb777]">
+                <Lock className="w-4 h-4" />
+              </div>
+              <h2 className="font-serif text-2xl sm:text-3xl font-medium">
+                Unlock All {POEMS.length} Poems
+              </h2>
+              <p className={`max-w-md mx-auto text-sm leading-relaxed ${MUTED_COLOR[canvas]}`}>
+                Sign in or create a free Reader Account to read the rest of the Poetry Room, including{' '}
+                {lockedPoems.map((p) => p.title).join(' and ')}.
+              </p>
+              <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+                <Link
+                  to="/account?redirect=%2Fpoetry"
+                  className={`rounded-full px-6 py-2.5 text-xs font-semibold transition-opacity hover:opacity-90 ${ACTIVE_BTN[canvas]}`}
+                >
+                  Sign In to Read All
+                </Link>
+                <Link
+                  to="/account?mode=signup&redirect=%2Fpoetry"
+                  className={`rounded-full px-6 py-2.5 text-xs font-medium transition-all ${SOFT_BTN[canvas]}`}
+                >
+                  Create Free Account
+                </Link>
+              </div>
+            </div>
+          )}
+
+          {user && (
+            <div className={`p-8 sm:p-10 rounded-xl text-center ${CARD_SURFACE[canvas]}`}>
+              <p className={`text-xs font-medium tracking-[0.2em] uppercase ${ACCENT_COLOR[canvas]}`}>
+                More verses, in their own time
+              </p>
+              <p className={`mt-3 font-serif italic text-xl ${MUTED_COLOR[canvas]}`}>
+                A home for the poems still finding their place.
+              </p>
+            </div>
+          )}
         </div>
       </div>
     </div>

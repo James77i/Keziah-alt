@@ -19,18 +19,28 @@ import {
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
+import { BOOKS } from '../data/catalog';
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { theme, toggleTheme } = useTheme();
-  const { user, displayName, isAdmin } = useAuth();
+  const { user, displayName, avatarUrl, isAdmin } = useAuth();
   const { pathname } = useLocation();
   const navigate = useNavigate();
 
   const [searchValue, setSearchValue] = useState('');
   const [moreOpen, setMoreOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
+  const [featuredBookIndex, setFeaturedBookIndex] = useState(0);
 
   const isReadingRoom = pathname.startsWith('/read/');
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setFeaturedBookIndex((prev) => (prev + 1) % BOOKS.length);
+    }, 6000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -41,6 +51,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  const featuredBook = BOOKS[featuredBookIndex % BOOKS.length];
+  const featuredBookHref =
+    featuredBook.status === 'coming-soon'
+      ? `/books/${featuredBook.slug}`
+      : user
+        ? featuredBook.chapters[0]
+          ? `/read/${featuredBook.slug}/${featuredBook.chapters[0].slug}`
+          : `/books/${featuredBook.slug}`
+        : `/account?redirect=${encodeURIComponent(`/books/${featuredBook.slug}`)}`;
+
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = searchValue.trim();
@@ -50,7 +70,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   if (isReadingRoom) {
     return (
-      <div className="min-h-screen bg-[#FAF8F5] text-[#111111] dark:bg-black dark:text-white">
+      <div className="min-h-screen overflow-x-clip bg-[#F2F3F5] text-[#111111] dark:bg-black dark:text-white">
         <main>{children}</main>
       </div>
     );
@@ -59,27 +79,27 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const userInitial = (displayName || user?.email || 'R').trim().charAt(0).toUpperCase();
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF8F5] text-[#111111] dark:bg-black dark:text-white transition-colors duration-300">
+    <div className="min-h-screen flex flex-col overflow-x-clip bg-[#F2F3F5] text-[#111111] dark:bg-black dark:text-white transition-colors duration-300">
       {/* Full-Width Top Bar (Frosted Glass on Scroll) */}
       <header
         className={`sticky top-0 z-40 h-16 transition-all duration-300 ${
           isScrolled
-            ? 'bg-[#FAF8F5]/65 dark:bg-black/45 backdrop-blur-2xl backdrop-saturate-150 shadow-[0_8px_32px_rgba(0,0,0,0.08)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.65)]'
-            : 'bg-[#FAF8F5] dark:bg-black'
+            ? 'bg-[#F2F3F5]/70 dark:bg-black/45 backdrop-blur-2xl backdrop-saturate-150 shadow-[0_8px_32px_rgba(0,0,0,0.08)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.65)]'
+            : 'bg-[#F2F3F5] dark:bg-black'
         }`}
       >
-        <div className="h-full px-4 sm:px-6 flex items-center justify-between gap-4">
+        <div className="h-full px-5 sm:px-8 lg:px-10 flex items-center justify-between gap-2 sm:gap-4">
           {/* Left: Brand Lockup */}
           <Link
             to="/"
-            className="flex items-center gap-2.5 shrink-0 rounded-full pr-2 py-1 hover:opacity-90 transition-opacity whitespace-nowrap"
+            className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink rounded-full pr-1 sm:pr-2 py-1 hover:opacity-90 transition-opacity whitespace-nowrap"
           >
             <img
               src="/logo.png"
               alt="Luminous Ink"
-              className="w-8 h-8 object-contain shrink-0"
+              className="w-7 h-7 sm:w-8 sm:h-8 object-contain shrink-0"
             />
-            <span className="font-serif text-[21px] font-semibold tracking-[0.03em] text-[#b98b4d] dark:text-[#dfb777] whitespace-nowrap">
+            <span className="font-serif text-[19px] sm:text-[21px] font-semibold tracking-[0.03em] text-[#b98b4d] dark:text-[#dfb777] whitespace-nowrap truncate">
               Luminous Ink
             </span>
           </Link>
@@ -148,7 +168,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div>
 
           {/* Right: Action & Profile Zone */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <Link
               to="/library"
               aria-label="Search library"
@@ -181,7 +201,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               onClick={toggleTheme}
               aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
               title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              className={`w-10 h-10 rounded-full inline-flex items-center justify-center text-[#5c564e] hover:text-[#111111] dark:text-white/80 dark:hover:text-white transition-all duration-200 active:scale-95 cursor-pointer shrink-0 ${
+              className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full inline-flex items-center justify-center text-[#5c564e] hover:text-[#111111] dark:text-white/80 dark:hover:text-white transition-all duration-200 active:scale-95 cursor-pointer shrink-0 ${
                 isScrolled
                   ? 'bg-black/[0.07] hover:bg-black/[0.12] dark:bg-white/[0.09] dark:hover:bg-white/[0.15] backdrop-blur-md'
                   : 'bg-black/[0.05] hover:bg-black/[0.09] dark:bg-[#1a1a1a] dark:hover:bg-[#242424]'
@@ -193,27 +213,42 @@ export function Layout({ children }: { children: React.ReactNode }) {
             {user ? (
               <Link
                 to="/account"
+                aria-label={`${displayName} · User Dashboard`}
                 title={`${displayName} · User Dashboard`}
-                className={`inline-flex items-center gap-2 p-1 md:pr-3.5 rounded-full transition-all duration-200 active:scale-95 shrink-0 ${
+                className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full p-1 sm:p-1.5 inline-flex items-center justify-center transition-all duration-200 hover:scale-105 active:scale-95 shrink-0 ${
                   isScrolled
-                    ? 'bg-black/[0.07] hover:bg-black/[0.12] dark:bg-white/[0.09] dark:hover:bg-white/[0.15] backdrop-blur-md'
-                    : 'bg-black/[0.05] hover:bg-black/[0.09] dark:bg-[#1a1a1a] dark:hover:bg-[#242424]'
+                    ? 'bg-black/[0.08] hover:bg-black/[0.13] dark:bg-white/[0.12] dark:hover:bg-white/[0.18] backdrop-blur-md'
+                    : 'bg-black/[0.06] hover:bg-black/[0.1] dark:bg-[#1f1f1f] dark:hover:bg-[#2a2a2a]'
                 }`}
               >
-                <span className="w-8 h-8 rounded-full bg-[#b98b4d] dark:bg-[#dfb777] text-white dark:text-black text-xs font-bold inline-flex items-center justify-center shrink-0">
-                  {userInitial}
-                </span>
-                <span className="hidden md:inline text-xs font-medium text-[#111111] dark:text-white whitespace-nowrap max-w-[110px] truncate">
-                  {displayName}
-                </span>
+                {avatarUrl && failedAvatarUrl !== avatarUrl ? (
+                  <img
+                    src={avatarUrl}
+                    alt={displayName}
+                    referrerPolicy="no-referrer"
+                    onError={() => setFailedAvatarUrl(avatarUrl)}
+                    className="w-full h-full rounded-full object-cover"
+                  />
+                ) : (
+                  <span className="w-full h-full rounded-full bg-[#b98b4d] dark:bg-[#dfb777] text-white dark:text-black text-xs font-bold inline-flex items-center justify-center">
+                    {userInitial}
+                  </span>
+                )}
               </Link>
             ) : (
               <Link
                 to="/account"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] transition-all duration-200 active:scale-95 whitespace-nowrap shrink-0"
+                aria-label="Sign In or Create Account"
+                title="Sign In / Reader Account"
+                className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full p-1 sm:p-1.5 inline-flex items-center justify-center transition-all duration-200 hover:scale-105 active:scale-95 shrink-0 ${
+                  isScrolled
+                    ? 'bg-black/[0.08] hover:bg-black/[0.13] dark:bg-white/[0.12] dark:hover:bg-white/[0.18] backdrop-blur-md'
+                    : 'bg-black/[0.06] hover:bg-black/[0.1] dark:bg-[#1f1f1f] dark:hover:bg-[#2a2a2a]'
+                }`}
               >
-                <User className="w-3.5 h-3.5 shrink-0" />
-                <span>Sign In</span>
+                <span className="w-full h-full rounded-full bg-[#b98b4d] dark:bg-[#dfb777] text-white dark:text-black inline-flex items-center justify-center">
+                  <User className="w-4 h-4" />
+                </span>
               </Link>
             )}
           </div>
@@ -223,8 +258,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {/* Body Row Below Full-Width Header */}
       <div className="flex-1 flex min-h-0">
         {/* Desktop Left Sidebar Rail */}
-        <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 sticky top-16 h-[calc(100vh-4rem)] p-2 pr-0">
-          <div className="h-full rounded-xl bg-white/90 dark:bg-[#0d0d0d] backdrop-blur-2xl shadow-xs dark:shadow-none px-3.5 py-5 flex flex-col justify-between overflow-y-auto">
+        <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 sticky top-16 h-[calc(100vh-4rem)] p-4 pr-0">
+          <div className="h-full rounded-xl bg-white dark:bg-[#0d0d0d] shadow-xs dark:shadow-none px-3.5 py-5 flex flex-col justify-between overflow-y-auto">
             <div>
               <p className="px-3 text-[11px] font-medium uppercase tracking-[0.16em] text-[#8a642f] dark:text-[#dfb777]">
                 Your Reading World
@@ -270,30 +305,36 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </nav>
             </div>
 
-            {/* Sidebar Quick-Resume Card */}
+            {/* Sidebar Alternating Featured Book Card */}
             <Link
-              to={
-                user
-                  ? '/read/crimson-trails/chapter-1'
-                  : '/account?redirect=%2Fread%2Fcrimson-trails%2Fchapter-1'
-              }
-              className="mt-4 group rounded-lg bg-[#FAF8F5] dark:bg-[#161616] p-3.5 flex items-center gap-3 hover:-translate-y-0.5 hover:shadow-md transition-all duration-300"
+              to={featuredBookHref}
+              className="mt-4 group rounded-lg bg-[#F2F3F5] dark:bg-[#161616] p-3.5 flex items-center gap-3 hover:-translate-y-0.5 hover:shadow-md transition-all duration-300"
             >
               <img
-                src="/crimson-trails-cover.png"
-                alt="Crimson Trails cover"
+                src={featuredBook.cover}
+                alt={`${featuredBook.title} cover`}
                 className="w-10 aspect-[2/3] rounded-md object-cover shrink-0 shadow-sm group-hover:scale-105 transition-transform duration-300"
               />
               <div className="min-w-0 flex-1">
                 <span className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-[0.12em] text-[#8a642f] dark:text-[#dfb777]">
-                  {!user && <Lock className="w-2.5 h-2.5" />}
-                  <span>{user ? 'Reading Room' : 'Account Required'}</span>
+                  {!user && featuredBook.status === 'available' && <Lock className="w-2.5 h-2.5" />}
+                  <span>
+                    {featuredBook.status === 'coming-soon'
+                      ? 'Upcoming'
+                      : user
+                        ? 'Reading Room'
+                        : 'Account Required'}
+                  </span>
                 </span>
                 <span className="block text-xs font-medium text-[#111111] dark:text-white truncate">
-                  Crimson Trails
+                  {featuredBook.title}
                 </span>
                 <span className="block text-[11px] font-medium text-[#8a642f] dark:text-[#dfb777]">
-                  {user ? 'Open Chapter 1 →' : 'Sign in to read →'}
+                  {featuredBook.status === 'coming-soon'
+                    ? 'Preview book →'
+                    : user
+                      ? 'Open book →'
+                      : 'Sign in to read →'}
                 </span>
               </div>
             </Link>
@@ -302,10 +343,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
         {/* Main Content Column */}
         <div className="flex-1 min-w-0 flex flex-col">
-          <main className="flex-1 pb-24 lg:pb-12">{children}</main>
+          <main className="flex-1 min-w-0 pb-24 lg:pb-12">{children}</main>
 
-          <footer className="hidden lg:block bg-[#F3EFE8]/75 dark:bg-black/60 backdrop-blur-md">
-            <div className="max-w-[1160px] mx-auto px-8 py-8 flex items-center justify-between gap-6">
+          <footer className="hidden lg:block bg-[#E8EAEE]/80 dark:bg-black/60 backdrop-blur-md">
+            <div className="max-w-[1160px] mx-auto px-5 sm:px-8 lg:px-12 py-8 flex items-center justify-between gap-6">
               <p className="text-xs text-[#6f6a62] dark:text-white/50">
                 © {new Date().getFullYear()}{' '}
                 <span className="font-medium text-[#8a642f] dark:text-[#dfb777]">
@@ -332,7 +373,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {/* Mobile Floating Bottom App Bar with Frosted Blur */}
       <nav
         aria-label="Mobile app navigation"
-        className="lg:hidden fixed bottom-4 inset-x-4 z-40 max-w-md mx-auto rounded-xl bg-white/90 dark:bg-[#141414]/90 backdrop-blur-2xl shadow-[0_14px_38px_rgba(0,0,0,0.3)] px-3 h-16 flex items-center justify-around"
+        className="lg:hidden fixed bottom-4 inset-x-4 z-40 max-w-md mx-auto rounded-xl bg-white dark:bg-[#141414]/90 backdrop-blur-2xl shadow-[0_14px_38px_rgba(0,0,0,0.3)] px-3 h-16 flex items-center justify-around"
       >
         <NavLink
           to="/"
@@ -363,11 +404,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
         {/* Center Raised Reader Action Button */}
         <Link
-          to={
-            user
-              ? '/read/crimson-trails/chapter-1'
-              : '/account?redirect=%2Fread%2Fcrimson-trails%2Fchapter-1'
-          }
+          to={featuredBookHref}
           onClick={() => setMoreOpen(false)}
           aria-label="Open Reading Room"
           className="-mt-6 w-12 h-12 rounded-full bg-[#b98b4d] dark:bg-[#dfb777] text-white dark:text-black shadow-lg inline-flex items-center justify-center hover:scale-105 active:scale-95 transition-transform duration-200"
@@ -453,7 +490,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   key={item.to}
                   to={item.to}
                   onClick={() => setMoreOpen(false)}
-                  className="flex items-center gap-3.5 p-3.5 rounded-lg bg-[#FAF8F5] dark:bg-black/60 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-all active:scale-[0.98]"
+                  className="flex items-center gap-3.5 p-3.5 rounded-lg bg-[#F2F3F5] dark:bg-black/60 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-all active:scale-[0.98]"
                 >
                   <div className="w-10 h-10 rounded-full bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] inline-flex items-center justify-center shrink-0">
                     <Icon className="w-4 h-4" />

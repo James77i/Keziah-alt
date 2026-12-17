@@ -8,6 +8,7 @@ interface AuthContextValue {
   user: User | null;
   session: Session | null;
   displayName: string;
+  avatarUrl: string | null;
   role: UserRole;
   isAdmin: boolean;
   loading: boolean;
@@ -27,6 +28,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [displayName, setDisplayName] = useState<string>('Reader');
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [role, setRole] = useState<UserRole>('reader');
   const [loading, setLoading] = useState<boolean>(true);
   const [isPasswordRecovery, setIsPasswordRecovery] = useState<boolean>(false);
@@ -34,6 +36,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const loadProfile = useCallback(async (activeUser: User | null) => {
     if (!activeUser) {
       setDisplayName('Reader');
+      setAvatarUrl(null);
       setRole('reader');
       return;
     }
@@ -47,6 +50,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         activeUser.user_metadata.name.trim()) ||
       '';
 
+    const rawMetaAvatar =
+      (typeof activeUser.user_metadata?.avatar_url === 'string' &&
+        activeUser.user_metadata.avatar_url.trim()) ||
+      (typeof activeUser.user_metadata?.picture === 'string' &&
+        activeUser.user_metadata.picture.trim()) ||
+      null;
+
     const emailIsAdmin = activeUser.email?.toLowerCase() === CONFIGURED_ADMIN_EMAIL;
     const appMetaAdmin = activeUser.app_metadata?.role === 'admin';
 
@@ -57,7 +67,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         .eq('id', activeUser.id)
         .maybeSingle();
 
-      const profileRecord = data as { display_name?: string; role?: string } | null;
+      const profileRecord = data as {
+        display_name?: string;
+        role?: string;
+        avatar_url?: string;
+      } | null;
       const profileName = profileRecord?.display_name?.trim() || '';
       const resolvedName =
         profileName && profileName !== 'Reader'
@@ -65,11 +79,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           : rawMetaName || profileName || 'Reader';
 
       setDisplayName(resolvedName);
+      setAvatarUrl(profileRecord?.avatar_url?.trim() || rawMetaAvatar);
       const resolvedAdmin =
         profileRecord?.role === 'admin' || appMetaAdmin || emailIsAdmin;
       setRole(resolvedAdmin ? 'admin' : 'reader');
     } catch {
       setDisplayName(rawMetaName || 'Reader');
+      setAvatarUrl(rawMetaAvatar);
       setRole(appMetaAdmin || emailIsAdmin ? 'admin' : 'reader');
     }
   }, []);
@@ -125,6 +141,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user,
         session,
         displayName,
+        avatarUrl,
         role,
         isAdmin: role === 'admin',
         loading,

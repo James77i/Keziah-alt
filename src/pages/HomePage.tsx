@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BookOpen, Flame, Lock, Quote } from 'lucide-react';
-import { BOOKS, getBookBySlug, PHOTOS, POEMS } from '../data/catalog';
+import { ArrowRight, BookOpen, Flame, Lock, Quote, UserPlus } from 'lucide-react';
+import { BOOKS, getBookBySlug, PHOTO_ALBUMS, PHOTOS, POEMS } from '../data/catalog';
 import {
   getStreakSnapshot,
   getStoredReadingSnapshot,
@@ -27,12 +27,25 @@ export function HomePage() {
     chapterSlug: string;
     position: number;
   } | null>(null);
+  const [guestBookIndex, setGuestBookIndex] = useState<number>(0);
 
-  const localSnapshot = useMemo(() => getStoredReadingSnapshot(), []);
-  const streak = useMemo(() => {
+  // Rotate featured book for unregistered visitors so the showcase alternates
+  useEffect(() => {
+    if (user) return;
+    const timer = window.setInterval(() => {
+      setGuestBookIndex((prev) => (prev + 1) % BOOKS.length);
+    }, 6000);
+    return () => window.clearInterval(timer);
+  }, [user]);
+
+  // Only track reading streak for signed-in users
+  useEffect(() => {
+    if (!user) return;
     markTodayActiveInStreak();
-    return getStreakSnapshot();
-  }, []);
+  }, [user]);
+
+  const localSnapshot = useMemo(() => (user ? getStoredReadingSnapshot() : null), [user]);
+  const streak = useMemo(() => (user ? getStreakSnapshot() : null), [user]);
 
   useEffect(() => {
     let active = true;
@@ -70,6 +83,7 @@ export function HomePage() {
   const activeChapter = activeBook.chapters.find((c) => c.slug === activeChapterSlug);
 
   const progressPct = useMemo(() => {
+    if (!user) return 0;
     if (localSnapshot && localSnapshot.bookSlug === activeBook.slug) {
       return Math.max(8, Math.min(100, localSnapshot.progressPercent));
     }
@@ -78,7 +92,7 @@ export function HomePage() {
       return Math.max(12, Math.round(((idx + 0.5) / activeBook.chapters.length) * 100));
     }
     return 14;
-  }, [activeBook.chapters, activeBook.slug, activeChapter, localSnapshot, remoteProgress]);
+  }, [activeBook.chapters, activeBook.slug, activeChapter, localSnapshot, remoteProgress, user]);
 
   const ringRadius = 52;
   const ringCircumference = 2 * Math.PI * ringRadius;
@@ -95,11 +109,18 @@ export function HomePage() {
     ? `/read/${activeBook.slug}/${activeChapterSlug}?position=${encodeURIComponent(remoteProgress.position)}`
     : `/read/${activeBook.slug}/${activeChapterSlug}`;
 
+  const guestFeaturedBook = BOOKS[guestBookIndex % BOOKS.length];
   const samplePoem = POEMS[0];
+  const guestPoemTeaser = useMemo(() => {
+    const lines = samplePoem.lines.split('\n').filter((line) => line.trim().length > 0);
+    return `${lines.slice(0, 2).join('\n')}…`;
+  }, [samplePoem.lines]);
+
   const samplePhotos = [PHOTOS[0], PHOTOS[3], PHOTOS[6]];
+  const guestCoverPreviews = PHOTO_ALBUMS.slice(0, 2);
 
   return (
-    <div className="max-w-[1200px] mx-auto px-3 sm:px-4 py-4 sm:py-5 space-y-5">
+    <div className="max-w-[1260px] mx-auto px-5 sm:px-8 lg:px-12 py-7 sm:py-10 space-y-5">
       {/* Today Header Row */}
       <header className="animate-enter flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -119,130 +140,224 @@ export function HomePage() {
         </div>
       </header>
 
-      {/* Top Dashboard Grid: Currently Reading + Streak & Today's Quote */}
+      {/* Top Dashboard Grid */}
       <section className="animate-enter-1 grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
-        {/* Currently Reading Dot-Matrix Hero Card */}
-        <div className="lg:col-span-7 flex flex-col">
-          <h2 className="font-sans text-base font-semibold text-[#111111] dark:text-white mb-2">
-            Currently reading
-          </h2>
+        {/* Hero Card: Reading Progress for Signed-in Users OR Rotating Featured Book for Guests */}
+        <div className="lg:col-span-7 min-w-0 flex flex-col">
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <h2 className="font-sans text-base font-semibold text-[#111111] dark:text-white">
+              {user ? 'Currently reading' : 'Featured in the library'}
+            </h2>
+            {!user && (
+              <div className="flex items-center gap-1.5" aria-label="Switch featured book">
+                {BOOKS.map((book, idx) => (
+                  <button
+                    key={book.slug}
+                    type="button"
+                    aria-label={`Preview ${book.title}`}
+                    onClick={() => setGuestBookIndex(idx)}
+                    className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                      idx === guestBookIndex
+                        ? 'w-5 bg-[#b98b4d] dark:bg-[#dfb777]'
+                        : 'w-1.5 bg-black/15 dark:bg-white/20'
+                    }`}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
 
-          <div className="group flex-1 rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl bg-dot-matrix p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-8 shadow-sm hover:shadow-lg transition-all duration-300">
-            {/* Circular Progress Ring + Gold Continue Pill */}
-            <div className="flex flex-col items-center justify-center gap-5 shrink-0">
-              <div className="relative w-36 h-36 flex items-center justify-center">
-                <svg className="w-full h-full -rotate-90" viewBox="0 0 128 128" aria-hidden="true">
-                  <circle
-                    cx="64"
-                    cy="64"
-                    r={ringRadius}
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="9"
-                    className="text-black/[0.08] dark:text-white/[0.1]"
-                  />
-                  <circle
-                    cx="64"
-                    cy="64"
-                    r={ringRadius}
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="9"
-                    strokeLinecap="round"
-                    strokeDasharray={ringCircumference}
-                    strokeDashoffset={ringDashOffset}
-                    className="text-[#b98b4d] dark:text-[#dfb777] transition-[stroke-dashoffset] duration-700 ease-out"
-                  />
-                </svg>
-                <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                  <span className="text-2xl font-bold tabular-nums text-[#111111] dark:text-white">
-                    {progressPct}%
-                  </span>
+          {user ? (
+            <div className="group flex-1 rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl bg-dot-matrix p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-8 shadow-sm hover:shadow-lg transition-all duration-300">
+              {/* Circular Progress Ring + Gold Continue Pill */}
+              <div className="flex flex-col items-center justify-center gap-5 shrink-0">
+                <div className="relative w-36 h-36 flex items-center justify-center">
+                  <svg className="w-full h-full -rotate-90" viewBox="0 0 128 128" aria-hidden="true">
+                    <circle
+                      cx="64"
+                      cy="64"
+                      r={ringRadius}
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="9"
+                      className="text-black/[0.08] dark:text-white/[0.1]"
+                    />
+                    <circle
+                      cx="64"
+                      cy="64"
+                      r={ringRadius}
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="9"
+                      strokeLinecap="round"
+                      strokeDasharray={ringCircumference}
+                      strokeDashoffset={ringDashOffset}
+                      className="text-[#b98b4d] dark:text-[#dfb777] transition-[stroke-dashoffset] duration-700 ease-out"
+                    />
+                  </svg>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                    <span className="text-2xl font-bold tabular-nums text-[#111111] dark:text-white">
+                      {progressPct}%
+                    </span>
+                  </div>
                 </div>
+
+                <Link
+                  to={continueHref}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] shadow-sm transition-all duration-200 hover:-translate-y-0.5 active:scale-95 whitespace-nowrap"
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  <span>Continue reading</span>
+                </Link>
               </div>
 
-              <Link
-                to={user ? continueHref : `/account?redirect=${encodeURIComponent(continueHref)}`}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] shadow-sm transition-all duration-200 hover:-translate-y-0.5 active:scale-95 whitespace-nowrap"
-              >
-                {user ? <BookOpen className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
-                <span>{user ? 'Continue reading' : 'Sign in to read'}</span>
-              </Link>
+              {/* Active Book Cover & Chapter Info */}
+              <div className="flex flex-col items-center sm:items-start text-center sm:text-left min-w-0 flex-1">
+                <Link
+                  to={`/books/${activeBook.slug}`}
+                  className="w-32 sm:w-36 block rounded-lg overflow-hidden shadow-[0_18px_38px_rgba(0,0,0,0.42)] ring-1 ring-inset ring-black/10 dark:ring-white/10 group-hover:-translate-y-1 group-hover:scale-[1.03] transition-all duration-300 ease-out"
+                >
+                  <ImageWithFallback
+                    src={activeBook.cover}
+                    alt={`${activeBook.title} cover`}
+                    priority
+                    className="w-full aspect-[2/3] object-cover"
+                    containerClassName="aspect-[2/3]"
+                  />
+                </Link>
+                <h3 className="mt-4 font-serif text-2xl sm:text-3xl font-medium text-[#111111] dark:text-white">
+                  <Link to={`/books/${activeBook.slug}`} className="hover:underline">
+                    {activeBook.title}
+                  </Link>
+                </h3>
+                <p className="mt-1 text-xs text-[#6f6a62] dark:text-white/60">
+                  {activeChapter
+                    ? `Ch. ${activeChapter.chapterNumber} of ${activeBook.chapters.length} · ${activeChapter.title}`
+                    : activeBook.statusLabel}
+                </p>
+              </div>
             </div>
-
-            {/* Active Book Cover & Chapter Info */}
-            <div className="flex flex-col items-center sm:items-start text-center sm:text-left min-w-0 flex-1">
+          ) : (
+            <div className="group flex-1 rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl bg-dot-matrix p-6 sm:p-8 flex flex-col sm:flex-row items-center gap-7 sm:gap-8 shadow-sm hover:shadow-lg transition-all duration-300">
               <Link
-                to={`/books/${activeBook.slug}`}
-                className="w-32 sm:w-36 block rounded-lg overflow-hidden shadow-[0_18px_38px_rgba(0,0,0,0.42)] ring-1 ring-inset ring-black/10 dark:ring-white/10 group-hover:-translate-y-1 group-hover:scale-[1.03] transition-all duration-300 ease-out"
+                to={`/books/${guestFeaturedBook.slug}`}
+                className="w-32 sm:w-36 shrink-0 block rounded-lg overflow-hidden shadow-[0_18px_38px_rgba(0,0,0,0.42)] ring-1 ring-inset ring-black/10 dark:ring-white/10 group-hover:-translate-y-1 group-hover:scale-[1.03] transition-all duration-300 ease-out"
               >
                 <ImageWithFallback
-                  src={activeBook.cover}
-                  alt={`${activeBook.title} cover`}
+                  src={guestFeaturedBook.cover}
+                  alt={`${guestFeaturedBook.title} cover`}
                   priority
                   className="w-full aspect-[2/3] object-cover"
                   containerClassName="aspect-[2/3]"
                 />
               </Link>
-              <h3 className="mt-4 font-serif text-2xl sm:text-3xl font-medium text-[#111111] dark:text-white">
-                <Link to={`/books/${activeBook.slug}`} className="hover:underline">
-                  {activeBook.title}
-                </Link>
-              </h3>
-              <p className="mt-1 text-xs text-[#6f6a62] dark:text-white/60">
-                {activeChapter
-                  ? `Ch. ${activeChapter.chapterNumber} of ${activeBook.chapters.length} · ${activeChapter.title}`
-                  : activeBook.statusLabel}
-              </p>
+
+              <div className="flex flex-col items-center sm:items-start text-center sm:text-left min-w-0 flex-1">
+                <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#8a642f] dark:text-[#dfb777]">
+                  {guestFeaturedBook.genres.join(' · ')}
+                </span>
+                <h3 className="mt-2 font-serif text-3xl sm:text-4xl font-medium text-[#111111] dark:text-white">
+                  <Link to={`/books/${guestFeaturedBook.slug}`} className="hover:underline">
+                    {guestFeaturedBook.title}
+                  </Link>
+                </h3>
+                <p className="mt-2 font-serif italic text-base text-[#5c564e] dark:text-white/75">
+                  {guestFeaturedBook.tagline}
+                </p>
+                <p className="mt-2 text-xs leading-relaxed text-[#6f6a62] dark:text-white/60">
+                  {guestFeaturedBook.status === 'available'
+                    ? 'Sign in with a free Reader Account to open chapters and enter the Reading Room.'
+                    : guestFeaturedBook.statusLabel}
+                </p>
+
+                <div className="mt-5 flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
+                  <Link
+                    to={`/account?redirect=${encodeURIComponent(`/books/${guestFeaturedBook.slug}`)}`}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] shadow-sm transition-all duration-200 hover:-translate-y-0.5 active:scale-95 whitespace-nowrap"
+                  >
+                    <Lock className="w-3.5 h-3.5" />
+                    <span>Sign in to read</span>
+                  </Link>
+                  <Link
+                    to={`/books/${guestFeaturedBook.slug}`}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-medium bg-black/[0.05] hover:bg-black/[0.09] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] text-[#111111] dark:text-white transition-all whitespace-nowrap"
+                  >
+                    <span>Book Details</span>
+                  </Link>
+                </div>
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
-        {/* Right Column: Streak Tracker + Today's Quote */}
-        <div className="lg:col-span-5 flex flex-col justify-between gap-3 pt-0 lg:pt-8">
-          {/* Streak Card */}
-          <div className="rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl p-5 sm:p-6 flex items-center justify-between gap-4 shadow-xs hover:shadow-md transition-all duration-300">
-            <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-lg bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] flex items-center justify-center shrink-0">
-                <Flame className="w-5 h-5" />
+        {/* Right Column: Streak Tracker (Signed-in) OR Reader Account Invite (Guest) + Today's Quote */}
+        <div className="lg:col-span-5 min-w-0 flex flex-col justify-between gap-3 pt-0 lg:pt-8">
+          {user && streak ? (
+            <div className="rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4 shadow-xs hover:shadow-md transition-all duration-300">
+              <div className="flex items-center gap-3 shrink-0">
+                <div className="w-11 h-11 rounded-lg bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] flex items-center justify-center shrink-0">
+                  <Flame className="w-5 h-5" />
+                </div>
+                <div>
+                  <p className="text-2xl font-bold tabular-nums leading-none text-[#111111] dark:text-white">
+                    {streak.streakDays}
+                  </p>
+                  <p className="mt-1 text-xs text-[#6f6a62] dark:text-white/55">
+                    {streak.streakDays === 1 ? 'day streak' : 'days streak'}
+                  </p>
+                </div>
               </div>
-              <div>
-                <p className="text-2xl font-bold tabular-nums leading-none text-[#111111] dark:text-white">
-                  {streak.streakDays}
-                </p>
-                <p className="mt-1 text-xs text-[#6f6a62] dark:text-white/55">
-                  {streak.streakDays === 1 ? 'day streak' : 'days streak'}
-                </p>
-              </div>
-            </div>
 
-            <div className="flex items-center gap-2 sm:gap-2.5" aria-label="Weekly reading streak">
-              {WEEK_LABELS.map((day, idx) => {
-                const active = streak.weekDaysActive[idx];
-                return (
-                  <div key={`${day}-${idx}`} className="flex flex-col items-center gap-1.5">
-                    <span className="text-[10px] font-medium text-[#6f6a62] dark:text-white/55">
-                      {day}
-                    </span>
-                    <span
-                      className={`w-5 h-5 rounded-full flex items-center justify-center transition-all duration-300 ${
-                        active
-                          ? 'bg-[#b98b4d]/15 dark:bg-[#dfb777]/20 ring-2 ring-[#b98b4d] dark:ring-[#dfb777]'
-                          : 'bg-black/[0.07] dark:bg-white/[0.1]'
-                      }`}
-                    >
-                      {active && (
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#b98b4d] dark:bg-[#dfb777]" />
-                      )}
-                    </span>
-                  </div>
-                );
-              })}
+              <div className="flex items-center gap-1.5 sm:gap-2.5" aria-label="Weekly reading streak">
+                {WEEK_LABELS.map((day, idx) => {
+                  const active = streak.weekDaysActive[idx];
+                  return (
+                    <div key={`${day}-${idx}`} className="flex flex-col items-center gap-1.5">
+                      <span className="text-[10px] font-medium text-[#6f6a62] dark:text-white/55">
+                        {day}
+                      </span>
+                      <span
+                        className={`w-5 h-5 rounded-full flex items-center justify-center transition-all duration-300 ${
+                          active
+                            ? 'bg-[#b98b4d]/15 dark:bg-[#dfb777]/20 ring-2 ring-[#b98b4d] dark:ring-[#dfb777]'
+                            : 'bg-black/[0.07] dark:bg-white/[0.1]'
+                        }`}
+                      >
+                        {active && (
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#b98b4d] dark:bg-[#dfb777]" />
+                        )}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl p-5 sm:p-6 flex items-center justify-between gap-4 shadow-xs hover:shadow-md transition-all duration-300">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="w-11 h-11 rounded-lg bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] flex items-center justify-center shrink-0">
+                  <UserPlus className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[#111111] dark:text-white">
+                    Reader Account
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#6f6a62] dark:text-white/60">
+                    Sign in to unlock chapters, poems &amp; photo albums.
+                  </p>
+                </div>
+              </div>
+              <Link
+                to="/account?mode=signup"
+                className="rounded-full px-4 py-2 text-xs font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] transition-all shrink-0 whitespace-nowrap"
+              >
+                Join Free
+              </Link>
+            </div>
+          )}
 
           {/* Today's Quote Card */}
-          <div className="flex-1 rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl p-6 flex flex-col justify-between shadow-xs hover:shadow-md transition-all duration-300">
+          <div className="flex-1 rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl p-6 flex flex-col justify-between shadow-xs hover:shadow-md transition-all duration-300">
             <div>
               <div className="flex items-center gap-2 text-xs font-semibold text-[#8a642f] dark:text-[#dfb777]">
                 <Quote className="w-4 h-4" />
@@ -267,7 +382,7 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Also on the shelf Strip with Progress Bars */}
+      {/* Also on the shelf Strip (No Progress Bars for Guests) */}
       <section className="animate-enter-2">
         <div className="flex items-center justify-between gap-4 mb-2.5">
           <h2 className="font-sans text-base font-semibold text-[#111111] dark:text-white">
@@ -287,7 +402,7 @@ export function HomePage() {
               <Link
                 key={book.slug}
                 to={`/books/${book.slug}`}
-                className="group rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl p-5 shadow-xs hover:-translate-y-1 hover:shadow-md transition-all duration-300 flex gap-4 items-center"
+                className="group rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl p-5 shadow-xs hover:-translate-y-1 hover:shadow-md transition-all duration-300 flex gap-4 items-center"
               >
                 <div className="w-20 shrink-0 rounded-lg overflow-hidden shadow-[0_12px_26px_rgba(0,0,0,0.35)] ring-1 ring-inset ring-black/10 dark:ring-white/10">
                   <ImageWithFallback
@@ -309,18 +424,26 @@ export function HomePage() {
                     {book.genres.join(' · ')}
                   </p>
 
-                  {/* Clean Pill Progress Bar */}
-                  <div className="mt-4 flex items-center gap-2.5">
-                    <div className="flex-1 h-2 rounded-full bg-black/[0.07] dark:bg-white/[0.12] overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-[#b98b4d] dark:bg-[#dfb777] transition-all duration-500"
-                        style={{ width: `${barPct}%` }}
-                      />
+                  {user ? (
+                    <div className="mt-4 flex items-center gap-2.5">
+                      <div className="flex-1 h-2 rounded-full bg-black/[0.07] dark:bg-white/[0.12] overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-[#b98b4d] dark:bg-[#dfb777] transition-all duration-500"
+                          style={{ width: `${barPct}%` }}
+                        />
+                      </div>
+                      <span className="text-[11px] font-mono tabular-nums text-[#6f6a62] dark:text-white/55">
+                        {book.status === 'coming-soon' ? 'Soon' : `${barPct}%`}
+                      </span>
                     </div>
-                    <span className="text-[11px] font-mono tabular-nums text-[#6f6a62] dark:text-white/55">
-                      {book.status === 'coming-soon' ? 'Soon' : `${barPct}%`}
-                    </span>
-                  </div>
+                  ) : (
+                    <p className="mt-4 inline-flex items-center gap-1.5 text-[11px] font-medium text-[#6f6a62] dark:text-white/55">
+                      <Lock className="w-3 h-3 text-[#8a642f] dark:text-[#dfb777]" />
+                      <span>
+                        {book.status === 'coming-soon' ? 'Coming soon' : 'Sign in to read'}
+                      </span>
+                    </p>
+                  )}
                 </div>
               </Link>
             );
@@ -332,12 +455,12 @@ export function HomePage() {
       <section className="animate-enter-3 grid grid-cols-1 md:grid-cols-2 gap-3">
         <Link
           to="/poetry"
-          className="group rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl p-6 sm:p-8 shadow-xs hover:-translate-y-1 hover:shadow-md transition-all duration-300 flex flex-col justify-between"
+          className="group rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl p-6 sm:p-8 shadow-xs hover:-translate-y-1 hover:shadow-md transition-all duration-300 flex flex-col justify-between"
         >
           <div>
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium tracking-[0.14em] uppercase text-[#8a642f] dark:text-[#dfb777]">
-                The Poetry Room · {POEMS.length} Poems
+                {user ? `The Poetry Room · ${POEMS.length} Poems` : 'The Poetry Room · Preview'}
               </span>
               <ArrowRight className="w-4 h-4 text-[#8a642f] dark:text-[#dfb777] group-hover:translate-x-1 transition-transform duration-200" />
             </div>
@@ -345,43 +468,61 @@ export function HomePage() {
               {samplePoem.title}
             </h2>
             <p className="mt-3 font-serif italic text-lg leading-relaxed text-[#5c564e] dark:text-white/75 line-clamp-3 whitespace-pre-line">
-              {samplePoem.lines}
+              {user ? samplePoem.lines : guestPoemTeaser}
             </p>
           </div>
-          <span className="mt-5 text-xs font-medium text-[#8a642f] dark:text-[#dfb777]">
-            See all poems →
+          <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-[#8a642f] dark:text-[#dfb777]">
+            {!user && <Lock className="w-3.5 h-3.5" />}
+            <span>{user ? 'See all poems →' : 'Read preview & sign in for all →'}</span>
           </span>
         </Link>
 
         <Link
           to="/lens"
-          className="group rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl p-6 sm:p-8 shadow-xs hover:-translate-y-1 hover:shadow-md transition-all duration-300 flex flex-col justify-between"
+          className="group rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl p-6 sm:p-8 shadow-xs hover:-translate-y-1 hover:shadow-md transition-all duration-300 flex flex-col justify-between"
         >
           <div>
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium tracking-[0.14em] uppercase text-[#8a642f] dark:text-[#dfb777]">
-                Through My Lens · 4 Albums
+                {user ? 'Through My Lens · 4 Albums' : 'Through My Lens · Cover Preview'}
               </span>
               <ArrowRight className="w-4 h-4 text-[#8a642f] dark:text-[#dfb777] group-hover:translate-x-1 transition-transform duration-200" />
             </div>
             <h2 className="mt-2 font-serif text-3xl text-[#111111] dark:text-white">
               The World, As I See It.
             </h2>
-            <div className="mt-4 grid grid-cols-3 gap-3">
-              {samplePhotos.map((photo) => (
-                <div key={photo.id} className="aspect-[4/3] rounded-lg overflow-hidden bg-black/10">
-                  <ImageWithFallback
-                    src={photo.src}
-                    alt={photo.alt}
-                    className="w-full h-full object-cover group-hover:scale-[1.05] transition-transform duration-300"
-                    containerClassName="w-full h-full"
-                  />
-                </div>
-              ))}
-            </div>
+
+            {user ? (
+              <div className="mt-4 grid grid-cols-3 gap-3">
+                {samplePhotos.map((photo) => (
+                  <div key={photo.id} className="aspect-[4/3] rounded-lg overflow-hidden bg-black/10">
+                    <ImageWithFallback
+                      src={photo.src}
+                      alt={photo.alt}
+                      className="w-full h-full object-cover group-hover:scale-[1.05] transition-transform duration-300"
+                      containerClassName="w-full h-full"
+                    />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                {guestCoverPreviews.map((album) => (
+                  <div key={album.id} className="aspect-[4/3] rounded-lg overflow-hidden bg-black/10">
+                    <ImageWithFallback
+                      src={album.cover}
+                      alt={`${album.title} album cover`}
+                      className="w-full h-full object-cover group-hover:scale-[1.05] transition-transform duration-300"
+                      containerClassName="w-full h-full"
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
-          <span className="mt-5 text-xs font-medium text-[#8a642f] dark:text-[#dfb777]">
-            Open gallery →
+          <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-[#8a642f] dark:text-[#dfb777]">
+            {!user && <Lock className="w-3.5 h-3.5" />}
+            <span>{user ? 'Open gallery →' : 'View covers & sign in for full albums →'}</span>
           </span>
         </Link>
       </section>

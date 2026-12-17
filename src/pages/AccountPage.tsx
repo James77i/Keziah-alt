@@ -53,6 +53,7 @@ export function AccountPage() {
   const {
     user,
     displayName,
+    avatarUrl,
     role,
     isAdmin,
     loading: authLoading,
@@ -81,6 +82,7 @@ export function AccountPage() {
   const [editingName, setEditingName] = useState(false);
   const [editNameValue, setEditNameValue] = useState('');
   const [savingName, setSavingName] = useState(false);
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
 
   // Recovery form
   const [newPassword, setNewPassword] = useState('');
@@ -152,6 +154,7 @@ export function AccountPage() {
 
     try {
       if (mode === 'signup') {
+        const redirectBase = (import.meta.env.VITE_SITE_URL || window.location.origin).replace(/\/$/, '');
         const redirectSuffix = safeRedirect
           ? `?redirect=${encodeURIComponent(safeRedirect)}`
           : '';
@@ -160,7 +163,7 @@ export function AccountPage() {
           password,
           options: {
             data: { display_name: nameInput.trim() || 'Reader' },
-            emailRedirectTo: `${window.location.origin}/account${redirectSuffix}`
+            emailRedirectTo: `${redirectBase}/account${redirectSuffix}`
           }
         });
         if (error) {
@@ -193,6 +196,7 @@ export function AccountPage() {
   async function handleGoogleSignIn() {
     setGoogleLoading(true);
     setMessage(null);
+    const redirectBase = (import.meta.env.VITE_SITE_URL || window.location.origin).replace(/\/$/, '');
     const redirectSuffix = safeRedirect
       ? `?redirect=${encodeURIComponent(safeRedirect)}`
       : '';
@@ -201,7 +205,7 @@ export function AccountPage() {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: `${window.location.origin}/account${redirectSuffix}`
+          redirectTo: `${redirectBase}/account${redirectSuffix}`
         }
       });
 
@@ -232,8 +236,9 @@ export function AccountPage() {
       });
       return;
     }
+    const redirectBase = (import.meta.env.VITE_SITE_URL || window.location.origin).replace(/\/$/, '');
     const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
-      redirectTo: `${window.location.origin}/account`
+      redirectTo: `${redirectBase}/account`
     });
     if (error) {
       setMessage({ text: error.message, isError: true });
@@ -314,7 +319,7 @@ export function AccountPage() {
   }
 
   return (
-    <div className="max-w-[960px] mx-auto px-3 sm:px-4 py-5 sm:py-8">
+    <div className="max-w-[1040px] mx-auto px-5 sm:px-8 lg:px-12 py-7 sm:py-10 lg:py-12">
       <div className="animate-enter text-center">
         <p className="text-xs font-medium tracking-[0.2em] uppercase text-[#8a642f] dark:text-[#dfb777]">
           {user ? 'Personal Reading Space' : 'Members-Only Reading Room'}
@@ -330,11 +335,11 @@ export function AccountPage() {
       </div>
 
       {authLoading ? (
-        <div className="animate-enter-1 mt-10 p-10 rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs text-center text-sm text-[#6E675F] dark:text-white/60">
+        <div className="animate-enter-1 mt-10 p-10 rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-xs text-center text-sm text-[#6E675F] dark:text-white/60">
           Loading your dashboard…
         </div>
       ) : isPasswordRecovery ? (
-        <section className="animate-enter-1 max-w-[540px] mx-auto mt-10 p-7 sm:p-10 rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-sm">
+        <section className="animate-enter-1 max-w-[540px] mx-auto mt-10 p-7 sm:p-10 rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-sm">
           <p className="text-xs font-medium tracking-[0.18em] uppercase text-[#8a642f] dark:text-[#dfb777] text-center">
             Account Security
           </p>
@@ -383,15 +388,29 @@ export function AccountPage() {
       ) : user ? (
         <div className="animate-enter-1 mt-6 space-y-3">
           {/* Profile Summary Card */}
-          <section className="p-7 sm:p-9 rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-sm">
+          <section className="p-7 sm:p-9 rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-sm">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full px-3 py-1 text-[11px] font-medium bg-[#b98b4d]/15 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] capitalize">
-                    {role} Account
-                  </span>
-                  <span className="text-xs text-[#6E675F] dark:text-white/55">{user.email}</span>
-                </div>
+              <div className="flex items-start sm:items-center gap-4">
+                {avatarUrl && failedAvatarUrl !== avatarUrl ? (
+                  <img
+                    src={avatarUrl}
+                    alt={displayName}
+                    referrerPolicy="no-referrer"
+                    onError={() => setFailedAvatarUrl(avatarUrl)}
+                    className="w-14 h-14 rounded-full object-cover shrink-0 shadow-sm"
+                  />
+                ) : (
+                  <div className="w-14 h-14 rounded-full bg-[#b98b4d] dark:bg-[#dfb777] text-white dark:text-black text-lg font-bold inline-flex items-center justify-center shrink-0">
+                    {(displayName || user.email || 'R').trim().charAt(0).toUpperCase()}
+                  </div>
+                )}
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full px-3 py-1 text-[11px] font-medium bg-[#b98b4d]/15 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] capitalize">
+                      {role} Account
+                    </span>
+                    <span className="text-xs text-[#6E675F] dark:text-white/55">{user.email}</span>
+                  </div>
 
                 {editingName ? (
                   <form
@@ -442,6 +461,7 @@ export function AccountPage() {
                     </button>
                   </div>
                 )}
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5">
@@ -494,7 +514,7 @@ export function AccountPage() {
               return (
                 <div
                   key={stat.label}
-                  className="rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-5 flex items-center justify-between gap-3"
+                  className="rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-xs p-5 flex items-center justify-between gap-3"
                 >
                   <div>
                     <p className="text-xs font-medium text-[#6E675F] dark:text-white/55">
@@ -513,7 +533,7 @@ export function AccountPage() {
           </section>
 
           {/* Reading Progress */}
-          <section className="p-6 sm:p-8 rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-sm">
+          <section className="p-6 sm:p-8 rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-sm">
             <div className="flex items-center gap-2.5 mb-4">
               <Clock className="w-4 h-4 text-[#8a642f] dark:text-[#dfb777]" />
               <h3 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
@@ -564,7 +584,7 @@ export function AccountPage() {
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
             {/* My Library Shelf */}
-            <section className="p-6 sm:p-8 rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-sm">
+            <section className="p-6 sm:p-8 rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-sm">
               <div className="flex items-center gap-2.5 mb-4">
                 <BookOpen className="w-4 h-4 text-[#8a642f] dark:text-[#dfb777]" />
                 <h3 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
@@ -624,7 +644,7 @@ export function AccountPage() {
             </section>
 
             {/* Bookmarks */}
-            <section className="p-6 sm:p-8 rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-sm">
+            <section className="p-6 sm:p-8 rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-sm">
               <div className="flex items-center gap-2.5 mb-1">
                 <Bookmark className="w-4 h-4 text-[#8a642f] dark:text-[#dfb777]" />
                 <h3 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
@@ -697,7 +717,7 @@ export function AccountPage() {
           />
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-b from-[#FAF8F5]/72 via-[#FAF8F5]/56 to-[#FAF8F5]/78 dark:from-black/72 dark:via-black/58 dark:to-black/82"
+            className="absolute inset-0 bg-gradient-to-b from-[#F2F3F5]/72 via-[#F2F3F5]/56 to-[#F2F3F5]/78 dark:from-black/72 dark:via-black/58 dark:to-black/82"
           />
           <section className="relative z-10 max-w-[500px] mx-auto p-6 sm:p-9 rounded-xl bg-white/88 dark:bg-[#0a0a0a]/82 backdrop-blur-2xl shadow-2xl">
           {safeRedirect && (

@@ -1,20 +1,28 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowLeft, ChevronLeft, ChevronRight, Lock, X } from 'lucide-react';
 import { PHOTO_ALBUMS, PHOTOS, type PhotoAlbum } from '../data/catalog';
+import { useAuth } from '../context/AuthContext';
 import { ImageWithFallback } from '../components/ImageWithFallback';
 
 type AlbumFilter = 'albums' | PhotoAlbum['id'];
 
 export function LensPage() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
   const [view, setView] = useState<AlbumFilter>('albums');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
-  const visiblePhotos = useMemo(() => {
-    if (view === 'albums') return [];
-    return PHOTOS.filter((p) => p.album === view);
-  }, [view]);
+  const effectiveView: AlbumFilter = user ? view : 'albums';
+  const visibleAlbums = user ? PHOTO_ALBUMS : PHOTO_ALBUMS.slice(0, 2);
+  const lockedAlbumsCount = Math.max(0, PHOTO_ALBUMS.length - visibleAlbums.length);
 
-  const activeAlbum = PHOTO_ALBUMS.find((a) => a.id === view);
+  const visiblePhotos = useMemo(() => {
+    if (!user || effectiveView === 'albums') return [];
+    return PHOTOS.filter((p) => p.album === effectiveView);
+  }, [effectiveView, user]);
+
+  const activeAlbum = PHOTO_ALBUMS.find((a) => a.id === effectiveView);
 
   const closeLightbox = useCallback(() => setLightboxIndex(null), []);
   const prevPhoto = useCallback(() => {
@@ -43,10 +51,12 @@ export function LensPage() {
   }, [closeLightbox, lightboxIndex, nextPhoto, prevPhoto]);
 
   const activeLightboxPhoto =
-    lightboxIndex !== null && visiblePhotos[lightboxIndex] ? visiblePhotos[lightboxIndex] : null;
+    user && lightboxIndex !== null && visiblePhotos[lightboxIndex]
+      ? visiblePhotos[lightboxIndex]
+      : null;
 
   return (
-    <div className="max-w-[1160px] mx-auto px-3 sm:px-4 py-6 sm:py-8">
+    <div className="max-w-[1220px] mx-auto px-5 sm:px-8 lg:px-12 py-7 sm:py-10">
       <div className="animate-enter text-center max-w-2xl mx-auto">
         <p className="text-xs font-medium tracking-[0.2em] uppercase text-[#8a642f] dark:text-[#dfb777]">
           Visual Fragments
@@ -64,78 +74,128 @@ export function LensPage() {
       </div>
 
       {/* Rounded Album Filter Bar */}
-      <div className="animate-enter-1 mt-6 pb-4 flex flex-wrap items-center justify-center gap-2">
-        <button
-          type="button"
-          onClick={() => {
-            setView('albums');
-            setLightboxIndex(null);
-          }}
-          className={`rounded-full px-4 py-2 text-xs font-semibold transition-all duration-200 active:scale-95 cursor-pointer whitespace-nowrap ${
-            view === 'albums'
-              ? 'bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black shadow-sm'
-              : 'bg-black/[0.05] dark:bg-white/[0.08] text-[#44403c] dark:text-white/75 hover:bg-black/[0.09] dark:hover:bg-white/[0.14]'
-          }`}
-        >
-          All Albums ({PHOTO_ALBUMS.length})
-        </button>
-
-        {PHOTO_ALBUMS.map((album) => (
+      {user ? (
+        <div className="animate-enter-1 mt-6 pb-4 flex flex-wrap items-center justify-center gap-2">
           <button
-            key={album.id}
             type="button"
             onClick={() => {
-              setView(album.id);
+              setView('albums');
               setLightboxIndex(null);
             }}
             className={`rounded-full px-4 py-2 text-xs font-semibold transition-all duration-200 active:scale-95 cursor-pointer whitespace-nowrap ${
-              view === album.id
+              effectiveView === 'albums'
                 ? 'bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black shadow-sm'
                 : 'bg-black/[0.05] dark:bg-white/[0.08] text-[#44403c] dark:text-white/75 hover:bg-black/[0.09] dark:hover:bg-white/[0.14]'
             }`}
           >
-            {album.title}
+            All Albums ({PHOTO_ALBUMS.length})
           </button>
-        ))}
-      </div>
 
-      {/* Album Grid or Selected Album Photos */}
-      {view === 'albums' ? (
-        <section
-          aria-label="Photography albums"
-          className="animate-enter-2 mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3"
-        >
           {PHOTO_ALBUMS.map((album) => (
             <button
               key={album.id}
               type="button"
-              onClick={() => setView(album.id)}
-              className="group text-left rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl overflow-hidden shadow-sm hover:-translate-y-1 hover:shadow-lg transition-all duration-300 cursor-pointer"
+              onClick={() => {
+                setView(album.id);
+                setLightboxIndex(null);
+              }}
+              className={`rounded-full px-4 py-2 text-xs font-semibold transition-all duration-200 active:scale-95 cursor-pointer whitespace-nowrap ${
+                effectiveView === album.id
+                  ? 'bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black shadow-sm'
+                  : 'bg-black/[0.05] dark:bg-white/[0.08] text-[#44403c] dark:text-white/75 hover:bg-black/[0.09] dark:hover:bg-white/[0.14]'
+              }`}
             >
-              <div className="aspect-[16/10] overflow-hidden bg-[#EAE5DC] dark:bg-[#181818]">
-                <ImageWithFallback
-                  src={album.cover}
-                  alt={album.title}
-                  className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500"
-                  containerClassName="w-full h-full"
-                />
-              </div>
-              <div className="p-6 flex items-baseline justify-between gap-4">
-                <div>
-                  <h2 className="font-serif text-2xl sm:text-3xl font-medium text-[#111111] dark:text-white">
-                    {album.title}
-                  </h2>
-                  <p className="mt-1 text-xs text-[#6E675F] dark:text-white/55">
-                    {album.subtitle}
-                  </p>
-                </div>
-                <span className="text-xs font-mono tabular-nums text-[#8a642f] dark:text-[#dfb777] whitespace-nowrap">
-                  {album.count} frames
-                </span>
-              </div>
+              {album.title}
             </button>
           ))}
-        </section>
+        </div>
+      ) : (
+        <div className="animate-enter-1 mt-6 pb-4 flex flex-wrap items-center justify-center gap-2">
+          <span className="rounded-full px-4 py-2 text-xs font-semibold bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black shadow-sm">
+            Cover Preview ({visibleAlbums.length} of {PHOTO_ALBUMS.length} Albums)
+          </span>
+          <Link
+            to="/account?redirect=%2Flens"
+            className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#44403c] dark:text-white/80 hover:bg-black/[0.09] dark:hover:bg-white/[0.14] transition-all"
+          >
+            <Lock className="w-3 h-3 text-[#8a642f] dark:text-[#dfb777]" />
+            <span>Sign in to open all albums</span>
+          </Link>
+        </div>
+      )}
+
+      {/* Album Grid or Selected Album Photos */}
+      {effectiveView === 'albums' ? (
+        <div className="animate-enter-2 mt-4 space-y-4">
+          <section aria-label="Photography albums" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {visibleAlbums.map((album) => (
+              <button
+                key={album.id}
+                type="button"
+                onClick={() => {
+                  if (!user) {
+                    navigate('/account?redirect=%2Flens');
+                    return;
+                  }
+                  setView(album.id);
+                }}
+                className="group text-left rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl overflow-hidden shadow-sm hover:-translate-y-1 hover:shadow-lg transition-all duration-300 cursor-pointer"
+              >
+                <div className="aspect-[16/10] overflow-hidden bg-[#EAE5DC] dark:bg-[#181818]">
+                  <ImageWithFallback
+                    src={album.cover}
+                    alt={album.title}
+                    className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500"
+                    containerClassName="w-full h-full"
+                  />
+                </div>
+                <div className="p-6 flex items-baseline justify-between gap-4">
+                  <div>
+                    <h2 className="font-serif text-2xl sm:text-3xl font-medium text-[#111111] dark:text-white">
+                      {album.title}
+                    </h2>
+                    <p className="mt-1 text-xs text-[#6E675F] dark:text-white/55">
+                      {album.subtitle}
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-mono tabular-nums text-[#8a642f] dark:text-[#dfb777] whitespace-nowrap">
+                    {!user && <Lock className="w-3 h-3" />}
+                    <span>{user ? `${album.count} frames` : 'Sign in to view'}</span>
+                  </span>
+                </div>
+              </button>
+            ))}
+          </section>
+
+          {!user && (
+            <div className="rounded-xl bg-white dark:bg-[#121212] shadow-xs p-8 text-center space-y-3">
+              <div className="w-11 h-11 rounded-full mx-auto bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 flex items-center justify-center text-[#8a642f] dark:text-[#dfb777]">
+                <Lock className="w-4 h-4" />
+              </div>
+              <h2 className="font-serif text-2xl sm:text-3xl font-medium text-[#111111] dark:text-white">
+                Explore All {PHOTO_ALBUMS.length} Albums
+              </h2>
+              <p className="max-w-md mx-auto text-sm text-[#6E675F] dark:text-white/60">
+                Sign in or create a free Reader Account to unlock {lockedAlbumsCount} more photography
+                albums and view every full-size frame.
+              </p>
+              <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+                <Link
+                  to="/account?redirect=%2Flens"
+                  className="rounded-full px-6 py-2.5 text-xs font-semibold bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black hover:opacity-90 transition-opacity"
+                >
+                  Sign In to Unlock
+                </Link>
+                <Link
+                  to="/account?mode=signup&redirect=%2Flens"
+                  className="rounded-full px-6 py-2.5 text-xs font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white"
+                >
+                  Create Free Account
+                </Link>
+              </div>
+            </div>
+          )}
+        </div>
       ) : (
         <section aria-label={activeAlbum?.title || 'Photographs'} className="animate-enter mt-5">
           <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
@@ -163,7 +223,7 @@ export function LensPage() {
                 key={photo.id}
                 type="button"
                 onClick={() => setLightboxIndex(index)}
-                className="group text-left rounded-lg bg-white/90 dark:bg-[#121212] backdrop-blur-xl overflow-hidden shadow-sm hover:-translate-y-1 hover:shadow-lg transition-all duration-300 cursor-pointer focus-visible:outline-2 focus-visible:outline-black dark:focus-visible:outline-white"
+                className="group text-left rounded-lg bg-white dark:bg-[#121212] backdrop-blur-xl overflow-hidden shadow-sm hover:-translate-y-1 hover:shadow-lg transition-all duration-300 cursor-pointer focus-visible:outline-2 focus-visible:outline-black dark:focus-visible:outline-white"
               >
                 <div className="aspect-[4/5] overflow-hidden bg-[#EAE5DC] dark:bg-[#181818]">
                   <ImageWithFallback

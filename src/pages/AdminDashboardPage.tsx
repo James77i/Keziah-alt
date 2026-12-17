@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   BookOpen,
+  Check,
   CheckCircle2,
+  Copy,
   FileText,
   Layers,
   Lock,
@@ -33,6 +35,109 @@ interface ReaderProfileRow {
 
 type AdminTab = 'overview' | 'books' | 'chapters' | 'readers';
 
+const SUPABASE_PERMISSIONS_SQL = `-- Run this in Supabase Dashboard -> SQL Editor
+grant usage on schema public to anon, authenticated;
+
+alter table if exists public.profiles add column if not exists avatar_url text;
+
+grant select on table public.books, public.chapters to anon;
+grant select, insert, update, delete on table
+  public.books,
+  public.chapters,
+  public.profiles,
+  public.saved_books,
+  public.reading_progress,
+  public.bookmarks
+to authenticated;
+
+create or replace function public.is_luminous_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select
+    lower(coalesce(auth.jwt() ->> 'email', '')) = 'iamimohjames@gmail.com'
+    or exists (
+      select 1
+      from public.profiles p
+      where p.id = auth.uid()
+        and p.role = 'admin'
+    );
+$$;
+
+revoke all on function public.is_luminous_admin() from public;
+grant execute on function public.is_luminous_admin() to anon, authenticated;
+
+alter table public.books enable row level security;
+drop policy if exists "books_select_policy" on public.books;
+create policy "books_select_policy" on public.books
+  for select using (publication_status = 'published' or public.is_luminous_admin());
+drop policy if exists "books_admin_write_policy" on public.books;
+create policy "books_admin_write_policy" on public.books
+  for all to authenticated
+  using (public.is_luminous_admin())
+  with check (public.is_luminous_admin());
+
+alter table public.chapters enable row level security;
+drop policy if exists "chapters_select_policy" on public.chapters;
+create policy "chapters_select_policy" on public.chapters
+  for select to authenticated
+  using (
+    (publication_status = 'published_public' and access_level = 'free')
+    or public.is_luminous_admin()
+  );
+drop policy if exists "chapters_admin_write_policy" on public.chapters;
+create policy "chapters_admin_write_policy" on public.chapters
+  for all to authenticated
+  using (public.is_luminous_admin())
+  with check (public.is_luminous_admin());
+
+alter table public.profiles enable row level security;
+drop policy if exists "profiles_select_policy" on public.profiles;
+create policy "profiles_select_policy" on public.profiles
+  for select to authenticated
+  using (id = auth.uid() or public.is_luminous_admin());
+drop policy if exists "profiles_insert_policy" on public.profiles;
+create policy "profiles_insert_policy" on public.profiles
+  for insert to authenticated
+  with check (
+    (id = auth.uid() and coalesce(role, 'reader') = 'reader')
+    or public.is_luminous_admin()
+  );
+drop policy if exists "profiles_update_policy" on public.profiles;
+create policy "profiles_update_policy" on public.profiles
+  for update to authenticated
+  using (id = auth.uid() or public.is_luminous_admin())
+  with check (
+    (id = auth.uid() and coalesce(role, 'reader') = 'reader')
+    or public.is_luminous_admin()
+  );
+
+alter table public.saved_books enable row level security;
+drop policy if exists "saved_books_owner_policy" on public.saved_books;
+create policy "saved_books_owner_policy" on public.saved_books
+  for all to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid());
+
+alter table public.reading_progress enable row level security;
+drop policy if exists "reading_progress_owner_policy" on public.reading_progress;
+create policy "reading_progress_owner_policy" on public.reading_progress
+  for all to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid());
+
+alter table public.bookmarks enable row level security;
+drop policy if exists "bookmarks_owner_policy" on public.bookmarks;
+create policy "bookmarks_owner_policy" on public.bookmarks
+  for all to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid());
+
+notify pgrst, 'reload schema';`;
+
 export function AdminDashboardPage() {
   const { user, isAdmin, loading: authLoading } = useAuth();
 
@@ -56,6 +161,7 @@ export function AdminDashboardPage() {
   const [savingChapter, setSavingChapter] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [busyBookSlug, setBusyBookSlug] = useState<string | null>(null);
+  const [sqlCopied, setSqlCopied] = useState(false);
 
   const loadAdminData = useCallback(async () => {
     if (!user || !isAdmin) return;
@@ -269,7 +375,7 @@ export function AdminDashboardPage() {
   if (authLoading) {
     return (
       <div className="max-w-[900px] mx-auto px-5 sm:px-8 py-16">
-        <div className="rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-10 text-center text-sm text-[#6f6a62] dark:text-white/60">
+        <div className="rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-xs p-10 text-center text-sm text-[#6f6a62] dark:text-white/60">
           Verifying administrator access…
         </div>
       </div>
@@ -279,7 +385,7 @@ export function AdminDashboardPage() {
   if (!user || !isAdmin) {
     return (
       <div className="max-w-[680px] mx-auto px-5 sm:px-8 py-14 sm:py-20">
-        <div className="animate-enter rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl p-8 sm:p-12 text-center shadow-sm">
+        <div className="animate-enter rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl p-8 sm:p-12 text-center shadow-sm">
           <div className="w-12 h-12 rounded-lg bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] flex items-center justify-center mx-auto mb-5">
             <Lock className="w-5 h-5" />
           </div>
@@ -315,7 +421,7 @@ export function AdminDashboardPage() {
   }
 
   return (
-    <div className="max-w-[1200px] mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-4">
+    <div className="max-w-[1260px] mx-auto px-5 sm:px-8 lg:px-12 py-7 sm:py-10 space-y-4">
       {/* Header */}
       <header className="animate-enter flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -357,10 +463,44 @@ export function AdminDashboardPage() {
           className={`rounded-lg px-4 py-3 text-xs font-medium ${
             statusBanner.isError
               ? 'bg-red-500/10 text-[#9b3d35] dark:text-[#f0c1b9]'
-              : 'bg-white/90 dark:bg-[#121212] shadow-xs text-[#8a642f] dark:text-[#dfb777]'
+              : 'bg-white dark:bg-[#121212] shadow-xs text-[#8a642f] dark:text-[#dfb777]'
           }`}
         >
           {statusBanner.text}
+        </div>
+      )}
+
+      {statusBanner?.isError && statusBanner.text.toLowerCase().includes('permission denied') && (
+        <div className="rounded-xl bg-white dark:bg-[#121212] shadow-xs p-5 sm:p-6 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="font-serif text-xl font-medium text-[#111111] dark:text-white">
+                Fix Supabase Table Permissions
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-[#5c564e] dark:text-white/65">
+                Your tables exist in Supabase, but Postgres table grants or Row-Level Security policies are blocking access. Copy this SQL and run it once in{' '}
+                <span className="font-semibold text-[#111111] dark:text-white">
+                  Supabase Dashboard → SQL Editor
+                </span>
+                , then click Refresh.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard.writeText(SUPABASE_PERMISSIONS_SQL);
+                setSqlCopied(true);
+                window.setTimeout(() => setSqlCopied(false), 2500);
+              }}
+              className="inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] transition-all shrink-0 cursor-pointer"
+            >
+              {sqlCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+              <span>{sqlCopied ? 'Copied SQL' : 'Copy SQL Fix'}</span>
+            </button>
+          </div>
+          <pre className="rounded-lg bg-black/[0.04] dark:bg-black/60 p-4 text-[11px] leading-relaxed text-[#111111] dark:text-white/80 overflow-x-auto max-h-56">
+            <code>{SUPABASE_PERMISSIONS_SQL}</code>
+          </pre>
         </div>
       )}
 
@@ -368,7 +508,7 @@ export function AdminDashboardPage() {
       <div
         role="tablist"
         aria-label="Admin sections"
-        className="animate-enter-1 inline-flex flex-wrap items-center gap-1 p-1 rounded-full bg-black/[0.05] dark:bg-white/[0.08] backdrop-blur-md"
+        className="animate-enter-1 inline-flex flex-wrap items-center gap-1 p-1 rounded-2xl sm:rounded-full max-w-full bg-black/[0.05] dark:bg-white/[0.08] backdrop-blur-md"
       >
         {(
           [
@@ -420,7 +560,7 @@ export function AdminDashboardPage() {
             ].map((stat) => (
               <div
                 key={stat.label}
-                className="rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-5 sm:p-6"
+                className="rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-xs p-5 sm:p-6"
               >
                 <p className="text-xs font-medium text-[#8a642f] dark:text-[#dfb777]">{stat.label}</p>
                 <p className="mt-2 text-3xl font-bold tabular-nums text-[#111111] dark:text-white">
@@ -431,7 +571,7 @@ export function AdminDashboardPage() {
             ))}
           </div>
 
-          <div className="rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-xs p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-4">
               <div className="w-11 h-11 rounded-lg bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] flex items-center justify-center shrink-0">
                 <CheckCircle2 className="w-5 h-5" />
@@ -467,7 +607,7 @@ export function AdminDashboardPage() {
             return (
               <article
                 key={book.slug}
-                className="rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5"
+                className="rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-xs p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5"
               >
                 <div className="flex items-center gap-4 min-w-0">
                   <img
@@ -520,7 +660,7 @@ export function AdminDashboardPage() {
       {/* Chapter Publisher */}
       {activeTab === 'chapters' && (
         <div className="animate-enter-2 grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-          <section className="lg:col-span-5 rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-6 sm:p-7">
+          <section className="lg:col-span-5 min-w-0 rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-xs p-6 sm:p-7">
             <div className="flex items-center gap-2 mb-4">
               <Plus className="w-4 h-4 text-[#8a642f] dark:text-[#dfb777]" />
               <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
@@ -674,8 +814,8 @@ export function AdminDashboardPage() {
             </form>
           </section>
 
-          <section className="lg:col-span-7 space-y-3">
-            <div className="rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-6 sm:p-7">
+          <section className="lg:col-span-7 min-w-0 space-y-3">
+            <div className="rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-xs p-6 sm:p-7">
               <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
                 Database Chapters ({remoteChapters.length})
               </h2>
@@ -763,7 +903,7 @@ export function AdminDashboardPage() {
 
       {/* Readers & Access */}
       {activeTab === 'readers' && (
-        <section className="animate-enter-2 rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-6 sm:p-8">
+        <section className="animate-enter-2 rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-xs p-6 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
             <div>
               <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">

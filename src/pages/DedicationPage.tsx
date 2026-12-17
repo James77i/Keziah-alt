@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 
 export function DedicationPage() {
   return (
-    <div className="max-w-[840px] mx-auto px-3 sm:px-4 py-6 sm:py-10 text-center">
+    <div className="max-w-[920px] mx-auto px-5 sm:px-8 lg:px-12 py-7 sm:py-10 lg:py-12 text-center">
       <div className="animate-enter">
         <p className="text-xs font-medium tracking-[0.22em] uppercase text-[#8a642f] dark:text-[#dfb777]">
           A place of love and gratitude
@@ -12,7 +12,7 @@ export function DedicationPage() {
         </h1>
       </div>
 
-      <section className="animate-enter-1 mt-6 rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-7 sm:p-10">
+      <section className="animate-enter-1 mt-6 rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-xs p-7 sm:p-10">
         <p className="text-xs tracking-[0.2em] uppercase text-[#8a642f] dark:text-[#dfb777]">
           Forever remembered
         </p>
@@ -28,7 +28,7 @@ export function DedicationPage() {
         </p>
       </section>
 
-      <section className="animate-enter-2 mt-3 rounded-xl bg-white/90 dark:bg-[#121212] backdrop-blur-xl shadow-xs p-7 sm:p-10">
+      <section className="animate-enter-2 mt-3 rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-xs p-7 sm:p-10">
         <p className="text-xs tracking-[0.2em] uppercase text-[#8a642f] dark:text-[#dfb777]">
           With love and appreciation
         </p>
