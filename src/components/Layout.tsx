@@ -101,7 +101,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               alt="Luminous Ink"
               className="w-7 h-7 sm:w-8 sm:h-8 object-contain shrink-0"
             />
-            <span className="font-serif text-[19px] sm:text-[21px] font-semibold tracking-[0.03em] text-li-accent-strong whitespace-nowrap truncate">
+            <span className="font-serif text-[19px] sm:text-[21px] font-semibold tracking-[0.03em] text-[#8a642f] dark:text-[#dfb777] whitespace-nowrap truncate">
               Luminous Ink
             </span>
           </Link>
@@ -360,7 +360,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <div className="max-w-[1160px] mx-auto px-5 sm:px-8 lg:px-12 py-8 flex items-center justify-between gap-6">
               <p className="text-xs text-[#6f6a62] dark:text-white/50">
                 © {new Date().getFullYear()}{' '}
-                <span className="font-medium text-li-accent-strong">
+                <span className="font-medium text-[#8a642f] dark:text-[#dfb777]">
                   Luminous Ink by M.L.
                 </span>{' '}
                 · Silence, Put Into Words.
