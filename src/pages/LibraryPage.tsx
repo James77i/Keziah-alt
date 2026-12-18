@@ -3,22 +3,43 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Bookmark, Check, Lock, Search } from 'lucide-react';
 import { BOOKS, type BookStatus } from '../data/catalog';
 import { supabase } from '../lib/supabase';
+import {
+  fetchBookPriceMap,
+  fetchMyBookPurchases,
+  formatNairaFromKobo,
+  getBookPriceKobo
+} from '../lib/payments';
 import { useAuth } from '../context/AuthContext';
 import { ImageWithFallback } from '../components/ImageWithFallback';
 
 type FilterTab = 'all' | BookStatus;
 
 export function LibraryPage() {
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const urlQuery = searchParams.get('q') ?? '';
 
   const [filter, setFilter] = useState<FilterTab>('all');
   const [savedSlugs, setSavedSlugs] = useState<Set<string>>(new Set());
+  const [purchasedState, setPurchasedState] = useState<{
+    userId: string;
+    slugs: Set<string>;
+  } | null>(null);
+  const [priceMap, setPriceMap] = useState<Record<string, number>>({});
   const [loadingSaved, setLoadingSaved] = useState(false);
   const [busySlug, setBusySlug] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    let active = true;
+    fetchBookPriceMap().then((map) => {
+      if (active) setPriceMap(map);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -26,14 +47,15 @@ export function LibraryPage() {
 
     const loadSaved = async () => {
       setLoadingSaved(true);
-      const { data, error } = await supabase
-        .from('saved_books')
-        .select('book_slug')
-        .eq('user_id', user.id);
+      const [savedRes, paidSet] = await Promise.all([
+        supabase.from('saved_books').select('book_slug').eq('user_id', user.id),
+        fetchMyBookPurchases(user.id)
+      ]);
       if (!active) return;
-      if (!error && data) {
-        setSavedSlugs(new Set(data.map((row) => row.book_slug)));
+      if (!savedRes.error && savedRes.data) {
+        setSavedSlugs(new Set(savedRes.data.map((row) => row.book_slug)));
       }
+      setPurchasedState({ userId: user.id, slugs: paidSet });
       setLoadingSaved(false);
     };
 
@@ -47,6 +69,11 @@ export function LibraryPage() {
   const effectiveSavedSlugs = useMemo(
     () => (user ? savedSlugs : new Set<string>()),
     [user, savedSlugs]
+  );
+
+  const effectivePurchasedSlugs = useMemo(
+    () => (user && purchasedState?.userId === user.id ? purchasedState.slugs : new Set<string>()),
+    [user, purchasedState]
   );
 
   const filteredBooks = useMemo(() => {
@@ -247,6 +274,16 @@ export function LibraryPage() {
                       <span>{book.genres.join(' · ')}</span>
                       <span aria-hidden="true">·</span>
                       <span>{book.statusLabel}</span>
+                      {book.status === 'available' && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>
+                            {user && (isAdmin || effectivePurchasedSlugs.has(book.slug))
+                              ? 'Premium Unlocked'
+                              : `Full Edition ${formatNairaFromKobo(getBookPriceKobo(book.slug, priceMap))}`}
+                          </span>
+                        </>
+                      )}
                     </div>
 
                     <h2 className="mt-2 font-serif text-3xl sm:text-5xl font-medium text-[#111111] dark:text-white">

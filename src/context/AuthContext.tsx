@@ -5,7 +5,7 @@ import { clearLocalReadingSnapshot } from '../lib/readingActivity';
 import { sanitizeAvatarUrl } from '../lib/avatar';
 import { getCommunityPreferences, sanitizePaletteConfig } from '../lib/palette';
 
-export type UserRole = 'admin' | 'reader';
+export type UserRole = 'super_admin' | 'admin' | 'reader';
 
 export interface IncomingChatToast {
   id: string;
@@ -22,6 +22,7 @@ interface AuthContextValue {
   avatarUrl: string | null;
   role: UserRole;
   isAdmin: boolean;
+  isSuperAdmin: boolean;
   loading: boolean;
   onlineUserIds: string[];
   unreadMessageCount: number;
@@ -141,9 +142,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     const hasVerifiedEmail = Boolean(activeUser.email_confirmed_at || activeUser.confirmed_at);
-    const emailIsAdmin =
+    const emailIsSuperAdmin =
       hasVerifiedEmail && activeUser.email?.toLowerCase() === CONFIGURED_ADMIN_EMAIL;
-    const appMetaAdmin = activeUser.app_metadata?.role === 'admin';
+    const appMetaRole = activeUser.app_metadata?.role;
+    const appMetaSuperAdmin = appMetaRole === 'super_admin';
+    const appMetaAdmin = appMetaRole === 'admin';
 
     try {
       const { data } = await supabase
@@ -173,7 +176,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             {
               id: activeUser.id,
               display_name: resolvedName,
-              role: 'reader',
+              role: emailIsSuperAdmin ? 'super_admin' : 'reader',
               ...(resolvedAvatar ? { avatar_url: resolvedAvatar } : {})
             },
             { onConflict: 'id' }
@@ -184,13 +187,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           .update({ avatar_url: rawMetaAvatar })
           .eq('id', activeUser.id);
       }
+
+      const resolvedSuperAdmin =
+        emailIsSuperAdmin || appMetaSuperAdmin || profileRecord?.role === 'super_admin';
       const resolvedAdmin =
-        profileRecord?.role === 'admin' || appMetaAdmin || emailIsAdmin;
-      setRole(resolvedAdmin ? 'admin' : 'reader');
+        resolvedSuperAdmin || profileRecord?.role === 'admin' || appMetaAdmin;
+      setRole(resolvedSuperAdmin ? 'super_admin' : resolvedAdmin ? 'admin' : 'reader');
     } catch {
       setDisplayName(rawMetaName || 'Reader');
       setAvatarUrl(rawMetaAvatar);
-      setRole(appMetaAdmin || emailIsAdmin ? 'admin' : 'reader');
+      setRole(emailIsSuperAdmin || appMetaSuperAdmin ? 'super_admin' : appMetaAdmin ? 'admin' : 'reader');
     }
   }, []);
 
@@ -237,7 +243,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const runInitial = async () => {
       await refreshUnreadCount();
-      // Mark user online in community_presence if table exists (best-effort)
       try {
         await supabase.from('community_presence').upsert(
           { user_id: user.id, last_seen_at: new Date().toISOString(), is_online: true },
@@ -364,7 +369,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setIsPasswordRecovery(false);
   }, []);
 
-  // Keep activeChatRoomId consumed cleanly
   void activeChatRoomId;
 
   return (
@@ -375,7 +379,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         displayName,
         avatarUrl,
         role,
-        isAdmin: role === 'admin',
+        isAdmin: role === 'admin' || role === 'super_admin',
+        isSuperAdmin: role === 'super_admin',
         loading,
         onlineUserIds,
         unreadMessageCount,

@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Columns2,
+  CreditCard,
   Lock,
   Minus,
   Plus,
@@ -16,6 +17,13 @@ import {
 } from 'lucide-react';
 import { getBookBySlug, type ChapterBlock } from '../data/catalog';
 import { supabase } from '../lib/supabase';
+import {
+  fetchBookPriceMap,
+  fetchMyBookPurchases,
+  formatNairaFromKobo,
+  getBookPriceKobo,
+  initializePaystackCheckout
+} from '../lib/payments';
 import { saveLocalReadingSnapshot } from '../lib/readingActivity';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -83,7 +91,7 @@ export function ReadingRoomPage() {
   const { bookSlug, chapterSlug } = useParams<{ bookSlug: string; chapterSlug: string }>();
   const [searchParams] = useSearchParams();
   const location = useLocation();
-  const { user, loading: authLoading } = useAuth();
+  const { user, session, isAdmin, loading: authLoading } = useAuth();
   const { theme, readingPrefs } = useTheme();
 
   const book = getBookBySlug(bookSlug);
@@ -92,8 +100,20 @@ export function ReadingRoomPage() {
   const [remoteTitle, setRemoteTitle] = useState<string>('');
   const [remoteNumber, setRemoteNumber] = useState<number | null>(null);
   const [remoteBlocks, setRemoteBlocks] = useState<ChapterBlock[]>([]);
-  const [loading, setLoading] = useState<boolean>(Boolean(book?.usesRemoteChapters));
+  const [remoteNavChapters, setRemoteNavChapters] = useState<
+    Array<{ slug: string; chapterNumber: number }>
+  >([]);
+  const [loading, setLoading] = useState<boolean>(Boolean(book && !staticChapter));
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [isPremiumLocked, setIsPremiumLocked] = useState<boolean>(false);
+
+  const [priceMap, setPriceMap] = useState<Record<string, number>>({});
+  const [purchasedState, setPurchasedState] = useState<{
+    userId: string;
+    slugs: Set<string>;
+  } | null>(null);
+  const [paystackBusy, setPaystackBusy] = useState<boolean>(false);
+  const [paystackError, setPaystackError] = useState<string | null>(null);
 
   const [readingMode, setReadingMode] = useState<ReadingMode>(readingPrefs.defaultMode);
   const [fontSize, setFontSize] = useState<number>(readingPrefs.defaultFontSize);
@@ -150,22 +170,55 @@ export function ReadingRoomPage() {
     };
   }, [showDisplayMenu]);
 
-  // Load remote chapter for Broken Hearts only when authenticated
   useEffect(() => {
     let active = true;
-    if (!user || !book?.usesRemoteChapters || !chapterSlug) {
+    fetchBookPriceMap().then((map) => {
+      if (active) setPriceMap(map);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (!user) return;
+
+    fetchMyBookPurchases(user.id).then((paidSet) => {
+      if (active) {
+        setPurchasedState({ userId: user.id, slugs: paidSet });
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  const purchasesLoaded = !user || purchasedState?.userId === user.id;
+  const hasPremiumAccess = Boolean(
+    book && user && (isAdmin || (purchasedState?.userId === user.id && purchasedState.slugs.has(book.slug)))
+  );
+
+  // Load remote chapter (including unlocked premium chapters) when authenticated
+  useEffect(() => {
+    let active = true;
+    if (!user || !book || !chapterSlug || !purchasesLoaded) {
       return;
     }
 
-    const fetchChapter = async () => {
+    const fetchChapterAndNav = async () => {
       if (!/^[a-z0-9-]+$/i.test(chapterSlug)) {
         setLoadError('Invalid chapter identifier.');
         setLoading(false);
         return;
       }
 
-      setLoading(true);
-      setLoadError(null);
+      if (!staticChapter) {
+        setLoading(true);
+        setLoadError(null);
+        setIsPremiumLocked(false);
+      }
 
       const { data: bookRow, error: bookErr } = await supabase
         .from('books')
@@ -176,9 +229,34 @@ export function ReadingRoomPage() {
 
       if (!active) return;
       if (bookErr || !bookRow) {
-        setLoadError(
-          'This chapter is unavailable or requires premium access. Return to the book page to see available chapters.'
+        if (!staticChapter) {
+          setIsPremiumLocked(!hasPremiumAccess);
+          setLoadError(
+            'This chapter is unavailable or reserved for Premium Edition readers.'
+          );
+          setLoading(false);
+        }
+        return;
+      }
+
+      // Fetch published accessible chapters for prev/next navigation
+      const { data: listRows } = await supabase
+        .from('chapters')
+        .select('slug, chapter_number, access_level')
+        .eq('book_id', bookRow.id)
+        .eq('publication_status', 'published_public')
+        .order('chapter_number');
+
+      if (!active) return;
+      if (listRows) {
+        setRemoteNavChapters(
+          listRows
+            .filter((r) => r.access_level !== 'premium' || hasPremiumAccess)
+            .map((r) => ({ slug: r.slug, chapterNumber: r.chapter_number }))
         );
+      }
+
+      if (staticChapter) {
         setLoading(false);
         return;
       }
@@ -189,13 +267,15 @@ export function ReadingRoomPage() {
         .eq('book_id', bookRow.id)
         .eq('slug', chapterSlug)
         .eq('publication_status', 'published_public')
-        .eq('access_level', 'free')
         .maybeSingle();
 
       if (!active) return;
-      if (error || !data) {
+      if (error || !data || (data.access_level === 'premium' && !hasPremiumAccess)) {
+        setIsPremiumLocked(!hasPremiumAccess);
         setLoadError(
-          'This chapter is unavailable or requires premium access. Return to the book page to see available chapters.'
+          hasPremiumAccess
+            ? 'This chapter could not be loaded right now. Return to the book page to see available chapters.'
+            : 'This chapter is part of the Premium Edition. Unlock the full book with Paystack to continue reading.'
         );
         setLoading(false);
         return;
@@ -218,12 +298,12 @@ export function ReadingRoomPage() {
       setLoading(false);
     };
 
-    void fetchChapter();
+    void fetchChapterAndNav();
 
     return () => {
       active = false;
     };
-  }, [book, chapterSlug, user]);
+  }, [book, chapterSlug, hasPremiumAccess, purchasesLoaded, staticChapter, user]);
 
   const activeTitle = staticChapter ? staticChapter.title : remoteTitle;
   const activeNumber = staticChapter ? staticChapter.chapterNumber : remoteNumber;
@@ -231,6 +311,16 @@ export function ReadingRoomPage() {
     () => (staticChapter ? staticChapter.blocks : remoteBlocks),
     [staticChapter, remoteBlocks]
   );
+
+  const orderedChapters = useMemo(() => {
+    const baseChapters = book?.chapters || [];
+    const bySlug = new Map<string, { slug: string; chapterNumber: number }>();
+    baseChapters.forEach((ch) => bySlug.set(ch.slug, { slug: ch.slug, chapterNumber: ch.chapterNumber }));
+    remoteNavChapters.forEach((ch) => {
+      if (!bySlug.has(ch.slug)) bySlug.set(ch.slug, ch);
+    });
+    return Array.from(bySlug.values()).sort((a, b) => a.chapterNumber - b.chapterNumber);
+  }, [book?.chapters, remoteNavChapters]);
 
   // Precompute paragraph indices cleanly
   const indexedBlocks = useMemo(() => {
@@ -302,7 +392,7 @@ export function ReadingRoomPage() {
         }
       }
     },
-    [pages, readingMode]
+    [pages, readingMode, setCurrentPage]
   );
 
   const saveProgress = useCallback(async () => {
@@ -585,12 +675,30 @@ export function ReadingRoomPage() {
     );
   }
 
-  const staticIndex = book.chapters.findIndex((c) => c.slug === chapterSlug);
-  const prevStatic = staticIndex > 0 ? book.chapters[staticIndex - 1] : null;
+  const currentNavIndex = orderedChapters.findIndex((c) => c.slug === chapterSlug);
+  const prevStatic = currentNavIndex > 0 ? orderedChapters[currentNavIndex - 1] : null;
   const nextStatic =
-    staticIndex >= 0 && staticIndex < book.chapters.length - 1
-      ? book.chapters[staticIndex + 1]
+    currentNavIndex >= 0 && currentNavIndex < orderedChapters.length - 1
+      ? orderedChapters[currentNavIndex + 1]
       : null;
+
+  const formattedBookPrice = formatNairaFromKobo(getBookPriceKobo(book.slug, priceMap));
+
+  async function handlePaystackUnlockFromReader() {
+    if (!book || !session?.access_token) return;
+    setPaystackBusy(true);
+    setPaystackError(null);
+    const res = await initializePaystackCheckout({
+      bookSlug: book.slug,
+      accessToken: session.access_token
+    });
+    if (res.authorizationUrl) {
+      window.location.assign(res.authorizationUrl);
+      return;
+    }
+    setPaystackError(res.error || 'Unable to start Paystack payment.');
+    setPaystackBusy(false);
+  }
 
   const renderBlock = (block: ChapterBlock, blockIdx: number, pIndex: number) => {
     if (block.type === 'break') {
@@ -883,15 +991,41 @@ export function ReadingRoomPage() {
             Preparing pages…
           </div>
         ) : loadError ? (
-          <div className={`py-14 px-7 rounded-xl text-center ${ELEVATED_SURFACE[canvas]}`}>
+          <div className={`py-14 px-7 rounded-xl text-center space-y-4 ${ELEVATED_SURFACE[canvas]}`}>
             <p className="font-serif text-2xl leading-relaxed">{loadError}</p>
-            <Link
-              to={`/books/${book.slug}`}
-              className={`mt-6 inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-medium ${ACTIVE_CTA_SURFACE[canvas]}`}
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              Return to {book.title}
-            </Link>
+            {paystackError && (
+              <p role="status" className="text-xs text-[#9b3d35] dark:text-[#f0c1b9]">
+                {paystackError}
+              </p>
+            )}
+            <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+              {isPremiumLocked && !hasPremiumAccess && (
+                <button
+                  type="button"
+                  disabled={paystackBusy}
+                  onClick={() => void handlePaystackUnlockFromReader()}
+                  className={`inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-60 ${ACTIVE_CTA_SURFACE[canvas]}`}
+                >
+                  <CreditCard className="w-3.5 h-3.5" />
+                  <span>
+                    {paystackBusy
+                      ? 'Opening Paystack…'
+                      : `Unlock Full Book (${formattedBookPrice})`}
+                  </span>
+                </button>
+              )}
+              <Link
+                to={`/books/${book.slug}`}
+                className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-medium ${
+                  isPremiumLocked && !hasPremiumAccess
+                    ? SOFT_CONTROL_SURFACE[canvas]
+                    : ACTIVE_CTA_SURFACE[canvas]
+                }`}
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                Return to {book.title}
+              </Link>
+            </div>
           </div>
         ) : readingMode === 'horizontal' ? (
           <div>

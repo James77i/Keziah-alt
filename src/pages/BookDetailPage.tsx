@@ -1,8 +1,25 @@
-import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, Bookmark, Check, ChevronRight, Lock } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import {
+  ArrowLeft,
+  BookOpen,
+  Bookmark,
+  Check,
+  ChevronRight,
+  CreditCard,
+  Lock,
+  Sparkles
+} from 'lucide-react';
 import { BOOKS, getBookBySlug } from '../data/catalog';
 import { supabase, type RemoteChapterRow } from '../lib/supabase';
+import {
+  fetchBookPriceMap,
+  fetchMyBookPurchases,
+  formatNairaFromKobo,
+  getBookPriceKobo,
+  initializePaystackCheckout,
+  verifyPaystackPayment
+} from '../lib/payments';
 import { useAuth } from '../context/AuthContext';
 import { ImageWithFallback } from '../components/ImageWithFallback';
 
@@ -11,7 +28,8 @@ type DetailTab = 'chapters' | 'synopsis';
 export function BookDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { user, session, isAdmin } = useAuth();
   const book = getBookBySlug(slug);
 
   const [activeTab, setActiveTab] = useState<DetailTab>('chapters');
@@ -22,6 +40,45 @@ export function BookDetailPage() {
   const [remoteChapters, setRemoteChapters] = useState<RemoteChapterRow[]>([]);
   const [chaptersLoading, setChaptersLoading] = useState(false);
   const [chaptersError, setChaptersError] = useState<string | null>(null);
+
+  const [priceMap, setPriceMap] = useState<Record<string, number>>({});
+  const [purchasedState, setPurchasedState] = useState<{
+    userId: string;
+    slugs: Set<string>;
+  } | null>(null);
+  const [paystackBusy, setPaystackBusy] = useState(false);
+  const [paystackFeedback, setPaystackFeedback] = useState<{
+    text: string;
+    isError: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetchBookPriceMap().then((map) => {
+      if (active) setPriceMap(map);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (!user) return;
+
+    fetchMyBookPurchases(user.id).then((purchased) => {
+      if (active) setPurchasedState({ userId: user.id, slugs: purchased });
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  const purchasedSlugs = useMemo(
+    () => (user && purchasedState?.userId === user.id ? purchasedState.slugs : new Set<string>()),
+    [purchasedState, user]
+  );
 
   useEffect(() => {
     let active = true;
@@ -44,9 +101,56 @@ export function BookDetailPage() {
     };
   }, [user, book]);
 
+  // Verify Paystack callback when returning from checkout
   useEffect(() => {
     let active = true;
-    if (!user || !book?.usesRemoteChapters) return;
+    const shouldVerify = searchParams.get('paystack_verify') === '1';
+    const reference = searchParams.get('reference') || searchParams.get('trxref');
+    if (!shouldVerify || !reference || !user || !session?.access_token || !book) return;
+
+    const verify = async () => {
+      setPaystackBusy(true);
+      setPaystackFeedback({ text: 'Verifying your Paystack payment…', isError: false });
+      const res = await verifyPaystackPayment({
+        reference,
+        bookSlug: book.slug,
+        accessToken: session.access_token
+      });
+      if (!active) return;
+
+      if (res.verified) {
+        setPurchasedState((prev) => {
+          const next = new Set(prev?.userId === user.id ? prev.slugs : []);
+          next.add(book.slug);
+          return { userId: user.id, slugs: next };
+        });
+        setPaystackFeedback({
+          text: `Payment verified. All premium chapters for ${book.title} are now unlocked.`,
+          isError: false
+        });
+      } else {
+        setPaystackFeedback({
+          text: res.error || 'Could not confirm your Paystack payment yet.',
+          isError: true
+        });
+      }
+      setPaystackBusy(false);
+      setSearchParams({}, { replace: true });
+    };
+
+    void verify();
+    return () => {
+      active = false;
+    };
+  }, [book, searchParams, session?.access_token, setSearchParams, user]);
+
+  const hasPremiumAccess = Boolean(
+    book && user && (isAdmin || purchasedSlugs.has(book.slug))
+  );
+
+  useEffect(() => {
+    let active = true;
+    if (!user || !book || book.status !== 'available') return;
 
     const load = async () => {
       setChaptersLoading(true);
@@ -60,7 +164,11 @@ export function BookDetailPage() {
 
       if (!active) return;
       if (bookErr || !bookRow) {
-        setChaptersError('The reading room is temporarily unavailable.');
+        if (book.usesRemoteChapters) {
+          setChaptersError('The reading room is temporarily unavailable.');
+        } else {
+          setRemoteChapters([]);
+        }
         setChaptersLoading(false);
         return;
       }
@@ -70,12 +178,13 @@ export function BookDetailPage() {
         .select('id, chapter_number, slug, title, access_level, publication_status, book_id')
         .eq('book_id', bookRow.id)
         .eq('publication_status', 'published_public')
-        .eq('access_level', 'free')
         .order('chapter_number');
 
       if (!active) return;
       if (chErr) {
-        setChaptersError("We couldn't load the chapters. Please refresh the page.");
+        if (book.usesRemoteChapters) {
+          setChaptersError("We couldn't load the chapters. Please refresh the page.");
+        }
       } else {
         setRemoteChapters(chRows || []);
       }
@@ -87,7 +196,14 @@ export function BookDetailPage() {
     return () => {
       active = false;
     };
-  }, [book, user]);
+  }, [book, hasPremiumAccess, user]);
+
+  const mergedExtraRemoteChapters = useMemo(() => {
+    if (!book) return [];
+    if (book.usesRemoteChapters) return remoteChapters;
+    const staticSlugs = new Set(book.chapters.map((c) => c.slug));
+    return remoteChapters.filter((ch) => !staticSlugs.has(ch.slug));
+  }, [book, remoteChapters]);
 
   if (!book) {
     return (
@@ -105,6 +221,9 @@ export function BookDetailPage() {
       </div>
     );
   }
+
+  const priceKobo = getBookPriceKobo(book.slug, priceMap);
+  const formattedPrice = formatNairaFromKobo(priceKobo);
 
   async function toggleSave() {
     if (!book) return;
@@ -132,6 +251,29 @@ export function BookDetailPage() {
     setSaveBusy(false);
   }
 
+  async function handlePaystackUnlock() {
+    if (!book) return;
+    if (!user || !session?.access_token) {
+      navigate(`/account?redirect=${encodeURIComponent(`/books/${book.slug}`)}`);
+      return;
+    }
+    setPaystackBusy(true);
+    setPaystackFeedback(null);
+    const res = await initializePaystackCheckout({
+      bookSlug: book.slug,
+      accessToken: session.access_token
+    });
+    if (res.authorizationUrl) {
+      window.location.assign(res.authorizationUrl);
+      return;
+    }
+    setPaystackFeedback({
+      text: res.error || 'Could not launch Paystack checkout.',
+      isError: true
+    });
+    setPaystackBusy(false);
+  }
+
   const firstChapterHref =
     book.chapters.length > 0
       ? `/read/${book.slug}/${book.chapters[0].slug}`
@@ -143,6 +285,7 @@ export function BookDetailPage() {
     firstChapterHref || `/books/${book.slug}`
   )}`;
 
+  const hasRemotePremiumOrLater = mergedExtraRemoteChapters.some((ch) => ch.chapter_number >= 4);
   const relatedBooks = BOOKS.filter((b) => b.slug !== book.slug);
 
   return (
@@ -170,6 +313,9 @@ export function BookDetailPage() {
         <div className="md:col-span-8 min-w-0">
           <p className="text-xs font-medium text-li-accent-strong">
             {book.genres.join(' · ')} · {book.statusLabel}
+            {book.status === 'available'
+              ? ` · ${hasPremiumAccess ? 'Premium Unlocked' : `Full Edition ${formattedPrice}`}`
+              : ''}
           </p>
           <h1 className="mt-2 font-serif text-4xl sm:text-6xl font-medium leading-[1.06] text-[#111111] dark:text-white">
             {book.title}
@@ -199,18 +345,34 @@ export function BookDetailPage() {
                 <Lock className="w-4 h-4" />
                 <span>Sign In to Read</span>
               </Link>
-            ) : firstChapterHref ? (
-              <Link
-                to={firstChapterHref}
-                className="inline-flex items-center gap-2 px-7 py-3 rounded-full text-[13px] font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-all duration-200 hover:-translate-y-0.5 active:scale-95 whitespace-nowrap"
-              >
-                <BookOpen className="w-4 h-4" />
-                <span>Start Reading</span>
-              </Link>
             ) : (
-              <span className="px-6 py-3 rounded-full text-[13px] font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#6f6a62] dark:text-white/65">
-                Preparing Chapters
-              </span>
+              <>
+                {firstChapterHref ? (
+                  <Link
+                    to={firstChapterHref}
+                    className="inline-flex items-center gap-2 px-7 py-3 rounded-full text-[13px] font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-all duration-200 hover:-translate-y-0.5 active:scale-95 whitespace-nowrap"
+                  >
+                    <BookOpen className="w-4 h-4" />
+                    <span>Start Reading</span>
+                  </Link>
+                ) : (
+                  <span className="px-6 py-3 rounded-full text-[13px] font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#6f6a62] dark:text-white/65">
+                    Preparing Chapters
+                  </span>
+                )}
+
+                {!hasPremiumAccess && (
+                  <button
+                    type="button"
+                    disabled={paystackBusy}
+                    onClick={() => void handlePaystackUnlock()}
+                    className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-[13px] font-semibold bg-black/[0.06] hover:bg-black/[0.1] dark:bg-white/[0.1] dark:hover:bg-white/[0.16] text-li-accent-strong transition-all duration-200 active:scale-95 whitespace-nowrap cursor-pointer disabled:opacity-60"
+                  >
+                    <CreditCard className="w-4 h-4" />
+                    <span>{paystackBusy ? 'Connecting to Paystack…' : `Unlock Full Book (${formattedPrice})`}</span>
+                  </button>
+                )}
+              </>
             )}
 
             <button
@@ -233,6 +395,19 @@ export function BookDetailPage() {
               </span>
             )}
           </div>
+
+          {paystackFeedback && (
+            <p
+              role="status"
+              className={`mt-4 rounded-lg px-4 py-3 text-xs font-medium ${
+                paystackFeedback.isError
+                  ? 'bg-red-500/10 text-[#9b3d35] dark:text-[#f0c1b9]'
+                  : 'bg-li-accent/15 text-li-accent-strong'
+              }`}
+            >
+              {paystackFeedback.text}
+            </p>
+          )}
         </div>
       </section>
 
@@ -274,7 +449,9 @@ export function BookDetailPage() {
 
           <span className="text-xs text-[#6f6a62] dark:text-white/55">
             {user
-              ? book.chapterNote
+              ? hasPremiumAccess
+                ? 'Full premium access unlocked on your account'
+                : book.chapterNote
               : book.status === 'available'
                 ? 'Sign in with a free Reader Account to unlock chapters'
                 : 'Coming soon'}
@@ -297,7 +474,7 @@ export function BookDetailPage() {
             </h2>
             <p className="mt-2 max-w-md mx-auto text-sm leading-relaxed text-[#6f6a62] dark:text-white/60">
               All books and chapters require a registered Reader Account. Sign in or create an account
-              for free to open {book.title}.
+              to read the opening chapters free and unlock full premium access for {formattedPrice}.
             </p>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <Link
@@ -325,50 +502,110 @@ export function BookDetailPage() {
                   Save {book.title} to your Reader Account shelf to keep it close when chapters open.
                 </p>
               </div>
-            ) : book.usesRemoteChapters ? (
+            ) : (
               <>
-                {chaptersLoading && (
+                {chaptersLoading && book.usesRemoteChapters && (
                   <p className="py-6 text-sm text-[#6f6a62] dark:text-white/55">
                     Loading chapters…
                   </p>
                 )}
-                {chaptersError && (
+                {chaptersError && book.usesRemoteChapters && (
                   <p className="py-6 text-sm text-[#9b3d35] dark:text-[#f0c1b9]">{chaptersError}</p>
                 )}
-                {!chaptersLoading &&
-                  !chaptersError &&
-                  remoteChapters.map((ch) => (
+
+                {!book.usesRemoteChapters &&
+                  book.chapters.map((ch) => (
                     <Link
-                      key={ch.id}
+                      key={ch.slug}
                       to={`/read/${book.slug}/${ch.slug}`}
                       className="group flex items-center justify-between gap-4 p-4 rounded-lg bg-li-canvas/55 hover:bg-[#E6E8EC] dark:hover:bg-white/[0.08] hover:translate-x-1 transition-all duration-200"
                     >
                       <div className="flex items-center gap-4 min-w-0">
                         <span className="w-9 h-9 rounded-full bg-li-accent/15 text-xs font-mono tabular-nums text-li-accent-strong flex items-center justify-center shrink-0">
-                          {String(ch.chapter_number).padStart(2, '0')}
+                          {String(ch.chapterNumber).padStart(2, '0')}
                         </span>
                         <div className="min-w-0">
                           <span className="block font-serif text-xl text-[#111111] dark:text-white truncate">
                             {ch.title}
                           </span>
                           <span className="block text-[11px] text-[#6f6a62] dark:text-white/55">
-                            Chapter {ch.chapter_number}
+                            Chapter {ch.chapterNumber} · {ch.readingMinutes} min read · Free Preview
                           </span>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2 text-xs font-medium text-li-accent-strong shrink-0">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-li-accent-strong shrink-0">
                         <span>Read</span>
                         <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-                      </div>
+                      </span>
                     </Link>
                   ))}
-                {book.lockedChapterTitle && (
-                  <div className="flex items-center justify-between gap-4 p-4 rounded-lg bg-[#F2F3F5]/70 dark:bg-black/30 opacity-65">
+
+                {!chaptersLoading &&
+                  !chaptersError &&
+                  mergedExtraRemoteChapters.map((ch) => {
+                    const locked = ch.access_level === 'premium' && !hasPremiumAccess;
+                    if (locked) {
+                      return (
+                        <div
+                          key={ch.id}
+                          className="flex items-center justify-between gap-4 p-4 rounded-lg bg-[#F2F3F5]/70 dark:bg-black/30 opacity-80"
+                        >
+                          <div className="flex items-center gap-4 min-w-0">
+                            <span className="w-9 h-9 rounded-full bg-black/[0.05] dark:bg-white/[0.07] text-xs font-mono tabular-nums text-[#8e887f] flex items-center justify-center shrink-0">
+                              {String(ch.chapter_number).padStart(2, '0')}
+                            </span>
+                            <div className="min-w-0">
+                              <span className="block font-serif text-xl text-[#5c564e] dark:text-white/75 truncate">
+                                {ch.title}
+                              </span>
+                              <span className="block text-[11px] text-[#6f6a62] dark:text-white/55">
+                                Chapter {ch.chapter_number} · Premium Edition
+                              </span>
+                            </div>
+                          </div>
+                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-li-accent-strong shrink-0">
+                            <Lock className="w-3.5 h-3.5" />
+                            <span>Premium</span>
+                          </span>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <Link
+                        key={ch.id}
+                        to={`/read/${book.slug}/${ch.slug}`}
+                        className="group flex items-center justify-between gap-4 p-4 rounded-lg bg-li-canvas/55 hover:bg-[#E6E8EC] dark:hover:bg-white/[0.08] hover:translate-x-1 transition-all duration-200"
+                      >
+                        <div className="flex items-center gap-4 min-w-0">
+                          <span className="w-9 h-9 rounded-full bg-li-accent/15 text-xs font-mono tabular-nums text-li-accent-strong flex items-center justify-center shrink-0">
+                            {String(ch.chapter_number).padStart(2, '0')}
+                          </span>
+                          <div className="min-w-0">
+                            <span className="block font-serif text-xl text-[#111111] dark:text-white truncate">
+                              {ch.title}
+                            </span>
+                            <span className="block text-[11px] text-[#6f6a62] dark:text-white/55">
+                              Chapter {ch.chapter_number} ·{' '}
+                              {ch.access_level === 'premium' ? 'Premium Unlocked' : 'Free Preview'}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 text-xs font-medium text-li-accent-strong shrink-0">
+                          <span>Read</span>
+                          <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+                        </div>
+                      </Link>
+                    );
+                  })}
+
+                {!hasPremiumAccess && book.lockedChapterTitle && !hasRemotePremiumOrLater && (
+                  <div className="flex items-center justify-between gap-4 p-4 rounded-lg bg-[#F2F3F5]/70 dark:bg-black/30 opacity-75">
                     <div className="flex items-center gap-4 min-w-0">
                       <span className="w-9 h-9 rounded-full bg-black/[0.04] dark:bg-white/[0.05] text-xs font-mono tabular-nums text-[#8e887f] flex items-center justify-center shrink-0">
                         04
                       </span>
-                      <span className="font-serif text-xl text-[#5c564e] dark:text-white/60 truncate">
+                      <span className="font-serif text-xl text-[#5c564e] dark:text-white/65 truncate">
                         {book.lockedChapterTitle}
                       </span>
                     </div>
@@ -378,48 +615,50 @@ export function BookDetailPage() {
                     </span>
                   </div>
                 )}
-              </>
-            ) : (
-              <>
-                {book.chapters.map((ch) => (
-                  <Link
-                    key={ch.slug}
-                    to={`/read/${book.slug}/${ch.slug}`}
-                    className="group flex items-center justify-between gap-4 p-4 rounded-lg bg-li-canvas/55 hover:bg-[#E6E8EC] dark:hover:bg-white/[0.08] hover:translate-x-1 transition-all duration-200"
-                  >
-                    <div className="flex items-center gap-4 min-w-0">
-                      <span className="w-9 h-9 rounded-full bg-li-accent/15 text-xs font-mono tabular-nums text-li-accent-strong flex items-center justify-center shrink-0">
-                        {String(ch.chapterNumber).padStart(2, '0')}
-                      </span>
-                      <div className="min-w-0">
-                        <span className="block font-serif text-xl text-[#111111] dark:text-white truncate">
-                          {ch.title}
-                        </span>
-                        <span className="block text-[11px] text-[#6f6a62] dark:text-white/55">
-                          Chapter {ch.chapterNumber} · {ch.readingMinutes} min read
-                        </span>
+
+                {hasPremiumAccess ? (
+                  <div className="mt-4 rounded-xl bg-li-accent/12 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-full bg-li-accent text-li-accent-fg flex items-center justify-center shrink-0">
+                        <Sparkles className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-semibold text-[#111111] dark:text-white">
+                          Premium Edition Unlocked
+                        </p>
+                        <p className="text-xs text-[#5c564e] dark:text-white/65">
+                          {hasRemotePremiumOrLater
+                            ? 'All published premium chapters are open for your account.'
+                            : 'Your purchase is active — new premium chapters unlock automatically as the author publishes them.'}
+                        </p>
                       </div>
                     </div>
-                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-li-accent-strong shrink-0">
-                      <span>Read</span>
-                      <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-                    </span>
-                  </Link>
-                ))}
-                {book.lockedChapterTitle && (
-                  <div className="flex items-center justify-between gap-4 p-4 rounded-lg bg-[#F2F3F5]/70 dark:bg-black/30 opacity-65">
-                    <div className="flex items-center gap-4 min-w-0">
-                      <span className="w-9 h-9 rounded-full bg-black/[0.04] dark:bg-white/[0.05] text-xs font-mono tabular-nums text-[#8e887f] flex items-center justify-center shrink-0">
-                        04
-                      </span>
-                      <span className="font-serif text-xl text-[#5c564e] dark:text-white/60 truncate">
-                        {book.lockedChapterTitle}
-                      </span>
+                  </div>
+                ) : (
+                  <div className="mt-4 rounded-xl bg-li-canvas/75 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold tracking-[0.16em] uppercase text-li-accent-strong">
+                        Premium Access · Paystack
+                      </p>
+                      <h3 className="mt-1 font-serif text-2xl font-medium text-[#111111] dark:text-white">
+                        Unlock all chapters of {book.title}
+                      </h3>
+                      <p className="mt-1 text-xs leading-relaxed text-[#5c564e] dark:text-white/65">
+                        One-time payment of {formattedPrice} via Paystack (Card, Bank Transfer, or USSD).
+                        Unlocks Chapter 4 onward and every future chapter release on this book.
+                      </p>
                     </div>
-                    <span className="inline-flex items-center gap-1.5 text-xs text-[#6f6a62] dark:text-white/55 shrink-0">
-                      <Lock className="w-3.5 h-3.5" />
-                      <span>Premium</span>
-                    </span>
+                    <button
+                      type="button"
+                      disabled={paystackBusy}
+                      onClick={() => void handlePaystackUnlock()}
+                      className="inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-all active:scale-95 shrink-0 cursor-pointer disabled:opacity-60"
+                    >
+                      <CreditCard className="w-4 h-4" />
+                      <span>
+                        {paystackBusy ? 'Opening Paystack…' : `Pay ${formattedPrice} with Paystack`}
+                      </span>
+                    </button>
                   </div>
                 )}
               </>

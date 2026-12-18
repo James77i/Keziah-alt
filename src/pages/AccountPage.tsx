@@ -579,8 +579,13 @@ export function AccountPage() {
                 </div>
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-full px-3 py-1 text-[11px] font-medium bg-li-accent/15 text-li-accent-strong capitalize">
-                      {role} Account
+                    <span className="rounded-full px-3 py-1 text-[11px] font-medium bg-li-accent/15 text-li-accent-strong">
+                      {role === 'super_admin'
+                        ? 'Super Admin'
+                        : role === 'admin'
+                          ? 'Admin'
+                          : 'Reader'}{' '}
+                      Account
                     </span>
                     <span className="text-xs text-[#6E675F] dark:text-white/55">{user.email}</span>
                   </div>
