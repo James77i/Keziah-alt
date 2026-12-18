@@ -17,6 +17,8 @@ export interface CommunityRoomMember {
   role: 'member' | 'moderator';
   muted: boolean;
   joined_at: string;
+  last_delivered_at?: string | null;
+  last_read_at?: string | null;
 }
 
 export interface CommunityPost {
@@ -68,12 +70,21 @@ export interface CommunityMessage {
   reply_to_id: string | null;
   is_pinned: boolean;
   created_at: string;
+  edited_at?: string | null;
+  forwarded_from?: string | null;
 }
 
 export interface CommunityReader {
   id: string;
   display_name: string;
   avatar_url: string | null;
+  last_seen_at?: string | null;
+}
+
+export interface CommunityPresenceRow {
+  user_id: string;
+  last_seen_at: string;
+  is_online: boolean;
 }
 
 export const FEED_TOPICS = [
@@ -89,6 +100,12 @@ export const FEED_REACTION_EMOJIS = [
   { emoji: '🔥', label: 'Fire' },
   { emoji: '📖', label: 'Good Read' },
   { emoji: '✨', label: 'Inspiring' }
+] as const;
+
+export const CHAT_QUICK_REACTIONS = ['❤️', '👍', '😂', '😮', '😢', '🙏'] as const;
+
+export const CHAT_COMPOSER_EMOJIS = [
+  '❤️', '🔥', '😂', '😊', '🥹', '👏', '📖', '✨', '👍', '🙏', '😮', '😢', '🤔', '🎉', '🖋️', '🌙'
 ] as const;
 
 export function sanitizeCommunityText(raw: string, maxLen: number): string {
@@ -125,6 +142,59 @@ export function formatRelativeTime(iso: string): string {
   const diffDay = Math.floor(diffHr / 24);
   if (diffDay < 7) return `${diffDay}d ago`;
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+export function formatChatTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleTimeString(undefined, {
+    hour: 'numeric',
+    minute: '2-digit'
+  });
+}
+
+export function formatChatDateDivider(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startOfTarget = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const dayDiff = Math.round((startOfToday - startOfTarget) / 86400000);
+  if (dayDiff === 0) return 'Today';
+  if (dayDiff === 1) return 'Yesterday';
+  return date.toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: date.getFullYear() === now.getFullYear() ? undefined : 'numeric'
+  });
+}
+
+export function formatLastSeen(iso: string | null | undefined): string {
+  if (!iso) return 'Offline';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return 'Offline';
+  const diffSec = Math.floor((Date.now() - date.getTime()) / 1000);
+  if (diffSec < 60) return 'last seen just now';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `last seen ${diffMin}m ago`;
+
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startOfTarget = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const dayDiff = Math.round((startOfToday - startOfTarget) / 86400000);
+  const timeStr = date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+
+  if (dayDiff === 0) return `last seen today at ${timeStr}`;
+  if (dayDiff === 1) return `last seen yesterday at ${timeStr}`;
+  return `last seen ${date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+}
+
+export function getDmPartnerId(slug: string, currentUserId: string): string | null {
+  if (!slug.startsWith('dm-')) return null;
+  const rawPair = slug.slice(3);
+  const parts = rawPair.split('--');
+  if (parts.length !== 2) return null;
+  return parts[0] === currentUserId ? parts[1] : parts[0];
 }
 
 export const COMMUNITY_SQL_SETUP = `-- Run once in Supabase Dashboard -> SQL Editor
@@ -173,8 +243,13 @@ create table if not exists public.community_room_members (
   role text not null default 'member' check (role in ('member', 'moderator')),
   muted boolean not null default false,
   joined_at timestamptz not null default now(),
+  last_delivered_at timestamptz not null default now(),
+  last_read_at timestamptz not null default now(),
   primary key (room_id, user_id)
 );
+
+alter table public.community_room_members add column if not exists last_delivered_at timestamptz not null default now();
+alter table public.community_room_members add column if not exists last_read_at timestamptz not null default now();
 
 create table if not exists public.community_posts (
   id uuid primary key default gen_random_uuid(),
@@ -226,7 +301,18 @@ create table if not exists public.community_messages (
   content text not null,
   reply_to_id uuid references public.community_messages(id) on delete set null,
   is_pinned boolean not null default false,
+  edited_at timestamptz,
+  forwarded_from text,
   created_at timestamptz not null default now()
+);
+
+alter table public.community_messages add column if not exists edited_at timestamptz;
+alter table public.community_messages add column if not exists forwarded_from text;
+
+create table if not exists public.community_presence (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  last_seen_at timestamptz not null default now(),
+  is_online boolean not null default true
 );
 
 grant select, insert, update, delete on table
@@ -236,7 +322,8 @@ grant select, insert, update, delete on table
   public.community_comments,
   public.community_reactions,
   public.community_poll_votes,
-  public.community_messages
+  public.community_messages,
+  public.community_presence
 to authenticated;
 grant usage, select on all sequences in schema public to authenticated;
 
@@ -437,6 +524,20 @@ create policy "messages_delete" on public.community_messages
   for delete to authenticated
   using (author_id = auth.uid() or public.is_luminous_admin());
 
+alter table public.community_presence enable row level security;
+drop policy if exists "presence_select" on public.community_presence;
+create policy "presence_select" on public.community_presence
+  for select to authenticated using (true);
+drop policy if exists "presence_insert" on public.community_presence;
+create policy "presence_insert" on public.community_presence
+  for insert to authenticated
+  with check (user_id = auth.uid());
+drop policy if exists "presence_update" on public.community_presence;
+create policy "presence_update" on public.community_presence
+  for update to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid());
+
 -- Starter Channels & Book Club Groups
 insert into public.community_rooms (slug, name, description, kind, book_slug)
 values
@@ -454,5 +555,7 @@ do $$ begin alter publication supabase_realtime add table public.community_react
 do $$ begin alter publication supabase_realtime add table public.community_poll_votes; exception when duplicate_object then null; end $$;
 do $$ begin alter publication supabase_realtime add table public.community_messages; exception when duplicate_object then null; end $$;
 do $$ begin alter publication supabase_realtime add table public.community_rooms; exception when duplicate_object then null; end $$;
+do $$ begin alter publication supabase_realtime add table public.community_room_members; exception when duplicate_object then null; end $$;
+do $$ begin alter publication supabase_realtime add table public.community_presence; exception when duplicate_object then null; end $$;
 
 notify pgrst, 'reload schema';`;

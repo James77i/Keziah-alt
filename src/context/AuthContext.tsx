@@ -5,6 +5,14 @@ import { clearLocalReadingSnapshot } from '../lib/readingActivity';
 
 export type UserRole = 'admin' | 'reader';
 
+export interface IncomingChatToast {
+  id: string;
+  roomId: string;
+  senderName: string;
+  senderAvatar: string | null;
+  preview: string;
+}
+
 interface AuthContextValue {
   user: User | null;
   session: Session | null;
@@ -13,6 +21,12 @@ interface AuthContextValue {
   role: UserRole;
   isAdmin: boolean;
   loading: boolean;
+  onlineUserIds: string[];
+  unreadMessageCount: number;
+  incomingToast: IncomingChatToast | null;
+  dismissIncomingToast: () => void;
+  setActiveChatRoomId: (roomId: string | null) => void;
+  refreshUnreadCount: () => Promise<void>;
   isPasswordRecovery: boolean;
   clearPasswordRecovery: () => void;
   refreshProfile: () => Promise<void>;
@@ -45,7 +59,71 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [role, setRole] = useState<UserRole>('reader');
   const [loading, setLoading] = useState<boolean>(true);
+  const [onlineUserIds, setOnlineUserIds] = useState<string[]>([]);
+  const [unreadMessageCount, setUnreadMessageCount] = useState<number>(0);
+  const [incomingToast, setIncomingToast] = useState<IncomingChatToast | null>(null);
+  const [activeChatRoomId, setActiveChatRoomIdState] = useState<string | null>(null);
+  const activeChatRoomIdRef = React.useRef<string | null>(null);
   const [isPasswordRecovery, setIsPasswordRecovery] = useState<boolean>(false);
+
+  const setActiveChatRoomId = useCallback((roomId: string | null) => {
+    activeChatRoomIdRef.current = roomId;
+    setActiveChatRoomIdState(roomId);
+  }, []);
+
+  const dismissIncomingToast = useCallback(() => {
+    setIncomingToast(null);
+  }, []);
+
+  const refreshUnreadCount = useCallback(async () => {
+    if (!user) {
+      setUnreadMessageCount(0);
+      return;
+    }
+    try {
+      const [membersRes, recentRes] = await Promise.all([
+        supabase
+          .from('community_room_members')
+          .select('room_id, joined_at, last_read_at')
+          .eq('user_id', user.id),
+        supabase
+          .from('community_messages')
+          .select('id, room_id, author_id, created_at')
+          .neq('author_id', user.id)
+          .order('created_at', { ascending: false })
+          .limit(120)
+      ]);
+
+      if (membersRes.error || recentRes.error || !recentRes.data) {
+        return;
+      }
+
+      const memberRows = (membersRes.data as Array<{
+        room_id: string;
+        joined_at: string;
+        last_read_at?: string | null;
+      }>) || [];
+      const readAtByRoom = new Map<string, number>();
+      memberRows.forEach((m) => {
+        const ts = Date.parse(m.last_read_at || m.joined_at || '');
+        if (!Number.isNaN(ts)) {
+          readAtByRoom.set(m.room_id, ts);
+        }
+      });
+
+      let unread = 0;
+      (recentRes.data as Array<{ room_id: string; created_at: string }>).forEach((msg) => {
+        const lastReadMs = readAtByRoom.get(msg.room_id) ?? 0;
+        const msgMs = Date.parse(msg.created_at);
+        if (!Number.isNaN(msgMs) && msgMs > lastReadMs && msg.room_id !== activeChatRoomIdRef.current) {
+          unread += 1;
+        }
+      });
+      setUnreadMessageCount(unread);
+    } catch {
+      // Community tables not provisioned yet; silently ignore
+    }
+  }, [user]);
 
   const loadProfile = useCallback(async (activeUser: User | null) => {
     if (!activeUser) {
@@ -124,6 +202,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setIsPasswordRecovery(true);
       } else if (event === 'SIGNED_OUT') {
         setIsPasswordRecovery(false);
+        setOnlineUserIds([]);
+        setUnreadMessageCount(0);
+        setIncomingToast(null);
       }
       setSession(nextSession);
       const nextUser = nextSession?.user ?? null;
@@ -137,22 +218,139 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [loadProfile]);
 
+  // Global app-wide online presence + incoming chat notification bubbles
+  useEffect(() => {
+    if (!user) return;
+
+    const runInitial = async () => {
+      await refreshUnreadCount();
+      // Mark user online in community_presence if table exists (best-effort)
+      try {
+        await supabase.from('community_presence').upsert(
+          { user_id: user.id, last_seen_at: new Date().toISOString(), is_online: true },
+          { onConflict: 'user_id' }
+        );
+      } catch {
+        // Presence table optional before SQL migration
+      }
+    };
+    void runInitial();
+
+    const channel = supabase.channel('luminous-global-presence', {
+      config: { presence: { key: user.id } }
+    });
+
+    channel
+      .on('presence', { event: 'sync' }, () => {
+        const state = channel.presenceState();
+        setOnlineUserIds(Object.keys(state));
+      })
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          void channel.track({
+            user_id: user.id,
+            online_at: new Date().toISOString()
+          });
+        }
+      });
+
+    const notifChannel = supabase
+      .channel('luminous-global-notifications')
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'community_messages' },
+        (payload) => {
+          const msg = payload.new as {
+            id?: string;
+            room_id?: string;
+            author_id?: string;
+            author_name?: string;
+            author_avatar?: string | null;
+            content?: string;
+          };
+          if (!msg?.id || !msg.room_id || msg.author_id === user.id) return;
+          if (activeChatRoomIdRef.current !== msg.room_id) {
+            setUnreadMessageCount((prev) => prev + 1);
+            setIncomingToast({
+              id: msg.id,
+              roomId: msg.room_id,
+              senderName: (msg.author_name || 'Reader').slice(0, 50),
+              senderAvatar: sanitizeAvatarUrl(msg.author_avatar),
+              preview: (msg.content || 'Sent a message').slice(0, 110)
+            });
+          }
+        }
+      )
+      .subscribe();
+
+    const handleVisibilityOrUnload = () => {
+      try {
+        void supabase
+          .from('community_presence')
+          .upsert(
+            {
+              user_id: user.id,
+              last_seen_at: new Date().toISOString(),
+              is_online: document.visibilityState === 'visible'
+            },
+            { onConflict: 'user_id' }
+          );
+      } catch {
+        // ignore
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityOrUnload);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityOrUnload);
+      void supabase.removeChannel(channel);
+      void supabase.removeChannel(notifChannel);
+    };
+  }, [refreshUnreadCount, user]);
+
+  // Auto-dismiss incoming toast after 5 seconds
+  useEffect(() => {
+    if (!incomingToast) return;
+    const timer = window.setTimeout(() => {
+      setIncomingToast(null);
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [incomingToast]);
+
   const refreshProfile = useCallback(async () => {
     await loadProfile(user);
   }, [loadProfile, user]);
 
   const signOut = useCallback(async () => {
+    if (user) {
+      try {
+        await supabase
+          .from('community_presence')
+          .upsert(
+            { user_id: user.id, last_seen_at: new Date().toISOString(), is_online: false },
+            { onConflict: 'user_id' }
+          );
+      } catch {
+        // ignore
+      }
+    }
     const { error } = await supabase.auth.signOut();
     if (!error) {
       setIsPasswordRecovery(false);
+      setOnlineUserIds([]);
+      setUnreadMessageCount(0);
+      setIncomingToast(null);
       clearLocalReadingSnapshot();
     }
     return { error: error ? new Error(error.message) : null };
-  }, []);
+  }, [user]);
 
   const clearPasswordRecovery = useCallback(() => {
     setIsPasswordRecovery(false);
   }, []);
+
+  // Keep activeChatRoomId consumed cleanly
+  void activeChatRoomId;
 
   return (
     <AuthContext.Provider
@@ -164,6 +362,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         role,
         isAdmin: role === 'admin',
         loading,
+        onlineUserIds,
+        unreadMessageCount,
+        incomingToast,
+        dismissIncomingToast,
+        setActiveChatRoomId,
+        refreshUnreadCount,
         isPasswordRecovery,
         clearPasswordRecovery,
         refreshProfile,

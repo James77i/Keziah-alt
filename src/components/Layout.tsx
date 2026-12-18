@@ -24,7 +24,7 @@ import { BOOKS } from '../data/catalog';
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { theme, toggleTheme } = useTheme();
-  const { user, displayName, avatarUrl, isAdmin } = useAuth();
+  const { user, displayName, avatarUrl, isAdmin, unreadMessageCount, incomingToast, dismissIncomingToast } = useAuth();
   const { pathname } = useLocation();
   const navigate = useNavigate();
 
@@ -300,7 +300,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
                       }
                     >
                       <Icon className="w-[17px] h-[17px] shrink-0" />
-                      <span className="truncate">{item.label}</span>
+                      <span className="truncate flex-1">{item.label}</span>
+                      {item.to === '/community' && unreadMessageCount > 0 && (
+                        <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-[#22c55e] text-white dark:text-black text-[11px] font-bold inline-flex items-center justify-center tabular-nums shrink-0">
+                          {unreadMessageCount > 99 ? '99+' : unreadMessageCount}
+                        </span>
+                      )}
                     </NavLink>
                   );
                 })}
@@ -435,11 +440,18 @@ export function Layout({ children }: { children: React.ReactNode }) {
           onClick={() => setMoreOpen((prev) => !prev)}
           aria-label="More pages"
           aria-expanded={moreOpen}
-          className={`flex flex-col items-center justify-center gap-1 px-3 py-1 rounded-lg text-[10px] font-medium transition-all cursor-pointer ${
+          className={`relative flex flex-col items-center justify-center gap-1 px-3 py-1 rounded-lg text-[10px] font-medium transition-all cursor-pointer ${
             moreOpen ? 'text-[#8a642f] dark:text-[#dfb777]' : 'text-[#6f6a62] dark:text-white/50'
           }`}
         >
-          <MoreHorizontal className="w-[18px] h-[18px]" />
+          <span className="relative inline-flex">
+            <MoreHorizontal className="w-[18px] h-[18px]" />
+            {unreadMessageCount > 0 && (
+              <span className="absolute -top-1 -right-2 min-w-[15px] h-[15px] px-1 rounded-full bg-[#22c55e] text-white dark:text-black text-[9px] font-bold inline-flex items-center justify-center tabular-nums">
+                {unreadMessageCount > 9 ? '9+' : unreadMessageCount}
+              </span>
+            )}
+          </span>
           <span>More</span>
         </button>
       </nav>
@@ -514,9 +526,65 @@ export function Layout({ children }: { children: React.ReactNode }) {
                       {item.sub}
                     </span>
                   </div>
+                  {item.to === '/community' && unreadMessageCount > 0 && (
+                    <span className="min-w-[22px] h-[22px] px-1.5 rounded-full bg-[#22c55e] text-white dark:text-black text-[11px] font-bold inline-flex items-center justify-center tabular-nums shrink-0">
+                      {unreadMessageCount > 99 ? '99+' : unreadMessageCount}
+                    </span>
+                  )}
                 </Link>
               );
             })}
+          </div>
+        </div>
+      )}
+
+      {/* Floating WhatsApp/Telegram-style Incoming Message Notification Bubble */}
+      {user && incomingToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-20 right-4 sm:right-6 z-50 w-[calc(100%-2rem)] max-w-sm animate-enter"
+        >
+          <div className="rounded-xl bg-white dark:bg-[#181818] shadow-[0_14px_40px_rgba(0,0,0,0.22)] dark:shadow-[0_16px_44px_rgba(0,0,0,0.75)] p-3.5 flex items-center gap-3">
+            <Link
+              to={`/community?room=${encodeURIComponent(incomingToast.roomId)}`}
+              onClick={dismissIncomingToast}
+              className="flex items-center gap-3 min-w-0 flex-1"
+            >
+              {incomingToast.senderAvatar ? (
+                <img
+                  src={incomingToast.senderAvatar}
+                  alt={incomingToast.senderName}
+                  referrerPolicy="no-referrer"
+                  className="w-10 h-10 rounded-full object-cover shrink-0"
+                />
+              ) : (
+                <span className="w-10 h-10 rounded-full bg-[#22c55e] text-white dark:text-black text-xs font-bold inline-flex items-center justify-center shrink-0">
+                  {incomingToast.senderName.charAt(0).toUpperCase()}
+                </span>
+              )}
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-[#111111] dark:text-white truncate">
+                    {incomingToast.senderName}
+                  </p>
+                  <span className="text-[10px] font-semibold text-[#16a34a] dark:text-[#4ade80] shrink-0">
+                    New message
+                  </span>
+                </div>
+                <p className="mt-0.5 text-xs text-[#5c564e] dark:text-white/70 truncate">
+                  {incomingToast.preview}
+                </p>
+              </div>
+            </Link>
+            <button
+              type="button"
+              onClick={dismissIncomingToast}
+              aria-label="Dismiss message notification"
+              className="p-1.5 rounded-full text-[#6f6a62] hover:bg-black/[0.06] dark:text-white/55 dark:hover:bg-white/[0.1] cursor-pointer shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
           </div>
         </div>
       )}
