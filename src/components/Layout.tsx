@@ -9,6 +9,7 @@ import {
   Home,
   Info,
   Lock,
+  MessageSquare,
   Moon,
   MoreHorizontal,
   Search,
@@ -271,6 +272,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   { to: '/library', label: 'Library', icon: BookMarked, end: false },
                   { to: '/poetry', label: 'Poetry', icon: Feather, end: false },
                   { to: '/lens', label: 'Through My Lens', icon: Camera, end: false },
+                  { to: '/community', label: 'Community', icon: MessageSquare, end: false },
                   { to: '/about', label: 'About', icon: Info, end: false },
                   { to: '/dedication', label: 'Dedication', icon: Heart, end: false },
                   {
@@ -360,6 +362,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 </Link>
                 <Link to="/dedication" className="hover:text-[#8a642f] dark:hover:text-[#dfb777] transition-colors">
                   Dedication
+                </Link>
+                <Link to="/community" className="hover:text-[#8a642f] dark:hover:text-[#dfb777] transition-colors">
+                  Community
                 </Link>
                 <Link to="/library" className="hover:text-[#8a642f] dark:hover:text-[#dfb777] transition-colors">
                   Library
@@ -464,6 +469,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
             </div>
 
             {[
+              {
+                to: '/community',
+                label: 'Community',
+                sub: 'Reader feed, live chats & author channels',
+                icon: MessageSquare
+              },
               { to: '/lens', label: 'Through My Lens', sub: 'Curated photography albums', icon: Camera },
               { to: '/about', label: 'About M.L.', sub: 'The world behind the words', icon: Info },
               { to: '/dedication', label: 'Dedication', sub: 'In loving memory of Maxwell', icon: Heart },

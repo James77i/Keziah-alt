@@ -20,6 +20,9 @@ const PoetryPage = lazy(() =>
 const LensPage = lazy(() =>
   import('./pages/LensPage').then((m) => ({ default: m.LensPage }))
 );
+const CommunityPage = lazy(() =>
+  import('./pages/CommunityPage').then((m) => ({ default: m.CommunityPage }))
+);
 const AboutPage = lazy(() =>
   import('./pages/AboutPage').then((m) => ({ default: m.AboutPage }))
 );
@@ -64,6 +67,7 @@ export function App() {
                 <Route path="/read/:bookSlug/:chapterSlug" element={<ReadingRoomPage />} />
                 <Route path="/poetry" element={<PoetryPage />} />
                 <Route path="/lens" element={<LensPage />} />
+                <Route path="/community" element={<CommunityPage />} />
                 <Route path="/about" element={<AboutPage />} />
                 <Route path="/dedication" element={<DedicationPage />} />
                 <Route path="/account" element={<AccountPage />} />
