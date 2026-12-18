@@ -4,12 +4,14 @@ import {
   ArrowRight,
   BookOpen,
   Bookmark,
+  Camera,
   Check,
   Clock,
   Flame,
   Pencil,
   Shield,
   Trash2,
+  Upload,
   X
 } from 'lucide-react';
 import { BOOKS, getBookBySlug } from '../data/catalog';
@@ -22,6 +24,7 @@ import {
 } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { ImageWithFallback } from '../components/ImageWithFallback';
+import { processAvatarFile, sanitizeAvatarUrl } from '../lib/avatar';
 import readingBackdrop from '../assets/images/reading_room_backdrop_1797472538830.jpg';
 
 type AuthMode = 'login' | 'signup';
@@ -123,11 +126,18 @@ export function AccountPage() {
     return safeErr ? { text: safeErr, isError: true } : null;
   });
 
-  // Inline profile name editor
+  // Inline profile name & photo editor
   const [editingName, setEditingName] = useState(false);
   const [editNameValue, setEditNameValue] = useState('');
   const [savingName, setSavingName] = useState(false);
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
+  const [editingAvatar, setEditingAvatar] = useState(false);
+  const [avatarUrlInput, setAvatarUrlInput] = useState('');
+  const [savingAvatar, setSavingAvatar] = useState(false);
+  const [signupAvatarUrl, setSignupAvatarUrl] = useState<string | null>(null);
+  const [signupAvatarError, setSignupAvatarError] = useState<string | null>(null);
+  const avatarFileInputRef = React.useRef<HTMLInputElement | null>(null);
+  const signupAvatarInputRef = React.useRef<HTMLInputElement | null>(null);
 
   // Recovery form
   const [newPassword, setNewPassword] = useState('');
@@ -218,7 +228,10 @@ export function AccountPage() {
           email: cleanEmail,
           password,
           options: {
-            data: { display_name: cleanDisplayName },
+            data: {
+              display_name: cleanDisplayName,
+              ...(signupAvatarUrl ? { avatar_url: signupAvatarUrl } : {})
+            },
             emailRedirectTo: `${redirectBase}/account${redirectSuffix}`
           }
         });
@@ -351,6 +364,70 @@ export function AccountPage() {
     setSavingName(false);
   }
 
+  async function saveAvatarValue(nextAvatar: string | null) {
+    if (!user) return;
+    setSavingAvatar(true);
+    setStatusNote('');
+
+    const [{ error: authErr }, { error: profileErr }] = await Promise.all([
+      supabase.auth.updateUser({ data: { avatar_url: nextAvatar } }),
+      supabase
+        .from('profiles')
+        .upsert(
+          { id: user.id, display_name: displayName || 'Reader', avatar_url: nextAvatar },
+          { onConflict: 'id' }
+        )
+    ]);
+
+    if (authErr && profileErr) {
+      setStatusNote(authErr.message || profileErr.message);
+    } else {
+      setFailedAvatarUrl(null);
+      await refreshProfile();
+      setEditingAvatar(false);
+      setAvatarUrlInput('');
+    }
+    setSavingAvatar(false);
+  }
+
+  async function handleAvatarFileSelected(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setSavingAvatar(true);
+    setStatusNote('');
+    try {
+      const processed = await processAvatarFile(file);
+      await saveAvatarValue(processed);
+    } catch (err) {
+      setStatusNote(err instanceof Error ? err.message : 'Could not process profile photo.');
+      setSavingAvatar(false);
+    }
+  }
+
+  async function handleSaveAvatarUrl(e: React.FormEvent) {
+    e.preventDefault();
+    const safe = sanitizeAvatarUrl(avatarUrlInput);
+    if (!safe) {
+      setStatusNote('Please enter a valid https:// image link or upload a photo.');
+      return;
+    }
+    await saveAvatarValue(safe);
+  }
+
+  async function handleSignupAvatarFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setSignupAvatarError(null);
+    try {
+      const processed = await processAvatarFile(file);
+      setSignupAvatarUrl(processed);
+    } catch (err) {
+      setSignupAvatarError(err instanceof Error ? err.message : 'Could not process image.');
+    }
+  }
+
   async function removeSavedBook(bookSlug: string) {
     if (!user) return;
     const { error } = await supabase
@@ -454,19 +531,39 @@ export function AccountPage() {
           <section className="p-7 sm:p-9 rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-sm">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
               <div className="flex items-start sm:items-center gap-4">
-                {avatarUrl && failedAvatarUrl !== avatarUrl ? (
-                  <img
-                    src={avatarUrl}
-                    alt={displayName}
-                    referrerPolicy="no-referrer"
-                    onError={() => setFailedAvatarUrl(avatarUrl)}
-                    className="w-14 h-14 rounded-full object-cover shrink-0 shadow-sm"
+                <div className="relative shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setEditingAvatar((prev) => !prev)}
+                    aria-label={avatarUrl ? 'Change profile picture' : 'Add profile picture'}
+                    title={avatarUrl ? 'Change profile picture' : 'Add profile picture'}
+                    className="group relative block rounded-full cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#b98b4d]/50 dark:focus:ring-[#dfb777]/50"
+                  >
+                    {avatarUrl && failedAvatarUrl !== avatarUrl ? (
+                      <img
+                        src={avatarUrl}
+                        alt={displayName}
+                        referrerPolicy="no-referrer"
+                        onError={() => setFailedAvatarUrl(avatarUrl)}
+                        className="w-16 h-16 rounded-full object-cover shadow-sm"
+                      />
+                    ) : (
+                      <div className="w-16 h-16 rounded-full bg-[#b98b4d] dark:bg-[#dfb777] text-white dark:text-black text-xl font-bold inline-flex items-center justify-center">
+                        {(displayName || user.email || 'R').trim().charAt(0).toUpperCase()}
+                      </div>
+                    )}
+                    <span className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-white dark:bg-[#1e1e1e] text-[#8a642f] dark:text-[#dfb777] shadow-md inline-flex items-center justify-center group-hover:scale-110 transition-transform">
+                      <Camera className="w-3 h-3" />
+                    </span>
+                  </button>
+                  <input
+                    ref={avatarFileInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/*"
+                    onChange={(e) => void handleAvatarFileSelected(e)}
+                    className="hidden"
                   />
-                ) : (
-                  <div className="w-14 h-14 rounded-full bg-[#b98b4d] dark:bg-[#dfb777] text-white dark:text-black text-lg font-bold inline-flex items-center justify-center shrink-0">
-                    {(displayName || user.email || 'R').trim().charAt(0).toUpperCase()}
-                  </div>
-                )}
+                </div>
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-full px-3 py-1 text-[11px] font-medium bg-[#b98b4d]/15 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] capitalize">
@@ -475,55 +572,62 @@ export function AccountPage() {
                     <span className="text-xs text-[#6E675F] dark:text-white/55">{user.email}</span>
                   </div>
 
-                {editingName ? (
-                  <form
-                    onSubmit={handleSaveDisplayName}
-                    className="mt-3 flex flex-wrap items-center gap-2"
-                  >
-                    <input
-                      type="text"
-                      maxLength={60}
-                      required
-                      value={editNameValue}
-                      onChange={(e) => setEditNameValue(e.target.value)}
-                      placeholder="Display name"
-                      className="rounded-full px-4 py-2 text-sm bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#b98b4d]/40 dark:focus:ring-[#dfb777]/40"
-                    />
-                    <button
-                      type="submit"
-                      disabled={savingName}
-                      aria-label="Save display name"
-                      className="w-9 h-9 rounded-full inline-flex items-center justify-center bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black cursor-pointer disabled:opacity-60"
+                  {editingName ? (
+                    <form
+                      onSubmit={handleSaveDisplayName}
+                      className="mt-3 flex flex-wrap items-center gap-2"
                     >
-                      <Check className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditingName(false)}
-                      aria-label="Cancel editing display name"
-                      className="w-9 h-9 rounded-full inline-flex items-center justify-center bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white cursor-pointer"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </form>
-                ) : (
-                  <div className="mt-3 flex items-center gap-2.5">
-                    <h2 className="font-serif text-3xl sm:text-4xl font-medium text-[#111111] dark:text-white">
-                      {displayName}
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditNameValue(displayName);
-                        setEditingName(true);
-                      }}
-                      aria-label="Edit display name"
-                      className="w-8 h-8 rounded-full inline-flex items-center justify-center bg-[#b98b4d]/12 hover:bg-[#b98b4d]/20 dark:bg-[#dfb777]/15 dark:hover:bg-[#dfb777]/25 text-[#8a642f] dark:text-[#dfb777] transition-colors cursor-pointer"
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                )}
+                      <input
+                        type="text"
+                        maxLength={60}
+                        required
+                        value={editNameValue}
+                        onChange={(e) => setEditNameValue(e.target.value)}
+                        placeholder="Display name"
+                        className="rounded-full px-4 py-2 text-sm bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#b98b4d]/40 dark:focus:ring-[#dfb777]/40"
+                      />
+                      <button
+                        type="submit"
+                        disabled={savingName}
+                        aria-label="Save display name"
+                        className="w-9 h-9 rounded-full inline-flex items-center justify-center bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black cursor-pointer disabled:opacity-60"
+                      >
+                        <Check className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingName(false)}
+                        aria-label="Cancel editing display name"
+                        className="w-9 h-9 rounded-full inline-flex items-center justify-center bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </form>
+                  ) : (
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
+                      <h2 className="font-serif text-3xl sm:text-4xl font-medium text-[#111111] dark:text-white">
+                        {displayName}
+                      </h2>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditNameValue(displayName);
+                          setEditingName(true);
+                        }}
+                        aria-label="Edit display name"
+                        className="w-8 h-8 rounded-full inline-flex items-center justify-center bg-[#b98b4d]/12 hover:bg-[#b98b4d]/20 dark:bg-[#dfb777]/15 dark:hover:bg-[#dfb777]/25 text-[#8a642f] dark:text-[#dfb777] transition-colors cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingAvatar((prev) => !prev)}
+                        className="rounded-full px-3 py-1 text-[11px] font-medium bg-black/[0.05] hover:bg-black/[0.09] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] text-[#5c564e] dark:text-white/75 transition-colors cursor-pointer"
+                      >
+                        {avatarUrl ? 'Change Photo' : 'Add Photo'}
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -557,6 +661,66 @@ export function AccountPage() {
                 </button>
               </div>
             </div>
+
+            {editingAvatar && (
+              <div className="mt-5 rounded-xl bg-[#F2F3F5] dark:bg-black/55 p-4 sm:p-5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-[#8a642f] dark:text-[#dfb777]">
+                    Profile Picture
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setEditingAvatar(false)}
+                    aria-label="Close profile picture editor"
+                    className="p-1 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.08] cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    disabled={savingAvatar}
+                    onClick={() => avatarFileInputRef.current?.click()}
+                    className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] cursor-pointer disabled:opacity-60"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{savingAvatar ? 'Saving…' : 'Upload Photo'}</span>
+                  </button>
+
+                  {avatarUrl && (
+                    <button
+                      type="button"
+                      disabled={savingAvatar}
+                      onClick={() => void saveAvatarValue(null)}
+                      className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium bg-red-500/10 text-[#9b3d35] dark:text-[#f0c1b9] hover:bg-red-500/15 cursor-pointer disabled:opacity-60"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Remove Photo</span>
+                    </button>
+                  )}
+                </div>
+
+                <form onSubmit={handleSaveAvatarUrl} className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="url"
+                    maxLength={2048}
+                    value={avatarUrlInput}
+                    onChange={(e) => setAvatarUrlInput(e.target.value)}
+                    placeholder="Or paste an https:// image link…"
+                    className="flex-1 min-w-0 rounded-full px-4 py-2 text-xs bg-white dark:bg-[#161616] text-[#111111] dark:text-white placeholder:text-[#6f6a62] dark:placeholder:text-white/45 focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={savingAvatar || !avatarUrlInput.trim()}
+                    className="rounded-full px-4 py-2 text-xs font-semibold bg-black/[0.06] dark:bg-white/[0.1] text-[#111111] dark:text-white hover:opacity-85 cursor-pointer disabled:opacity-50 shrink-0"
+                  >
+                    Save Link
+                  </button>
+                </form>
+              </div>
+            )}
 
             {statusNote && (
               <p role="status" className="mt-4 text-xs text-[#9b3d35] dark:text-[#f0c1b9]">
@@ -876,23 +1040,84 @@ export function AccountPage() {
 
           <form onSubmit={handleAuthSubmit} className="space-y-4">
             {mode === 'signup' && (
-              <div>
-                <label
-                  htmlFor="displayName"
-                  className="block text-xs font-medium text-[#44403c] dark:text-white/75 mb-1.5"
-                >
-                  Display Name
-                </label>
-                <input
-                  id="displayName"
-                  type="text"
-                  maxLength={60}
-                  autoComplete="nickname"
-                  value={nameInput}
-                  onChange={(e) => setNameInput(e.target.value)}
-                  placeholder="How should we address you?"
-                  className="w-full rounded-lg px-4 py-3 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white placeholder:opacity-50 focus:outline-none focus:ring-2 focus:ring-[#b98b4d]/40 dark:focus:ring-[#dfb777]/40"
-                />
+              <div className="space-y-4">
+                <div className="flex items-center gap-3.5 rounded-xl bg-black/[0.03] dark:bg-white/[0.05] p-3.5">
+                  <button
+                    type="button"
+                    onClick={() => signupAvatarInputRef.current?.click()}
+                    aria-label="Choose profile picture"
+                    className="relative w-12 h-12 rounded-full shrink-0 cursor-pointer group focus:outline-none"
+                  >
+                    {signupAvatarUrl ? (
+                      <img
+                        src={signupAvatarUrl}
+                        alt="Profile preview"
+                        className="w-12 h-12 rounded-full object-cover"
+                      />
+                    ) : (
+                      <span className="w-12 h-12 rounded-full bg-[#b98b4d] dark:bg-[#dfb777] text-white dark:text-black text-base font-bold inline-flex items-center justify-center">
+                        {(nameInput.trim().charAt(0) || 'R').toUpperCase()}
+                      </span>
+                    )}
+                    <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-white dark:bg-[#1e1e1e] text-[#8a642f] dark:text-[#dfb777] shadow-sm inline-flex items-center justify-center">
+                      <Camera className="w-2.5 h-2.5" />
+                    </span>
+                  </button>
+                  <input
+                    ref={signupAvatarInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/*"
+                    onChange={(e) => void handleSignupAvatarFile(e)}
+                    className="hidden"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-medium text-[#111111] dark:text-white">
+                      Profile Picture (Optional)
+                    </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => signupAvatarInputRef.current?.click()}
+                        className="text-[11px] font-semibold text-[#8a642f] dark:text-[#dfb777] hover:underline cursor-pointer"
+                      >
+                        {signupAvatarUrl ? 'Change photo' : 'Upload photo'}
+                      </button>
+                      {signupAvatarUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setSignupAvatarUrl(null)}
+                          className="text-[11px] text-[#9b3d35] dark:text-[#f0c1b9] hover:underline cursor-pointer"
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                    {signupAvatarError && (
+                      <p className="mt-1 text-[11px] text-[#9b3d35] dark:text-[#f0c1b9]">
+                        {signupAvatarError}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="displayName"
+                    className="block text-xs font-medium text-[#44403c] dark:text-white/75 mb-1.5"
+                  >
+                    Display Name
+                  </label>
+                  <input
+                    id="displayName"
+                    type="text"
+                    maxLength={60}
+                    autoComplete="nickname"
+                    value={nameInput}
+                    onChange={(e) => setNameInput(e.target.value)}
+                    placeholder="How should we address you?"
+                    className="w-full rounded-lg px-4 py-3 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white placeholder:opacity-50 focus:outline-none focus:ring-2 focus:ring-[#b98b4d]/40 dark:focus:ring-[#dfb777]/40"
+                  />
+                </div>
               </div>
             )}
 

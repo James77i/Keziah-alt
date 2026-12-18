@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
+import { SelectMenu } from '../components/SelectMenu';
 import {
   CHAT_COMPOSER_EMOJIS,
   CHAT_QUICK_REACTIONS,
@@ -1720,18 +1721,16 @@ export function CommunityPage() {
 
                   <div className="flex flex-wrap items-center justify-between gap-2.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <select
-                        aria-label="Post topic"
+                      <SelectMenu
+                        ariaLabel="Post topic"
+                        variant="pill"
                         value={postTopic}
-                        onChange={(e) => setPostTopic(e.target.value)}
-                        className="rounded-full px-3.5 py-1.5 text-xs font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white focus:outline-none cursor-pointer"
-                      >
-                        {FEED_TOPICS.filter((t) => t !== 'All').map((t) => (
-                          <option key={t} value={t}>
-                            {t}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={setPostTopic}
+                        options={FEED_TOPICS.filter((t) => t !== 'All').map((t) => ({
+                          value: t,
+                          label: t
+                        }))}
+                      />
 
                       <button
                         type="button"

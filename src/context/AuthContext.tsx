@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { clearLocalReadingSnapshot } from '../lib/readingActivity';
+import { sanitizeAvatarUrl } from '../lib/avatar';
 
 export type UserRole = 'admin' | 'reader';
 
@@ -38,19 +39,6 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 const CONFIGURED_ADMIN_EMAIL = (
   import.meta.env.VITE_ADMIN_EMAIL || 'iamimohjames@gmail.com'
 ).toLowerCase();
-
-function sanitizeAvatarUrl(raw: unknown): string | null {
-  if (typeof raw !== 'string') return null;
-  const trimmed = raw.trim();
-  if (!trimmed || trimmed.length > 2048) return null;
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol !== 'https:') return null;
-    return parsed.toString();
-  } catch {
-    return null;
-  }
-}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
@@ -169,8 +157,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           ? profileName
           : rawMetaName || profileName || 'Reader';
 
+      const resolvedAvatar = sanitizeAvatarUrl(profileRecord?.avatar_url) || rawMetaAvatar;
       setDisplayName(resolvedName);
-      setAvatarUrl(sanitizeAvatarUrl(profileRecord?.avatar_url) || rawMetaAvatar);
+      setAvatarUrl(resolvedAvatar);
+      if (profileRecord && !profileRecord.avatar_url && rawMetaAvatar) {
+        void supabase
+          .from('profiles')
+          .update({ avatar_url: rawMetaAvatar })
+          .eq('id', activeUser.id);
+      }
       const resolvedAdmin =
         profileRecord?.role === 'admin' || appMetaAdmin || emailIsAdmin;
       setRole(resolvedAdmin ? 'admin' : 'reader');

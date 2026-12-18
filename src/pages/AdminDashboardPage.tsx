@@ -18,6 +18,7 @@ import {
 import { BOOKS, PHOTO_ALBUMS, POEMS } from '../data/catalog';
 import { supabase, type RemoteChapterRow } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
+import { SelectMenu } from '../components/SelectMenu';
 
 interface RemoteBookRow {
   id: string;
@@ -695,22 +696,13 @@ export function AdminDashboardPage() {
                 >
                   Target Book
                 </label>
-                <select
+                <SelectMenu
                   id="adminBookSelect"
                   value={selectedBookId}
-                  onChange={(e) => setSelectedBookId(e.target.value)}
-                  className="w-full rounded-lg px-3.5 py-2.5 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#b98b4d]/40 dark:focus:ring-[#dfb777]/40"
-                >
-                  {remoteBooks.length === 0 ? (
-                    <option value="">No synced books yet</option>
-                  ) : (
-                    remoteBooks.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.title}
-                      </option>
-                    ))
-                  )}
-                </select>
+                  onChange={setSelectedBookId}
+                  placeholder="No synced books yet"
+                  options={remoteBooks.map((b) => ({ value: b.id, label: b.title }))}
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -774,15 +766,15 @@ export function AdminDashboardPage() {
                   >
                     Reader Tier
                   </label>
-                  <select
+                  <SelectMenu
                     id="chapterAccessSelect"
                     value={chapterAccess}
-                    onChange={(e) => setChapterAccess(e.target.value as 'free' | 'premium')}
-                    className="w-full rounded-lg px-3.5 py-2.5 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none"
-                  >
-                    <option value="free">Reader Account (Free)</option>
-                    <option value="premium">Premium Reserved</option>
-                  </select>
+                    onChange={(val) => setChapterAccess(val as 'free' | 'premium')}
+                    options={[
+                      { value: 'free', label: 'Reader Account (Free)' },
+                      { value: 'premium', label: 'Premium Reserved' }
+                    ]}
+                  />
                 </div>
                 <div>
                   <label
@@ -791,17 +783,17 @@ export function AdminDashboardPage() {
                   >
                     Visibility
                   </label>
-                  <select
+                  <SelectMenu
                     id="chapterStatusSelect"
                     value={chapterPubStatus}
-                    onChange={(e) =>
-                      setChapterPubStatus(e.target.value as 'published_public' | 'draft')
+                    onChange={(val) =>
+                      setChapterPubStatus(val as 'published_public' | 'draft')
                     }
-                    className="w-full rounded-lg px-3.5 py-2.5 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none"
-                  >
-                    <option value="published_public">Published</option>
-                    <option value="draft">Draft</option>
-                  </select>
+                    options={[
+                      { value: 'published_public', label: 'Published' },
+                      { value: 'draft', label: 'Draft' }
+                    ]}
+                  />
                 </div>
               </div>
 

@@ -1,3 +1,5 @@
+import { sanitizeAvatarUrl } from './avatar';
+
 export type RoomKind = 'group' | 'channel' | 'dm';
 
 export interface CommunityRoom {
@@ -119,15 +121,7 @@ export function sanitizeCommunityText(raw: string, maxLen: number): string {
 }
 
 export function sanitizeCommunityAvatar(raw: string | null | undefined): string | null {
-  if (!raw || typeof raw !== 'string') return null;
-  const trimmed = raw.trim();
-  if (!trimmed || trimmed.length > 2048) return null;
-  try {
-    const parsed = new URL(trimmed);
-    return parsed.protocol === 'https:' ? parsed.toString() : null;
-  } catch {
-    return null;
-  }
+  return sanitizeAvatarUrl(raw);
 }
 
 export function formatRelativeTime(iso: string): string {
