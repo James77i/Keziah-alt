@@ -40,7 +40,7 @@ grant usage on schema public to anon, authenticated;
 
 alter table if exists public.profiles add column if not exists avatar_url text;
 
-grant select on table public.books, public.chapters to anon;
+grant select on table public.books to anon;
 grant select, insert, update, delete on table
   public.books,
   public.chapters,
@@ -181,7 +181,7 @@ export function AdminDashboardPage() {
         .from('chapters')
         .select('id, chapter_number, slug, title, content, access_level, publication_status, book_id')
         .order('chapter_number', { ascending: true }),
-      supabase.from('profiles').select('*').limit(100)
+      supabase.from('profiles').select('id, display_name, role, created_at').limit(100)
     ]);
 
     const errors: string[] = [];
@@ -292,9 +292,17 @@ export function AdminDashboardPage() {
       .replace(/^-+|-+$/g, '')
       .slice(0, 100);
 
-    if (!cleanTitle || !cleanSlug || !chapterContent.trim()) {
+    const cleanContent = chapterContent.trim();
+    if (!cleanTitle || !cleanSlug || !cleanContent) {
       setStatusBanner({
         text: 'Please provide a chapter title, slug, and chapter content.',
+        isError: true
+      });
+      return;
+    }
+    if (cleanContent.length > 200000) {
+      setStatusBanner({
+        text: 'Chapter content exceeds the 200,000-character limit.',
         isError: true
       });
       return;

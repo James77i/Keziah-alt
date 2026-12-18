@@ -61,6 +61,21 @@ function getSafeAuthErrorMessage(errCode: string | null, errDesc: string | null)
   return null;
 }
 
+function getSafeSiteOrigin(): string {
+  const configured = import.meta.env.VITE_SITE_URL?.trim();
+  if (configured) {
+    try {
+      const parsed = new URL(configured);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        return parsed.origin;
+      }
+    } catch {
+      // fallback to window.location.origin
+    }
+  }
+  return window.location.origin;
+}
+
 function getChapterMeta(bookSlug: string, chapterSlug: string) {
   const book = getBookBySlug(bookSlug);
   const staticCh = book?.chapters.find((c) => c.slug === chapterSlug);
@@ -194,11 +209,11 @@ export function AccountPage() {
 
     try {
       if (mode === 'signup') {
-        const redirectBase = (import.meta.env.VITE_SITE_URL || window.location.origin).replace(/\/$/, '');
+        const redirectBase = getSafeSiteOrigin();
         const redirectSuffix = safeRedirect
           ? `?redirect=${encodeURIComponent(safeRedirect)}`
           : '';
-        const cleanDisplayName = nameInput.trim().slice(0, 60) || 'Reader';
+        const cleanDisplayName = nameInput.replace(/[\r\n\t\0]/g, '').trim().slice(0, 60) || 'Reader';
         const { error } = await supabase.auth.signUp({
           email: cleanEmail,
           password,
@@ -237,7 +252,7 @@ export function AccountPage() {
   async function handleGoogleSignIn() {
     setGoogleLoading(true);
     setMessage(null);
-    const redirectBase = (import.meta.env.VITE_SITE_URL || window.location.origin).replace(/\/$/, '');
+    const redirectBase = getSafeSiteOrigin();
     const redirectSuffix = safeRedirect
       ? `?redirect=${encodeURIComponent(safeRedirect)}`
       : '';
@@ -270,19 +285,22 @@ export function AccountPage() {
 
   async function handlePasswordReset() {
     const cleanEmail = email.trim();
-    if (!cleanEmail) {
+    if (!cleanEmail || cleanEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       setMessage({
-        text: 'Enter your email address above first, then select password recovery.',
+        text: 'Enter a valid email address above first, then select password recovery.',
         isError: true
       });
       return;
     }
-    const redirectBase = (import.meta.env.VITE_SITE_URL || window.location.origin).replace(/\/$/, '');
+    const redirectBase = getSafeSiteOrigin();
     const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
       redirectTo: `${redirectBase}/account`
     });
-    if (error) {
-      setMessage({ text: error.message, isError: true });
+    if (error && error.message.toLowerCase().includes('rate')) {
+      setMessage({
+        text: 'Please wait a moment before requesting another recovery link.',
+        isError: true
+      });
     } else {
       setMessage({
         text: 'If an account exists for that email, a password recovery link will be sent.',
@@ -314,7 +332,7 @@ export function AccountPage() {
   async function handleSaveDisplayName(e: React.FormEvent) {
     e.preventDefault();
     if (!user) return;
-    const trimmed = editNameValue.trim();
+    const trimmed = editNameValue.replace(/[\r\n\t\0]/g, '').trim().slice(0, 60);
     if (!trimmed) return;
     setSavingName(true);
     setStatusNote('');

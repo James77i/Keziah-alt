@@ -305,7 +305,8 @@ export function ReadingRoomPage() {
 
   const saveProgress = useCallback(async () => {
     if (!user || !book || !chapterSlug || restoringRef.current) return;
-    const position = getCurrentPosition();
+    const rawPos = getCurrentPosition();
+    const position = Number.isFinite(rawPos) ? Math.max(0, Math.min(10000, Math.floor(rawPos))) : 0;
     await supabase.from('reading_progress').upsert(
       {
         user_id: user.id,
@@ -454,8 +455,9 @@ export function ReadingRoomPage() {
 
     setBookmarkBusy(true);
     setBookmarkStatus('Saving bookmark…');
-    const position = getCurrentPosition();
-    const note = bookmarkNote.trim().slice(0, 240);
+    const rawPos = getCurrentPosition();
+    const position = Number.isFinite(rawPos) ? Math.max(0, Math.min(10000, Math.floor(rawPos))) : 0;
+    const note = bookmarkNote.replace(/[\r\n\t\0]/g, ' ').trim().slice(0, 240);
 
     const { error } = await supabase.from('bookmarks').insert({
       user_id: user.id,

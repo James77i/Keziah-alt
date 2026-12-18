@@ -63,7 +63,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const trimmed = searchValue.trim();
+    const trimmed = searchValue.trim().slice(0, 120);
     navigate(trimmed ? `/library?q=${encodeURIComponent(trimmed)}` : '/library');
     setMoreOpen(false);
   }

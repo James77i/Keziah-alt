@@ -65,8 +65,9 @@ export function LibraryPage() {
   }, [filter, urlQuery]);
 
   function handleQueryChange(nextVal: string) {
-    if (nextVal) {
-      setSearchParams({ q: nextVal }, { replace: true });
+    const clean = nextVal.slice(0, 120);
+    if (clean) {
+      setSearchParams({ q: clean }, { replace: true });
     } else {
       setSearchParams({}, { replace: true });
     }
