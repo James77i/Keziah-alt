@@ -58,6 +58,10 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
 
 function getSafeAuthErrorMessage(errCode: string | null, errDesc: string | null): string | null {
   const code = errCode?.trim().toLowerCase() || '';
+  const desc = errDesc?.trim().toLowerCase() || '';
+  if (desc.includes('database error saving new user') || desc.includes('saving new user')) {
+    return 'Registration is blocked by a Supabase database profile trigger. Sign in as Admin and run the SQL Fix under Website Admin Dashboard → Readers & Access in Supabase SQL Editor.';
+  }
   if (code && AUTH_ERROR_MESSAGES[code]) {
     return AUTH_ERROR_MESSAGES[code];
   }
@@ -242,7 +246,10 @@ export function AccountPage() {
           }
         });
         if (error) {
-          setMessage({ text: error.message, isError: true });
+          const msg = error.message.toLowerCase().includes('database error saving new user')
+            ? 'Database error saving new user: a Supabase signup trigger on auth.users is failing under RLS. Sign in as Admin and run the updated SQL Fix from Website Admin Dashboard → Readers & Access in Supabase SQL Editor.'
+            : error.message;
+          setMessage({ text: msg, isError: true });
         } else {
           setMessage({
             text: 'Your registration has been received. Check your email and follow the confirmation link before signing in.',

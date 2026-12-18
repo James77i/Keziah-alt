@@ -46,9 +46,98 @@ interface ReaderProfileRow {
 type AdminTab = 'overview' | 'books' | 'chapters' | 'readers' | 'support';
 
 const SUPABASE_PERMISSIONS_SQL = `-- Run this in Supabase Dashboard -> SQL Editor
-grant usage on schema public to anon, authenticated;
+grant usage on schema public to anon, authenticated, supabase_auth_admin;
 
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  display_name text,
+  role text not null default 'reader',
+  avatar_url text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table if exists public.profiles add column if not exists display_name text;
+alter table if exists public.profiles add column if not exists role text default 'reader';
 alter table if exists public.profiles add column if not exists avatar_url text;
+alter table if exists public.profiles add column if not exists created_at timestamptz default now();
+alter table if exists public.profiles add column if not exists updated_at timestamptz default now();
+
+do $$
+declare
+  col text;
+  trig record;
+begin
+  foreach col in array array['email', 'username', 'full_name', 'name', 'display_name', 'avatar_url', 'bio']
+  loop
+    if exists (
+      select 1 from information_schema.columns
+      where table_schema = 'public' and table_name = 'profiles' and column_name = col
+    ) then
+      execute format('alter table public.profiles alter column %I drop not null', col);
+    end if;
+  end loop;
+
+  for trig in
+    select t.tgname
+    from pg_trigger t
+    join pg_proc p on p.oid = t.tgfoid
+    join pg_namespace n on n.oid = p.pronamespace
+    where t.tgrelid = 'auth.users'::regclass
+      and not t.tgisinternal
+      and n.nspname = 'public'
+  loop
+    execute format('drop trigger if exists %I on auth.users', trig.tgname);
+  end loop;
+end $$;
+
+grant all on table public.profiles to supabase_auth_admin;
+
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+declare
+  v_display_name text;
+  v_avatar_url text;
+begin
+  v_display_name := coalesce(
+    nullif(trim(new.raw_user_meta_data->>'display_name'), ''),
+    nullif(trim(new.raw_user_meta_data->>'full_name'), ''),
+    nullif(trim(new.raw_user_meta_data->>'name'), ''),
+    nullif(split_part(coalesce(new.email, ''), '@', 1), ''),
+    'Reader'
+  );
+  v_display_name := left(regexp_replace(v_display_name, E'[\\r\\n\\t]+', ' ', 'g'), 60);
+
+  v_avatar_url := coalesce(
+    nullif(trim(new.raw_user_meta_data->>'avatar_url'), ''),
+    nullif(trim(new.raw_user_meta_data->>'picture'), '')
+  );
+  if v_avatar_url is not null and v_avatar_url !~* '^https://' then
+    v_avatar_url := null;
+  end if;
+
+  insert into public.profiles (id, display_name, role, avatar_url)
+  values (new.id, v_display_name, 'reader', v_avatar_url)
+  on conflict (id) do update
+    set display_name = coalesce(nullif(public.profiles.display_name, ''), excluded.display_name),
+        avatar_url = coalesce(public.profiles.avatar_url, excluded.avatar_url);
+
+  return new;
+exception
+  when others then
+    raise warning 'handle_new_user warning for %: %', new.id, sqlerrm;
+    return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_user();
 
 grant select on table public.books to anon;
 grant select, insert, update, delete on table
@@ -951,45 +1040,79 @@ export function AdminDashboardPage() {
 
       {/* Readers & Access */}
       {activeTab === 'readers' && (
-        <section className="animate-enter-2 rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-8">
-          <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
-            <div>
-              <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
-                Registered Reader Accounts ({profiles.length})
-              </h2>
-              <p className="mt-1 text-xs text-[#6f6a62] dark:text-white/55">
-                Every reader signs in with an account before opening any chapter.
-              </p>
+        <div className="animate-enter-2 space-y-4">
+          <section className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-8">
+            <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
+              <div>
+                <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
+                  Registered Reader Accounts ({profiles.length})
+                </h2>
+                <p className="mt-1 text-xs text-[#6f6a62] dark:text-white/55">
+                  Every reader signs in with an account before opening any chapter.
+                </p>
+              </div>
             </div>
-          </div>
 
-          {profiles.length === 0 ? (
-            <p className="text-sm text-[#6f6a62] dark:text-white/60">
-              No reader profiles returned by your current access policy.
-            </p>
-          ) : (
-            <div className="divide-y divide-black/[0.06] dark:divide-white/[0.07]">
-              {profiles.map((profile) => (
-                <div
-                  key={profile.id}
-                  className="py-3.5 first:pt-1 last:pb-1 flex items-center justify-between gap-4"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-[#111111] dark:text-white truncate">
-                      {profile.display_name || 'Reader'}
-                    </p>
-                    <p className="text-xs text-[#6f6a62] dark:text-white/55 font-mono truncate">
-                      {profile.id}
-                    </p>
+            {profiles.length === 0 ? (
+              <p className="text-sm text-[#6f6a62] dark:text-white/60">
+                No reader profiles returned by your current access policy.
+              </p>
+            ) : (
+              <div className="divide-y divide-black/[0.06] dark:divide-white/[0.07]">
+                {profiles.map((profile) => (
+                  <div
+                    key={profile.id}
+                    className="py-3.5 first:pt-1 last:pb-1 flex items-center justify-between gap-4"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-[#111111] dark:text-white truncate">
+                        {profile.display_name || 'Reader'}
+                      </p>
+                      <p className="text-xs text-[#6f6a62] dark:text-white/55 font-mono truncate">
+                        {profile.id}
+                      </p>
+                    </div>
+                    <span className="rounded-full px-3 py-1 text-[11px] font-medium bg-li-accent/15 text-li-accent-strong capitalize shrink-0">
+                      {profile.role || 'reader'}
+                    </span>
                   </div>
-                  <span className="rounded-full px-3 py-1 text-[11px] font-medium bg-li-accent/15 text-li-accent-strong capitalize shrink-0">
-                    {profile.role || 'reader'}
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-8 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="font-serif text-xl font-medium text-[#111111] dark:text-white">
+                  Signup Trigger &amp; Database Permissions SQL
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-[#5c564e] dark:text-white/65">
+                  Fixes &ldquo;Database error saving new user&rdquo; on Email or Google registration and updates table RLS policies. Copy and run once in{' '}
+                  <span className="font-semibold text-[#111111] dark:text-white">
+                    Supabase Dashboard → SQL Editor
                   </span>
-                </div>
-              ))}
+                  .
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard.writeText(SUPABASE_PERMISSIONS_SQL);
+                  setSqlCopied(true);
+                  window.setTimeout(() => setSqlCopied(false), 2500);
+                }}
+                className="inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-all shrink-0 cursor-pointer"
+              >
+                {sqlCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{sqlCopied ? 'Copied SQL' : 'Copy SQL Fix'}</span>
+              </button>
             </div>
-          )}
-        </section>
+            <pre className="rounded-lg bg-black/[0.04] dark:bg-black/60 p-4 text-[11px] leading-relaxed text-[#111111] dark:text-white/80 overflow-x-auto max-h-56">
+              <code>{SUPABASE_PERMISSIONS_SQL}</code>
+            </pre>
+          </section>
+        </div>
       )}
 
       {/* Customer Service Tickets */}

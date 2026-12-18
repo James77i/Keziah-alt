@@ -166,7 +166,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const resolvedAvatar = sanitizeAvatarUrl(profileRecord?.avatar_url) || rawMetaAvatar;
       setDisplayName(resolvedName);
       setAvatarUrl(resolvedAvatar);
-      if (profileRecord && !profileRecord.avatar_url && rawMetaAvatar) {
+      if (!profileRecord) {
+        void supabase
+          .from('profiles')
+          .upsert(
+            {
+              id: activeUser.id,
+              display_name: resolvedName,
+              role: 'reader',
+              ...(resolvedAvatar ? { avatar_url: resolvedAvatar } : {})
+            },
+            { onConflict: 'id' }
+          );
+      } else if (!profileRecord.avatar_url && rawMetaAvatar) {
         void supabase
           .from('profiles')
           .update({ avatar_url: rawMetaAvatar })
