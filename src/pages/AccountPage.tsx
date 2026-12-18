@@ -1243,6 +1243,17 @@ export function AccountPage() {
               ? 'Use an email address you can access. We will send a confirmation link before your account is ready.'
               : 'Sign in to access the Reading Room, sync your shelf, and save bookmarks.'}
           </p>
+          <p className="mt-2 text-center text-[11px] text-[#6E675F] dark:text-white/50">
+            By continuing, you agree to our{' '}
+            <Link to="/terms" className="text-li-accent-strong hover:underline">
+              Terms of Service
+            </Link>{' '}
+            and{' '}
+            <Link to="/privacy" className="text-li-accent-strong hover:underline">
+              Privacy Policy
+            </Link>
+            .
+          </p>
           </section>
         </div>
       )}

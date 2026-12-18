@@ -38,6 +38,12 @@ const SupportPage = lazy(() =>
 const AdminDashboardPage = lazy(() =>
   import('./pages/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage }))
 );
+const PrivacyPage = lazy(() =>
+  import('./pages/PrivacyPage').then((m) => ({ default: m.PrivacyPage }))
+);
+const TermsPage = lazy(() =>
+  import('./pages/TermsPage').then((m) => ({ default: m.TermsPage }))
+);
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -76,6 +82,10 @@ export function App() {
                 <Route path="/support" element={<SupportPage />} />
                 <Route path="/faq" element={<Navigate to="/support" replace />} />
                 <Route path="/help" element={<Navigate to="/support" replace />} />
+                <Route path="/privacy" element={<PrivacyPage />} />
+                <Route path="/privacy-policy" element={<Navigate to="/privacy" replace />} />
+                <Route path="/terms" element={<TermsPage />} />
+                <Route path="/terms-of-service" element={<Navigate to="/terms" replace />} />
                 <Route path="/settings" element={<Navigate to="/account?tab=settings" replace />} />
                 <Route path="/account" element={<AccountPage />} />
                 <Route path="/admin" element={<AdminDashboardPage />} />
@@ -86,6 +96,8 @@ export function App() {
                 <Route path="/through-my-lens.html" element={<Navigate to="/lens" replace />} />
                 <Route path="/about.html" element={<Navigate to="/about" replace />} />
                 <Route path="/dedication.html" element={<Navigate to="/dedication" replace />} />
+                <Route path="/privacy.html" element={<Navigate to="/privacy" replace />} />
+                <Route path="/terms.html" element={<Navigate to="/terms" replace />} />
                 <Route path="/account.html" element={<Navigate to="/account" replace />} />
                 <Route path="/crimson-trails.html" element={<Navigate to="/books/crimson-trails" replace />} />
                 <Route path="/broken-hearts.html" element={<Navigate to="/books/broken-hearts" replace />} />

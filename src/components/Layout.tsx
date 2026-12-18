@@ -383,6 +383,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     Help &amp; FAQs
                   </Link>
                 )}
+                <Link to="/privacy" className="hover:text-li-accent-strong transition-colors">
+                  Privacy Policy
+                </Link>
+                <Link to="/terms" className="hover:text-li-accent-strong transition-colors">
+                  Terms of Service
+                </Link>
               </div>
             </div>
           </footer>
@@ -553,6 +559,24 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 </Link>
               );
             })}
+
+            <div className="pt-2 flex items-center justify-center gap-4 text-xs text-[#6f6a62] dark:text-white/55">
+              <Link
+                to="/privacy"
+                onClick={() => setMoreOpen(false)}
+                className="hover:text-li-accent-strong transition-colors"
+              >
+                Privacy Policy
+              </Link>
+              <span aria-hidden="true">·</span>
+              <Link
+                to="/terms"
+                onClick={() => setMoreOpen(false)}
+                className="hover:text-li-accent-strong transition-colors"
+              >
+                Terms of Service
+              </Link>
+            </div>
           </div>
         </div>
       )}
