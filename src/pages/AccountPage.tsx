@@ -8,8 +8,10 @@ import {
   Check,
   Clock,
   Flame,
+  HelpCircle,
   Pencil,
   Shield,
+  SlidersHorizontal,
   Trash2,
   Upload,
   X
@@ -24,6 +26,7 @@ import {
 } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { ImageWithFallback } from '../components/ImageWithFallback';
+import { AccountSettingsPanel } from '../components/AccountSettingsPanel';
 import { processAvatarFile, sanitizeAvatarUrl } from '../lib/avatar';
 import readingBackdrop from '../assets/images/reading_room_backdrop_1797472538830.jpg';
 
@@ -132,6 +135,9 @@ export function AccountPage() {
   const [savingName, setSavingName] = useState(false);
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const [editingAvatar, setEditingAvatar] = useState(false);
+  const [showSettings, setShowSettings] = useState<boolean>(
+    () => searchParams.get('tab') === 'settings'
+  );
   const [avatarUrlInput, setAvatarUrlInput] = useState('');
   const [savingAvatar, setSavingAvatar] = useState(false);
   const [signupAvatarUrl, setSignupAvatarUrl] = useState<string | null>(null);
@@ -461,7 +467,7 @@ export function AccountPage() {
   return (
     <div className="max-w-[1040px] mx-auto px-5 sm:px-8 lg:px-12 py-7 sm:py-10 lg:py-12">
       <div className="animate-enter text-center">
-        <p className="text-xs font-medium tracking-[0.2em] uppercase text-[#8a642f] dark:text-[#dfb777]">
+        <p className="text-xs font-medium tracking-[0.2em] uppercase text-li-accent-strong">
           {user ? 'Personal Reading Space' : 'Members-Only Reading Room'}
         </p>
         <h1 className="mt-3 font-serif text-4xl sm:text-6xl font-medium text-[#111111] dark:text-white">
@@ -475,12 +481,12 @@ export function AccountPage() {
       </div>
 
       {authLoading ? (
-        <div className="animate-enter-1 mt-10 p-10 rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-xs text-center text-sm text-[#6E675F] dark:text-white/60">
+        <div className="animate-enter-1 mt-10 p-10 rounded-xl bg-li-surface backdrop-blur-xl shadow-xs text-center text-sm text-[#6E675F] dark:text-white/60">
           Loading your dashboard…
         </div>
       ) : isPasswordRecovery ? (
-        <section className="animate-enter-1 max-w-[540px] mx-auto mt-10 p-7 sm:p-10 rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-sm">
-          <p className="text-xs font-medium tracking-[0.18em] uppercase text-[#8a642f] dark:text-[#dfb777] text-center">
+        <section className="animate-enter-1 max-w-[540px] mx-auto mt-10 p-7 sm:p-10 rounded-xl bg-li-surface backdrop-blur-xl shadow-sm">
+          <p className="text-xs font-medium tracking-[0.18em] uppercase text-li-accent-strong text-center">
             Account Security
           </p>
           <h2 className="mt-2 font-serif text-3xl text-center text-[#111111] dark:text-white">
@@ -502,12 +508,12 @@ export function AccountPage() {
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="At least 8 characters"
-                className="w-full rounded-lg px-4 py-3 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white placeholder:opacity-50 focus:outline-none focus:ring-2 focus:ring-[#b98b4d]/40 dark:focus:ring-[#dfb777]/40"
+                className="w-full rounded-lg px-4 py-3 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white placeholder:opacity-50 focus:outline-none focus:ring-2 focus:ring-li-accent/40"
               />
             </div>
             <button
               type="submit"
-              className="w-full rounded-full py-3.5 text-sm font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] cursor-pointer transition-all active:scale-95"
+              className="w-full rounded-full py-3.5 text-sm font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover cursor-pointer transition-all active:scale-95"
             >
               Update Password
             </button>
@@ -528,7 +534,7 @@ export function AccountPage() {
       ) : user ? (
         <div className="animate-enter-1 mt-6 space-y-3">
           {/* Profile Summary Card */}
-          <section className="p-7 sm:p-9 rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-sm">
+          <section className="p-7 sm:p-9 rounded-xl bg-li-surface backdrop-blur-xl shadow-sm">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
               <div className="flex items-start sm:items-center gap-4">
                 <div className="relative shrink-0">
@@ -537,7 +543,7 @@ export function AccountPage() {
                     onClick={() => setEditingAvatar((prev) => !prev)}
                     aria-label={avatarUrl ? 'Change profile picture' : 'Add profile picture'}
                     title={avatarUrl ? 'Change profile picture' : 'Add profile picture'}
-                    className="group relative block rounded-full cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#b98b4d]/50 dark:focus:ring-[#dfb777]/50"
+                    className="group relative block rounded-full cursor-pointer focus:outline-none focus:ring-2 focus:ring-li-accent/50"
                   >
                     {avatarUrl && failedAvatarUrl !== avatarUrl ? (
                       <img
@@ -548,11 +554,11 @@ export function AccountPage() {
                         className="w-16 h-16 rounded-full object-cover shadow-sm"
                       />
                     ) : (
-                      <div className="w-16 h-16 rounded-full bg-[#b98b4d] dark:bg-[#dfb777] text-white dark:text-black text-xl font-bold inline-flex items-center justify-center">
+                      <div className="w-16 h-16 rounded-full bg-li-accent text-li-accent-fg text-xl font-bold inline-flex items-center justify-center">
                         {(displayName || user.email || 'R').trim().charAt(0).toUpperCase()}
                       </div>
                     )}
-                    <span className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-white dark:bg-[#1e1e1e] text-[#8a642f] dark:text-[#dfb777] shadow-md inline-flex items-center justify-center group-hover:scale-110 transition-transform">
+                    <span className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-white dark:bg-[#1e1e1e] text-li-accent-strong shadow-md inline-flex items-center justify-center group-hover:scale-110 transition-transform">
                       <Camera className="w-3 h-3" />
                     </span>
                   </button>
@@ -566,7 +572,7 @@ export function AccountPage() {
                 </div>
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-full px-3 py-1 text-[11px] font-medium bg-[#b98b4d]/15 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] capitalize">
+                    <span className="rounded-full px-3 py-1 text-[11px] font-medium bg-li-accent/15 text-li-accent-strong capitalize">
                       {role} Account
                     </span>
                     <span className="text-xs text-[#6E675F] dark:text-white/55">{user.email}</span>
@@ -584,13 +590,13 @@ export function AccountPage() {
                         value={editNameValue}
                         onChange={(e) => setEditNameValue(e.target.value)}
                         placeholder="Display name"
-                        className="rounded-full px-4 py-2 text-sm bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#b98b4d]/40 dark:focus:ring-[#dfb777]/40"
+                        className="rounded-full px-4 py-2 text-sm bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white focus:outline-none focus:ring-2 focus:ring-li-accent/40"
                       />
                       <button
                         type="submit"
                         disabled={savingName}
                         aria-label="Save display name"
-                        className="w-9 h-9 rounded-full inline-flex items-center justify-center bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black cursor-pointer disabled:opacity-60"
+                        className="w-9 h-9 rounded-full inline-flex items-center justify-center bg-li-accent text-li-accent-fg cursor-pointer disabled:opacity-60"
                       >
                         <Check className="w-4 h-4" />
                       </button>
@@ -615,7 +621,7 @@ export function AccountPage() {
                           setEditingName(true);
                         }}
                         aria-label="Edit display name"
-                        className="w-8 h-8 rounded-full inline-flex items-center justify-center bg-[#b98b4d]/12 hover:bg-[#b98b4d]/20 dark:bg-[#dfb777]/15 dark:hover:bg-[#dfb777]/25 text-[#8a642f] dark:text-[#dfb777] transition-colors cursor-pointer"
+                        className="w-8 h-8 rounded-full inline-flex items-center justify-center bg-li-accent/15 hover:bg-li-accent/22 text-li-accent-strong transition-colors cursor-pointer"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
@@ -635,7 +641,7 @@ export function AccountPage() {
                 {isAdmin && (
                   <Link
                     to="/admin"
-                    className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] hover:-translate-y-0.5 transition-all active:scale-95"
+                    className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover hover:-translate-y-0.5 transition-all active:scale-95"
                   >
                     <Shield className="w-3.5 h-3.5" />
                     <span>Website Admin Dashboard</span>
@@ -646,11 +652,33 @@ export function AccountPage() {
                   className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold hover:-translate-y-0.5 transition-all active:scale-95 ${
                     isAdmin
                       ? 'bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white hover:bg-black/[0.09] dark:hover:bg-white/[0.14]'
-                      : 'bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793]'
+                      : 'bg-li-accent text-li-accent-fg hover:bg-li-accent-hover'
                   }`}
                 >
                   <span>Browse Library</span>
                   <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setShowSettings((prev) => !prev)}
+                  aria-expanded={showSettings}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-medium transition-all active:scale-95 cursor-pointer ${
+                    showSettings
+                      ? 'bg-li-accent text-li-accent-fg shadow-xs'
+                      : 'bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white hover:bg-black/[0.09] dark:hover:bg-white/[0.14]'
+                  }`}
+                >
+                  <SlidersHorizontal
+                    className={`w-3.5 h-3.5 ${showSettings ? '' : 'text-li-accent-strong'}`}
+                  />
+                  <span>Account Settings</span>
+                </button>
+                <Link
+                  to="/support"
+                  className="inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white hover:bg-black/[0.09] dark:hover:bg-white/[0.14] transition-all active:scale-95"
+                >
+                  <HelpCircle className="w-3.5 h-3.5 text-li-accent-strong" />
+                  <span>Help &amp; FAQs</span>
                 </Link>
                 <button
                   type="button"
@@ -663,9 +691,9 @@ export function AccountPage() {
             </div>
 
             {editingAvatar && (
-              <div className="mt-5 rounded-xl bg-[#F2F3F5] dark:bg-black/55 p-4 sm:p-5 space-y-3">
+              <div className="mt-5 rounded-xl bg-li-canvas/55 p-4 sm:p-5 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-[#8a642f] dark:text-[#dfb777]">
+                  <span className="text-xs font-semibold text-li-accent-strong">
                     Profile Picture
                   </span>
                   <button
@@ -683,7 +711,7 @@ export function AccountPage() {
                     type="button"
                     disabled={savingAvatar}
                     onClick={() => avatarFileInputRef.current?.click()}
-                    className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] cursor-pointer disabled:opacity-60"
+                    className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover cursor-pointer disabled:opacity-60"
                   >
                     <Upload className="w-3.5 h-3.5" />
                     <span>{savingAvatar ? 'Saving…' : 'Upload Photo'}</span>
@@ -729,6 +757,10 @@ export function AccountPage() {
             )}
           </section>
 
+          {showSettings && (
+            <AccountSettingsPanel onClose={() => setShowSettings(false)} />
+          )}
+
           {/* Reader Stats Overview */}
           <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {[
@@ -741,7 +773,7 @@ export function AccountPage() {
               return (
                 <div
                   key={stat.label}
-                  className="rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-xs p-5 flex items-center justify-between gap-3"
+                  className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-5 flex items-center justify-between gap-3"
                 >
                   <div>
                     <p className="text-xs font-medium text-[#6E675F] dark:text-white/55">
@@ -751,7 +783,7 @@ export function AccountPage() {
                       {stat.value}
                     </p>
                   </div>
-                  <div className="w-10 h-10 rounded-lg bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-lg bg-li-accent/15 text-li-accent-strong flex items-center justify-center shrink-0">
                     <Icon className="w-4 h-4" />
                   </div>
                 </div>
@@ -760,9 +792,9 @@ export function AccountPage() {
           </section>
 
           {/* Reading Progress */}
-          <section className="p-6 sm:p-8 rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-sm">
+          <section className="p-6 sm:p-8 rounded-xl bg-li-surface backdrop-blur-xl shadow-sm">
             <div className="flex items-center gap-2.5 mb-4">
-              <Clock className="w-4 h-4 text-[#8a642f] dark:text-[#dfb777]" />
+              <Clock className="w-4 h-4 text-li-accent-strong" />
               <h3 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
                 Currently Reading
               </h3>
@@ -797,7 +829,7 @@ export function AccountPage() {
                       </div>
                       <Link
                         to={`${meta.href}?position=${encodeURIComponent(row.last_position)}`}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] transition-all active:scale-95 shrink-0"
+                        className="inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-all active:scale-95 shrink-0"
                       >
                         <span>Continue</span>
                         <ArrowRight className="w-3.5 h-3.5" />
@@ -811,9 +843,9 @@ export function AccountPage() {
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
             {/* My Library Shelf */}
-            <section className="p-6 sm:p-8 rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-sm">
+            <section className="p-6 sm:p-8 rounded-xl bg-li-surface backdrop-blur-xl shadow-sm">
               <div className="flex items-center gap-2.5 mb-4">
-                <BookOpen className="w-4 h-4 text-[#8a642f] dark:text-[#dfb777]" />
+                <BookOpen className="w-4 h-4 text-li-accent-strong" />
                 <h3 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
                   Want to Read
                 </h3>
@@ -871,9 +903,9 @@ export function AccountPage() {
             </section>
 
             {/* Bookmarks */}
-            <section className="p-6 sm:p-8 rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-sm">
+            <section className="p-6 sm:p-8 rounded-xl bg-li-surface backdrop-blur-xl shadow-sm">
               <div className="flex items-center gap-2.5 mb-1">
-                <Bookmark className="w-4 h-4 text-[#8a642f] dark:text-[#dfb777]" />
+                <Bookmark className="w-4 h-4 text-li-accent-strong" />
                 <h3 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
                   Bookmarks
                 </h3>
@@ -911,7 +943,7 @@ export function AccountPage() {
                         <div className="mt-3 flex flex-wrap items-center gap-2">
                           <Link
                             to={`${meta.href}?position=${encodeURIComponent(row.position)}`}
-                            className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] hover:bg-[#b98b4d]/20 dark:hover:bg-[#dfb777]/25 transition-colors"
+                            className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium bg-li-accent/15 text-li-accent-strong hover:bg-li-accent/22 transition-colors"
                           >
                             <span>Return to Passage</span>
                             <ArrowRight className="w-3 h-3" />
@@ -948,7 +980,7 @@ export function AccountPage() {
           />
           <section className="relative z-10 max-w-[500px] mx-auto p-6 sm:p-9 rounded-xl bg-white/88 dark:bg-[#0a0a0a]/82 backdrop-blur-2xl shadow-2xl">
           {safeRedirect && (
-            <div className="mb-6 rounded-lg px-4 py-3 bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-xs font-medium text-[#8a642f] dark:text-[#dfb777] text-center">
+            <div className="mb-6 rounded-lg px-4 py-3 bg-li-accent/15 text-xs font-medium text-li-accent-strong text-center">
               Sign in or create a free reader account to unlock that chapter. You will be taken right
               back once signed in.
             </div>
@@ -970,8 +1002,8 @@ export function AccountPage() {
               }}
               className={`rounded-full py-2.5 text-xs font-medium transition-all duration-200 cursor-pointer ${
                 mode === 'login'
-                  ? 'bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black shadow-sm'
-                  : 'text-[#6E675F] dark:text-white/60 hover:text-[#111111] dark:hover:text-[#dfb777]'
+                  ? 'bg-li-accent text-li-accent-fg shadow-sm'
+                  : 'text-[#6E675F] dark:text-white/60 hover:text-[#111111] dark:hover:text-li-accent-strong'
               }`}
             >
               Sign In
@@ -986,8 +1018,8 @@ export function AccountPage() {
               }}
               className={`rounded-full py-2.5 text-xs font-medium transition-all duration-200 cursor-pointer ${
                 mode === 'signup'
-                  ? 'bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black shadow-sm'
-                  : 'text-[#6E675F] dark:text-white/60 hover:text-[#111111] dark:hover:text-[#dfb777]'
+                  ? 'bg-li-accent text-li-accent-fg shadow-sm'
+                  : 'text-[#6E675F] dark:text-white/60 hover:text-[#111111] dark:hover:text-li-accent-strong'
               }`}
             >
               Create Account
@@ -1055,11 +1087,11 @@ export function AccountPage() {
                         className="w-12 h-12 rounded-full object-cover"
                       />
                     ) : (
-                      <span className="w-12 h-12 rounded-full bg-[#b98b4d] dark:bg-[#dfb777] text-white dark:text-black text-base font-bold inline-flex items-center justify-center">
+                      <span className="w-12 h-12 rounded-full bg-li-accent text-li-accent-fg text-base font-bold inline-flex items-center justify-center">
                         {(nameInput.trim().charAt(0) || 'R').toUpperCase()}
                       </span>
                     )}
-                    <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-white dark:bg-[#1e1e1e] text-[#8a642f] dark:text-[#dfb777] shadow-sm inline-flex items-center justify-center">
+                    <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-white dark:bg-[#1e1e1e] text-li-accent-strong shadow-sm inline-flex items-center justify-center">
                       <Camera className="w-2.5 h-2.5" />
                     </span>
                   </button>
@@ -1078,7 +1110,7 @@ export function AccountPage() {
                       <button
                         type="button"
                         onClick={() => signupAvatarInputRef.current?.click()}
-                        className="text-[11px] font-semibold text-[#8a642f] dark:text-[#dfb777] hover:underline cursor-pointer"
+                        className="text-[11px] font-semibold text-li-accent-strong hover:underline cursor-pointer"
                       >
                         {signupAvatarUrl ? 'Change photo' : 'Upload photo'}
                       </button>
@@ -1115,7 +1147,7 @@ export function AccountPage() {
                     value={nameInput}
                     onChange={(e) => setNameInput(e.target.value)}
                     placeholder="How should we address you?"
-                    className="w-full rounded-lg px-4 py-3 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white placeholder:opacity-50 focus:outline-none focus:ring-2 focus:ring-[#b98b4d]/40 dark:focus:ring-[#dfb777]/40"
+                    className="w-full rounded-lg px-4 py-3 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white placeholder:opacity-50 focus:outline-none focus:ring-2 focus:ring-li-accent/40"
                   />
                 </div>
               </div>
@@ -1137,7 +1169,7 @@ export function AccountPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full rounded-lg px-4 py-3 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white placeholder:opacity-50 focus:outline-none focus:ring-2 focus:ring-[#b98b4d]/40 dark:focus:ring-[#dfb777]/40"
+                className="w-full rounded-lg px-4 py-3 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white placeholder:opacity-50 focus:outline-none focus:ring-2 focus:ring-li-accent/40"
               />
             </div>
 
@@ -1157,14 +1189,14 @@ export function AccountPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="At least 8 characters"
-                className="w-full rounded-lg px-4 py-3 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white placeholder:opacity-50 focus:outline-none focus:ring-2 focus:ring-[#b98b4d]/40 dark:focus:ring-[#dfb777]/40"
+                className="w-full rounded-lg px-4 py-3 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white placeholder:opacity-50 focus:outline-none focus:ring-2 focus:ring-li-accent/40"
               />
             </div>
 
             <button
               type="submit"
               disabled={submitting}
-              className="w-full mt-2 rounded-full py-3.5 text-sm font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] transition-all active:scale-95 cursor-pointer disabled:opacity-60"
+              className="w-full mt-2 rounded-full py-3.5 text-sm font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-all active:scale-95 cursor-pointer disabled:opacity-60"
             >
               {submitting
                 ? mode === 'signup'
@@ -1180,7 +1212,7 @@ export function AccountPage() {
             <button
               type="button"
               onClick={handlePasswordReset}
-              className="block mx-auto mt-5 text-xs font-medium text-[#8a642f] dark:text-[#dfb777] hover:underline cursor-pointer"
+              className="block mx-auto mt-5 text-xs font-medium text-li-accent-strong hover:underline cursor-pointer"
             >
               Forgot your password?
             </button>

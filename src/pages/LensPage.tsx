@@ -58,13 +58,13 @@ export function LensPage() {
   return (
     <div className="max-w-[1220px] mx-auto px-5 sm:px-8 lg:px-12 py-7 sm:py-10">
       <div className="animate-enter text-center max-w-2xl mx-auto">
-        <p className="text-xs font-medium tracking-[0.2em] uppercase text-[#8a642f] dark:text-[#dfb777]">
+        <p className="text-xs font-medium tracking-[0.2em] uppercase text-li-accent-strong">
           Visual Fragments
         </p>
         <h1 className="mt-3 font-serif italic text-4xl sm:text-6xl font-medium text-[#111111] dark:text-white">
           Through My Lens
         </h1>
-        <p className="mt-3 text-xs font-medium tracking-[0.18em] uppercase text-[#8a642f] dark:text-[#dfb777]">
+        <p className="mt-3 text-xs font-medium tracking-[0.18em] uppercase text-li-accent-strong">
           The World, As I See It
         </p>
         <p className="mt-4 font-serif italic text-lg leading-relaxed text-[#6E675F] dark:text-white/60">
@@ -84,7 +84,7 @@ export function LensPage() {
             }}
             className={`rounded-full px-4 py-2 text-xs font-semibold transition-all duration-200 active:scale-95 cursor-pointer whitespace-nowrap ${
               effectiveView === 'albums'
-                ? 'bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black shadow-sm'
+                ? 'bg-li-accent text-li-accent-fg shadow-sm'
                 : 'bg-black/[0.05] dark:bg-white/[0.08] text-[#44403c] dark:text-white/75 hover:bg-black/[0.09] dark:hover:bg-white/[0.14]'
             }`}
           >
@@ -101,7 +101,7 @@ export function LensPage() {
               }}
               className={`rounded-full px-4 py-2 text-xs font-semibold transition-all duration-200 active:scale-95 cursor-pointer whitespace-nowrap ${
                 effectiveView === album.id
-                  ? 'bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black shadow-sm'
+                  ? 'bg-li-accent text-li-accent-fg shadow-sm'
                   : 'bg-black/[0.05] dark:bg-white/[0.08] text-[#44403c] dark:text-white/75 hover:bg-black/[0.09] dark:hover:bg-white/[0.14]'
               }`}
             >
@@ -111,14 +111,14 @@ export function LensPage() {
         </div>
       ) : (
         <div className="animate-enter-1 mt-6 pb-4 flex flex-wrap items-center justify-center gap-2">
-          <span className="rounded-full px-4 py-2 text-xs font-semibold bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black shadow-sm">
+          <span className="rounded-full px-4 py-2 text-xs font-semibold bg-li-accent text-li-accent-fg shadow-sm">
             Cover Preview ({visibleAlbums.length} of {PHOTO_ALBUMS.length} Albums)
           </span>
           <Link
             to="/account?redirect=%2Flens"
             className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#44403c] dark:text-white/80 hover:bg-black/[0.09] dark:hover:bg-white/[0.14] transition-all"
           >
-            <Lock className="w-3 h-3 text-[#8a642f] dark:text-[#dfb777]" />
+            <Lock className="w-3 h-3 text-li-accent-strong" />
             <span>Sign in to open all albums</span>
           </Link>
         </div>
@@ -139,7 +139,7 @@ export function LensPage() {
                   }
                   setView(album.id);
                 }}
-                className="group text-left rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl overflow-hidden shadow-sm hover:-translate-y-1 hover:shadow-lg transition-all duration-300 cursor-pointer"
+                className="group text-left rounded-xl bg-li-surface backdrop-blur-xl overflow-hidden shadow-sm hover:-translate-y-1 hover:shadow-lg transition-all duration-300 cursor-pointer"
               >
                 <div className="aspect-[16/10] overflow-hidden bg-[#EAE5DC] dark:bg-[#181818]">
                   <ImageWithFallback
@@ -158,7 +158,7 @@ export function LensPage() {
                       {album.subtitle}
                     </p>
                   </div>
-                  <span className="inline-flex items-center gap-1.5 text-xs font-mono tabular-nums text-[#8a642f] dark:text-[#dfb777] whitespace-nowrap">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-mono tabular-nums text-li-accent-strong whitespace-nowrap">
                     {!user && <Lock className="w-3 h-3" />}
                     <span>{user ? `${album.count} frames` : 'Sign in to view'}</span>
                   </span>
@@ -168,8 +168,8 @@ export function LensPage() {
           </section>
 
           {!user && (
-            <div className="rounded-xl bg-white dark:bg-[#121212] shadow-xs p-8 text-center space-y-3">
-              <div className="w-11 h-11 rounded-full mx-auto bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 flex items-center justify-center text-[#8a642f] dark:text-[#dfb777]">
+            <div className="rounded-xl bg-li-surface shadow-xs p-8 text-center space-y-3">
+              <div className="w-11 h-11 rounded-full mx-auto bg-li-accent/15 flex items-center justify-center text-li-accent-strong">
                 <Lock className="w-4 h-4" />
               </div>
               <h2 className="font-serif text-2xl sm:text-3xl font-medium text-[#111111] dark:text-white">
@@ -182,7 +182,7 @@ export function LensPage() {
               <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
                 <Link
                   to="/account?redirect=%2Flens"
-                  className="rounded-full px-6 py-2.5 text-xs font-semibold bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black hover:opacity-90 transition-opacity"
+                  className="rounded-full px-6 py-2.5 text-xs font-semibold bg-li-accent text-li-accent-fg hover:opacity-90 transition-opacity"
                 >
                   Sign In to Unlock
                 </Link>
@@ -223,7 +223,7 @@ export function LensPage() {
                 key={photo.id}
                 type="button"
                 onClick={() => setLightboxIndex(index)}
-                className="group text-left rounded-lg bg-white dark:bg-[#121212] backdrop-blur-xl overflow-hidden shadow-sm hover:-translate-y-1 hover:shadow-lg transition-all duration-300 cursor-pointer focus-visible:outline-2 focus-visible:outline-black dark:focus-visible:outline-white"
+                className="group text-left rounded-lg bg-li-surface backdrop-blur-xl overflow-hidden shadow-sm hover:-translate-y-1 hover:shadow-lg transition-all duration-300 cursor-pointer focus-visible:outline-2 focus-visible:outline-black dark:focus-visible:outline-white"
               >
                 <div className="aspect-[4/5] overflow-hidden bg-[#EAE5DC] dark:bg-[#181818]">
                   <ImageWithFallback

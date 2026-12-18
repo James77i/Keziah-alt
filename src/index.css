@@ -1,6 +1,39 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+:root {
+  --li-accent: #b98b4d;
+  --li-accent-hover: #a67a3e;
+  --li-accent-strong: #8a642f;
+  --li-accent-fg: #ffffff;
+  --li-canvas: #F2F3F5;
+  --li-surface: #ffffff;
+  --li-sidebar: #ffffff;
+  --li-footer: #E8EAEE;
+}
+
+html.dark {
+  --li-accent: #dfb777;
+  --li-accent-hover: #e7c793;
+  --li-accent-strong: #dfb777;
+  --li-accent-fg: #000000;
+  --li-canvas: #000000;
+  --li-surface: #121212;
+  --li-sidebar: #0d0d0d;
+  --li-footer: #000000;
+}
+
+@theme inline {
+  --color-li-accent: var(--li-accent);
+  --color-li-accent-hover: var(--li-accent-hover);
+  --color-li-accent-strong: var(--li-accent-strong);
+  --color-li-accent-fg: var(--li-accent-fg);
+  --color-li-canvas: var(--li-canvas);
+  --color-li-surface: var(--li-surface);
+  --color-li-sidebar: var(--li-sidebar);
+  --color-li-footer: var(--li-footer);
+}
+
 @theme {
   --font-serif: "Cormorant Garamond", Georgia, serif;
   --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
@@ -64,6 +97,18 @@
 
 .animate-enter-3 {
   animation: fadeUpIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both;
+}
+
+html.reduce-motion {
+  scroll-behavior: auto;
+}
+
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -50,8 +50,8 @@ const SOFT_CONTROL_SURFACE: Record<ReaderCanvas, string> = {
 };
 
 const ACTIVE_CTA_SURFACE: Record<ReaderCanvas, string> = {
-  midnight: 'bg-[#dfb777] text-black font-semibold',
-  paper: 'bg-[#b98b4d] text-white font-semibold',
+  midnight: 'bg-li-accent text-li-accent-fg font-semibold',
+  paper: 'bg-li-accent text-li-accent-fg font-semibold',
   sepia: 'bg-[#9a6b2f] text-white font-semibold'
 };
 
@@ -62,8 +62,8 @@ const CANVAS_MUTED: Record<ReaderCanvas, string> = {
 };
 
 const CANVAS_ACCENT: Record<ReaderCanvas, string> = {
-  midnight: 'text-[#dfb777]',
-  paper: 'text-[#8a642f]',
+  midnight: 'text-li-accent-strong',
+  paper: 'text-li-accent-strong',
   sepia: 'text-[#8a642f]'
 };
 
@@ -84,7 +84,7 @@ export function ReadingRoomPage() {
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const { user, loading: authLoading } = useAuth();
-  const { theme } = useTheme();
+  const { theme, readingPrefs } = useTheme();
 
   const book = getBookBySlug(bookSlug);
   const staticChapter = book?.chapters.find((c) => c.slug === chapterSlug);
@@ -95,8 +95,8 @@ export function ReadingRoomPage() {
   const [loading, setLoading] = useState<boolean>(Boolean(book?.usesRemoteChapters));
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const [readingMode, setReadingMode] = useState<ReadingMode>('vertical');
-  const [fontSize, setFontSize] = useState<number>(19);
+  const [readingMode, setReadingMode] = useState<ReadingMode>(readingPrefs.defaultMode);
+  const [fontSize, setFontSize] = useState<number>(readingPrefs.defaultFontSize);
   const [canvasOverride, setCanvasOverride] = useState<{
     theme: string;
     value: ReaderCanvas;
@@ -121,9 +121,11 @@ export function ReadingRoomPage() {
   const canvas: ReaderCanvas =
     canvasOverride && canvasOverride.theme === theme
       ? canvasOverride.value
-      : theme === 'light'
-        ? 'paper'
-        : 'midnight';
+      : readingPrefs.defaultCanvas !== 'auto'
+        ? readingPrefs.defaultCanvas
+        : theme === 'light'
+          ? 'paper'
+          : 'midnight';
 
   const setCanvas = (value: ReaderCanvas) => {
     setCanvasOverride({ theme, value });
@@ -482,7 +484,7 @@ export function ReadingRoomPage() {
         <h1 className="font-serif text-4xl text-[#1C1917] dark:text-[#f5f0e6]">Story Not Found</h1>
         <Link
           to="/library"
-          className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#b98b4d] dark:bg-[#dfb777] text-white dark:text-black px-5 py-2.5 text-sm font-semibold"
+          className="mt-6 inline-flex items-center gap-2 rounded-full bg-li-accent text-li-accent-fg px-5 py-2.5 text-sm font-semibold"
         >
           <ArrowLeft className="w-4 h-4" />
           Return to Library
@@ -530,7 +532,7 @@ export function ReadingRoomPage() {
             <div className="flex-1 min-w-0 flex flex-col justify-center text-center md:text-left">
               <div className="inline-flex items-center justify-center md:justify-start gap-2">
                 <span
-                  className={`w-7 h-7 rounded-full bg-[#b98b4d]/15 dark:bg-[#dfb777]/15 inline-flex items-center justify-center ${CANVAS_ACCENT[canvas]}`}
+                  className={`w-7 h-7 rounded-full bg-li-accent/15 inline-flex items-center justify-center ${CANVAS_ACCENT[canvas]}`}
                 >
                   <Lock className="w-3.5 h-3.5" />
                 </span>
@@ -641,7 +643,7 @@ export function ReadingRoomPage() {
       {/* Thin top reading progress bar */}
       <div className="fixed top-0 left-0 right-0 z-50 h-[3px] bg-black/10 dark:bg-white/10 pointer-events-none">
         <div
-          className="h-full bg-[#b98b4d] dark:bg-[#dfb777] transition-[width] duration-150"
+          className="h-full bg-li-accent transition-[width] duration-150"
           style={{ width: `${progressPercent}%` }}
         />
       </div>
@@ -793,7 +795,7 @@ export function ReadingRoomPage() {
                       onClick={() => setCanvas(opt.id)}
                       className={`h-12 rounded-lg flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-all cursor-pointer ${opt.bg} ${
                         canvas === opt.id
-                          ? 'ring-2 ring-offset-2 ring-[#b98b4d] dark:ring-[#dfb777] dark:ring-offset-[#111111]'
+                          ? 'ring-2 ring-offset-2 ring-li-accent dark:ring-offset-[#111111]'
                           : 'opacity-85 hover:opacity-100 ring-1 ring-black/15 dark:ring-white/15'
                       }`}
                     >

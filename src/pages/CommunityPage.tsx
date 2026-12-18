@@ -86,7 +86,7 @@ function AvatarBadge({
         />
       ) : (
         <span
-          className={`${sizeClass} rounded-full bg-[#b98b4d] dark:bg-[#dfb777] text-white dark:text-black font-bold inline-flex items-center justify-center shrink-0`}
+          className={`${sizeClass} rounded-full bg-li-accent text-li-accent-fg font-bold inline-flex items-center justify-center shrink-0`}
         >
           {initial}
         </span>
@@ -1406,7 +1406,7 @@ export function CommunityPage() {
   if (authLoading) {
     return (
       <div className="max-w-[1160px] mx-auto px-5 sm:px-8 lg:px-12 py-12">
-        <div className="rounded-xl bg-white dark:bg-[#121212] p-10 text-center text-sm text-[#6f6a62] dark:text-white/60">
+        <div className="rounded-xl bg-li-surface p-10 text-center text-sm text-[#6f6a62] dark:text-white/60">
           Loading community…
         </div>
       </div>
@@ -1417,7 +1417,7 @@ export function CommunityPage() {
     return (
       <div className="max-w-[1040px] mx-auto px-5 sm:px-8 lg:px-12 py-7 sm:py-10 space-y-5">
         <header className="animate-enter text-center max-w-2xl mx-auto">
-          <p className="text-xs font-medium tracking-[0.2em] uppercase text-[#8a642f] dark:text-[#dfb777]">
+          <p className="text-xs font-medium tracking-[0.2em] uppercase text-li-accent-strong">
             Luminous Ink Community
           </p>
           <h1 className="mt-3 font-serif text-4xl sm:text-5xl font-medium text-[#111111] dark:text-white">
@@ -1451,9 +1451,9 @@ export function CommunityPage() {
             return (
               <div
                 key={item.title}
-                className="rounded-xl bg-white dark:bg-[#121212] p-6 shadow-xs space-y-3"
+                className="rounded-xl bg-li-surface p-6 shadow-xs space-y-3"
               >
-                <div className="w-10 h-10 rounded-lg bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] flex items-center justify-center">
+                <div className="w-10 h-10 rounded-lg bg-li-accent/15 text-li-accent-strong flex items-center justify-center">
                   <Icon className="w-5 h-5" />
                 </div>
                 <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
@@ -1467,8 +1467,8 @@ export function CommunityPage() {
           })}
         </section>
 
-        <section className="animate-enter-2 rounded-xl bg-white dark:bg-[#121212] p-8 sm:p-10 text-center shadow-sm">
-          <div className="w-11 h-11 rounded-full mx-auto bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 flex items-center justify-center text-[#8a642f] dark:text-[#dfb777]">
+        <section className="animate-enter-2 rounded-xl bg-li-surface p-8 sm:p-10 text-center shadow-sm">
+          <div className="w-11 h-11 rounded-full mx-auto bg-li-accent/15 flex items-center justify-center text-li-accent-strong">
             <Lock className="w-4 h-4" />
           </div>
           <h2 className="mt-4 font-serif text-2xl sm:text-3xl font-medium text-[#111111] dark:text-white">
@@ -1481,7 +1481,7 @@ export function CommunityPage() {
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <Link
               to="/account?redirect=%2Fcommunity"
-              className="rounded-full px-6 py-2.5 text-xs font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] transition-all"
+              className="rounded-full px-6 py-2.5 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-all"
             >
               Sign In to Join
             </Link>
@@ -1502,7 +1502,7 @@ export function CommunityPage() {
       {/* Header + 3-Mode Switcher */}
       <header className="animate-enter flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-medium tracking-[0.18em] uppercase text-[#8a642f] dark:text-[#dfb777]">
+          <p className="text-xs font-medium tracking-[0.18em] uppercase text-li-accent-strong">
             Reader Community
           </p>
           <h1 className="mt-1.5 font-serif text-3xl sm:text-5xl font-medium text-[#111111] dark:text-white">
@@ -1540,8 +1540,8 @@ export function CommunityPage() {
                   }}
                   className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                     active
-                      ? 'bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black shadow-sm'
-                      : 'text-[#6f6a62] dark:text-white/65 hover:text-[#111111] dark:hover:text-[#dfb777]'
+                      ? 'bg-li-accent text-li-accent-fg shadow-sm'
+                      : 'text-[#6f6a62] dark:text-white/65 hover:text-[#111111] dark:hover:text-li-accent-strong'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -1585,9 +1585,9 @@ export function CommunityPage() {
 
       {/* Optional Non-Blocking Upgrade Banner for Admin when receipt/presence columns aren't in DB yet */}
       {!setupError && needsSqlUpgrade && isAdmin && (
-        <section className="rounded-xl bg-white dark:bg-[#121212] p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <section className="rounded-xl bg-li-surface p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold text-[#8a642f] dark:text-[#dfb777]">
+            <p className="text-xs font-semibold text-li-accent-strong">
               Upgrade Chat Receipts &amp; Last-Seen Sync
             </p>
             <p className="mt-0.5 text-xs text-[#5c564e] dark:text-white/65">
@@ -1601,7 +1601,7 @@ export function CommunityPage() {
               setSqlCopied(true);
               window.setTimeout(() => setSqlCopied(false), 2500);
             }}
-            className="inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-xs font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black shrink-0 cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover shrink-0 cursor-pointer"
           >
             {sqlCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
             <span>{sqlCopied ? 'Copied SQL' : 'Copy Updated SQL'}</span>
@@ -1611,7 +1611,7 @@ export function CommunityPage() {
 
       {/* Database Setup Prompt if community tables aren't created yet */}
       {setupError && (
-        <section className="rounded-xl bg-white dark:bg-[#121212] p-6 sm:p-8 shadow-xs space-y-4">
+        <section className="rounded-xl bg-li-surface p-6 sm:p-8 shadow-xs space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
@@ -1631,7 +1631,7 @@ export function CommunityPage() {
                   setSqlCopied(true);
                   window.setTimeout(() => setSqlCopied(false), 2500);
                 }}
-                className="inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] shrink-0 cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover shrink-0 cursor-pointer"
               >
                 {sqlCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{sqlCopied ? 'Copied SQL' : 'Copy Community SQL'}</span>
@@ -1654,7 +1654,7 @@ export function CommunityPage() {
             {/* Post & Poll Composer */}
             <form
               onSubmit={handlePublishPost}
-              className="rounded-xl bg-white dark:bg-[#121212] p-5 sm:p-6 shadow-xs space-y-4"
+              className="rounded-xl bg-li-surface p-5 sm:p-6 shadow-xs space-y-4"
             >
               <div className="flex items-start gap-3">
                 <AvatarBadge name={displayName} avatarUrl={avatarUrl} sizeClass="w-10 h-10 text-xs" />
@@ -1665,13 +1665,13 @@ export function CommunityPage() {
                     value={postDraft}
                     onChange={(e) => setPostDraft(e.target.value)}
                     placeholder={`Share a story thought, theory, or poem reflection, ${displayName}…`}
-                    className="w-full rounded-lg px-4 py-3 text-sm bg-black/[0.04] dark:bg-white/[0.06] text-[#111111] dark:text-white placeholder:text-[#6f6a62] dark:placeholder:text-white/45 focus:outline-none focus:ring-2 focus:ring-[#b98b4d]/40 dark:focus:ring-[#dfb777]/40 resize-y"
+                    className="w-full rounded-lg px-4 py-3 text-sm bg-black/[0.04] dark:bg-white/[0.06] text-[#111111] dark:text-white placeholder:text-[#6f6a62] dark:placeholder:text-white/45 focus:outline-none focus:ring-2 focus:ring-li-accent/40 resize-y"
                   />
 
                   {showPollBuilder && (
-                    <div className="rounded-lg bg-[#F2F3F5] dark:bg-black/50 p-4 space-y-2.5">
+                    <div className="rounded-lg bg-li-canvas/50 p-4 space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-[#8a642f] dark:text-[#dfb777]">
+                        <span className="text-xs font-semibold text-li-accent-strong">
                           Community Poll
                         </span>
                         <button
@@ -1711,7 +1711,7 @@ export function CommunityPage() {
                         <button
                           type="button"
                           onClick={() => setPollOptions((prev) => [...prev, ''])}
-                          className="text-xs font-medium text-[#8a642f] dark:text-[#dfb777] hover:underline cursor-pointer"
+                          className="text-xs font-medium text-li-accent-strong hover:underline cursor-pointer"
                         >
                           + Add option
                         </button>
@@ -1737,7 +1737,7 @@ export function CommunityPage() {
                         onClick={() => setShowPollBuilder((prev) => !prev)}
                         className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                           showPollBuilder
-                            ? 'bg-[#b98b4d]/15 text-[#8a642f] dark:bg-[#dfb777]/20 dark:text-[#dfb777]'
+                            ? 'bg-li-accent/18 text-li-accent-strong'
                             : 'bg-black/[0.05] dark:bg-white/[0.08] text-[#5c564e] dark:text-white/75'
                         }`}
                       >
@@ -1749,7 +1749,7 @@ export function CommunityPage() {
                     <button
                       type="submit"
                       disabled={publishingPost || !postDraft.trim()}
-                      className="inline-flex items-center gap-2 rounded-full px-5 py-2 text-xs font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] transition-all cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-2 rounded-full px-5 py-2 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-all cursor-pointer disabled:opacity-50"
                     >
                       <Send className="w-3.5 h-3.5" />
                       <span>{publishingPost ? 'Posting…' : 'Post'}</span>
@@ -1775,8 +1775,8 @@ export function CommunityPage() {
                     onClick={() => setTopicFilter(topic)}
                     className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
                       topicFilter === topic
-                        ? 'bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black shadow-sm'
-                        : 'text-[#6f6a62] dark:text-white/65 hover:text-[#111111] dark:hover:text-[#dfb777]'
+                        ? 'bg-li-accent text-li-accent-fg shadow-sm'
+                        : 'text-[#6f6a62] dark:text-white/65 hover:text-[#111111] dark:hover:text-li-accent-strong'
                     }`}
                   >
                     {topic}
@@ -1792,14 +1792,14 @@ export function CommunityPage() {
                   value={feedSearch}
                   onChange={(e) => setFeedSearch(e.target.value.slice(0, 120))}
                   placeholder="Search discussions…"
-                  className="w-full pl-9 pr-3.5 py-2 rounded-full text-xs bg-white dark:bg-[#121212] text-[#111111] dark:text-white placeholder:text-[#8e887f] dark:placeholder:text-white/40 focus:outline-none"
+                  className="w-full pl-9 pr-3.5 py-2 rounded-full text-xs bg-li-surface text-[#111111] dark:text-white placeholder:text-[#8e887f] dark:placeholder:text-white/40 focus:outline-none"
                 />
               </label>
             </div>
 
             {/* Feed Posts */}
             {filteredPosts.length === 0 ? (
-              <div className="rounded-xl bg-white dark:bg-[#121212] p-10 text-center shadow-xs">
+              <div className="rounded-xl bg-li-surface p-10 text-center shadow-xs">
                 <p className="font-serif text-2xl text-[#111111] dark:text-white">
                   Start the first conversation
                 </p>
@@ -1822,7 +1822,7 @@ export function CommunityPage() {
                   return (
                     <article
                       key={post.id}
-                      className="rounded-xl bg-white dark:bg-[#121212] p-5 sm:p-6 shadow-xs space-y-4"
+                      className="rounded-xl bg-li-surface p-5 sm:p-6 shadow-xs space-y-4"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
@@ -1842,7 +1842,7 @@ export function CommunityPage() {
                               {post.is_pinned && (
                                 <>
                                   <span aria-hidden="true"> · </span>
-                                  <span className="text-[#8a642f] dark:text-[#dfb777] font-medium">
+                                  <span className="text-li-accent-strong font-medium">
                                     Pinned
                                   </span>
                                 </>
@@ -1859,7 +1859,7 @@ export function CommunityPage() {
                               aria-label={post.is_pinned ? 'Unpin post' : 'Pin post'}
                               className={`w-8 h-8 rounded-full inline-flex items-center justify-center transition-colors cursor-pointer ${
                                 post.is_pinned
-                                  ? 'bg-[#b98b4d]/15 text-[#8a642f] dark:bg-[#dfb777]/20 dark:text-[#dfb777]'
+                                  ? 'bg-li-accent/18 text-li-accent-strong'
                                   : 'text-[#6f6a62] hover:bg-black/[0.05] dark:text-white/55 dark:hover:bg-white/[0.08]'
                               }`}
                             >
@@ -1887,7 +1887,7 @@ export function CommunityPage() {
                       {post.poll_question &&
                         Array.isArray(post.poll_options) &&
                         post.poll_options.length >= 2 && (
-                          <div className="rounded-lg bg-[#F2F3F5] dark:bg-black/55 p-4 space-y-2.5">
+                          <div className="rounded-lg bg-li-canvas/55 p-4 space-y-2.5">
                             <p className="text-xs font-semibold text-[#111111] dark:text-white">
                               {post.poll_question}
                             </p>
@@ -1907,14 +1907,14 @@ export function CommunityPage() {
                                     onClick={() => void handleVotePoll(post.id, idx)}
                                     className={`relative w-full overflow-hidden rounded-lg px-3.5 py-2.5 text-left text-xs transition-all cursor-pointer ${
                                       picked
-                                        ? 'bg-[#b98b4d]/15 dark:bg-[#dfb777]/20 font-semibold text-[#111111] dark:text-white'
+                                        ? 'bg-li-accent/18 font-semibold text-[#111111] dark:text-white'
                                         : 'bg-white dark:bg-[#161616] text-[#44403c] dark:text-white/80 hover:opacity-90'
                                     }`}
                                   >
                                     {myVote && (
                                       <span
                                         aria-hidden="true"
-                                        className="absolute inset-y-0 left-0 bg-[#b98b4d]/18 dark:bg-[#dfb777]/22 transition-all duration-300"
+                                        className="absolute inset-y-0 left-0 bg-li-accent/20 transition-all duration-300"
                                         style={{ width: `${pct}%` }}
                                       />
                                     )}
@@ -1957,7 +1957,7 @@ export function CommunityPage() {
                                 }
                                 className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs transition-all cursor-pointer ${
                                   reacted
-                                    ? 'bg-[#b98b4d]/18 text-[#8a642f] dark:bg-[#dfb777]/22 dark:text-[#dfb777] font-semibold'
+                                    ? 'bg-li-accent/20 text-li-accent-strong font-semibold'
                                     : 'bg-black/[0.04] dark:bg-white/[0.06] text-[#5c564e] dark:text-white/70 hover:bg-black/[0.08] dark:hover:bg-white/[0.12]'
                                 }`}
                               >
@@ -1994,7 +1994,7 @@ export function CommunityPage() {
                               {postComments.map((comment) => (
                                 <div
                                   key={comment.id}
-                                  className="rounded-lg bg-[#F2F3F5] dark:bg-black/55 px-3.5 py-2.5 flex items-start justify-between gap-2"
+                                  className="rounded-lg bg-li-canvas/55 px-3.5 py-2.5 flex items-start justify-between gap-2"
                                 >
                                   <div className="flex items-start gap-2.5 min-w-0">
                                     <AvatarBadge
@@ -2048,7 +2048,7 @@ export function CommunityPage() {
                             />
                             <button
                               type="submit"
-                              className="rounded-full px-4 py-2 text-xs font-semibold bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black cursor-pointer shrink-0"
+                              className="rounded-full px-4 py-2 text-xs font-semibold bg-li-accent text-li-accent-fg cursor-pointer shrink-0"
                             >
                               Reply
                             </button>
@@ -2064,7 +2064,7 @@ export function CommunityPage() {
 
           {/* Right Discovery Sidebar (Quick Jump to Book Clubs & Channels) */}
           <aside className="lg:col-span-4 min-w-0 space-y-3">
-            <div className="rounded-xl bg-white dark:bg-[#121212] p-5 shadow-xs space-y-3">
+            <div className="rounded-xl bg-li-surface p-5 shadow-xs space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-serif text-xl font-medium text-[#111111] dark:text-white">
                   Broadcast Channels
@@ -2072,7 +2072,7 @@ export function CommunityPage() {
                 <button
                   type="button"
                   onClick={() => setMode('channels')}
-                  className="text-xs font-medium text-[#8a642f] dark:text-[#dfb777] hover:underline cursor-pointer"
+                  className="text-xs font-medium text-li-accent-strong hover:underline cursor-pointer"
                 >
                   Open →
                 </button>
@@ -2091,7 +2091,7 @@ export function CommunityPage() {
                         setSelectedRoomId(ch.id);
                         setMobileShowThread(true);
                       }}
-                      className="w-full text-left rounded-lg bg-[#F2F3F5] dark:bg-black/55 p-3.5 hover:opacity-90 transition-opacity cursor-pointer flex items-center justify-between gap-3"
+                      className="w-full text-left rounded-lg bg-li-canvas/55 p-3.5 hover:opacity-90 transition-opacity cursor-pointer flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
                         <p className="text-xs font-semibold text-[#111111] dark:text-white truncate">
@@ -2101,14 +2101,14 @@ export function CommunityPage() {
                           {subscribed ? 'Subscribed' : 'Author channel'}
                         </p>
                       </div>
-                      <Megaphone className="w-4 h-4 text-[#8a642f] dark:text-[#dfb777] shrink-0" />
+                      <Megaphone className="w-4 h-4 text-li-accent-strong shrink-0" />
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            <div className="rounded-xl bg-white dark:bg-[#121212] p-5 shadow-xs space-y-3">
+            <div className="rounded-xl bg-li-surface p-5 shadow-xs space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-serif text-xl font-medium text-[#111111] dark:text-white">
                   Live Book Club Chats
@@ -2116,7 +2116,7 @@ export function CommunityPage() {
                 <button
                   type="button"
                   onClick={() => setMode('chats')}
-                  className="text-xs font-medium text-[#8a642f] dark:text-[#dfb777] hover:underline cursor-pointer"
+                  className="text-xs font-medium text-li-accent-strong hover:underline cursor-pointer"
                 >
                   Open →
                 </button>
@@ -2137,7 +2137,7 @@ export function CommunityPage() {
                         setSelectedRoomId(room.id);
                         setMobileShowThread(true);
                       }}
-                      className="w-full text-left rounded-lg bg-[#F2F3F5] dark:bg-black/55 p-3.5 hover:opacity-90 transition-opacity cursor-pointer flex items-center justify-between gap-3"
+                      className="w-full text-left rounded-lg bg-li-canvas/55 p-3.5 hover:opacity-90 transition-opacity cursor-pointer flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
                         <p className="text-xs font-semibold text-[#111111] dark:text-white truncate">
@@ -2156,7 +2156,7 @@ export function CommunityPage() {
                           {unread}
                         </span>
                       ) : (
-                        <Users className="w-4 h-4 text-[#8a642f] dark:text-[#dfb777] shrink-0" />
+                        <Users className="w-4 h-4 text-li-accent-strong shrink-0" />
                       )}
                     </button>
                   );
@@ -2172,7 +2172,7 @@ export function CommunityPage() {
         <div className="animate-enter-1 grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch min-h-[580px]">
           {/* Room / Channel List Sidebar */}
           <aside
-            className={`lg:col-span-4 min-w-0 rounded-xl bg-white dark:bg-[#121212] p-4 shadow-xs flex flex-col gap-3 max-h-[76vh] ${
+            className={`lg:col-span-4 min-w-0 rounded-xl bg-li-surface p-4 shadow-xs flex flex-col gap-3 max-h-[76vh] ${
               mobileShowThread ? 'hidden lg:flex' : 'flex'
             }`}
           >
@@ -2185,7 +2185,7 @@ export function CommunityPage() {
                   <button
                     type="button"
                     onClick={() => setShowNewDmPicker((prev) => !prev)}
-                    className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold bg-li-accent text-li-accent-fg cursor-pointer"
                   >
                     <UserPlus className="w-3.5 h-3.5" />
                     <span>New DM</span>
@@ -2208,9 +2208,9 @@ export function CommunityPage() {
             </div>
 
             {showNewDmPicker && mode === 'chats' && (
-              <div className="rounded-lg bg-[#F2F3F5] dark:bg-black/60 p-3 space-y-2">
+              <div className="rounded-lg bg-li-canvas/60 p-3 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[#8a642f] dark:text-[#dfb777]">
+                  <span className="text-xs font-semibold text-li-accent-strong">
                     Start a Direct Message
                   </span>
                   <button
@@ -2260,7 +2260,7 @@ export function CommunityPage() {
                               </span>
                             </div>
                           </div>
-                          <span className="text-[11px] font-medium text-[#8a642f] dark:text-[#dfb777] shrink-0">
+                          <span className="text-[11px] font-medium text-li-accent-strong shrink-0">
                             {creatingDmUserId === reader.id ? 'Opening…' : 'Message'}
                           </span>
                         </button>
@@ -2274,7 +2274,7 @@ export function CommunityPage() {
             {showNewRoomForm && isAdmin && (
               <form
                 onSubmit={handleCreateRoom}
-                className="rounded-lg bg-[#F2F3F5] dark:bg-black/60 p-3 space-y-2.5"
+                className="rounded-lg bg-li-canvas/60 p-3 space-y-2.5"
               >
                 <input
                   type="text"
@@ -2303,7 +2303,7 @@ export function CommunityPage() {
                   </button>
                   <button
                     type="submit"
-                    className="rounded-full px-4 py-1.5 text-xs font-semibold bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black cursor-pointer"
+                    className="rounded-full px-4 py-1.5 text-xs font-semibold bg-li-accent text-li-accent-fg cursor-pointer"
                   >
                     Create
                   </button>
@@ -2350,7 +2350,7 @@ export function CommunityPage() {
                     }}
                     className={`w-full text-left rounded-xl p-3 transition-all cursor-pointer flex items-center gap-3 ${
                       isActive
-                        ? 'bg-[#b98b4d]/15 dark:bg-[#dfb777]/18'
+                        ? 'bg-li-accent/16'
                         : 'hover:bg-[#F2F3F5] dark:hover:bg-white/[0.06]'
                     }`}
                   >
@@ -2365,8 +2365,8 @@ export function CommunityPage() {
                       <div
                         className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 ${
                           isActive
-                            ? 'bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black'
-                            : 'bg-black/[0.06] dark:bg-white/[0.09] text-[#8a642f] dark:text-[#dfb777]'
+                            ? 'bg-li-accent text-li-accent-fg'
+                            : 'bg-black/[0.06] dark:bg-white/[0.09] text-li-accent-strong'
                         }`}
                       >
                         {room.kind === 'channel' ? (
@@ -2433,7 +2433,7 @@ export function CommunityPage() {
 
           {/* Active Chat / Channel Stream */}
           <section
-            className={`lg:col-span-8 min-w-0 rounded-xl bg-white dark:bg-[#121212] shadow-xs flex flex-col overflow-hidden min-h-[540px] max-h-[76vh] relative ${
+            className={`lg:col-span-8 min-w-0 rounded-xl bg-li-surface shadow-xs flex flex-col overflow-hidden min-h-[540px] max-h-[76vh] relative ${
               mobileShowThread ? 'flex' : 'hidden lg:flex'
             }`}
           >
@@ -2480,7 +2480,7 @@ export function CommunityPage() {
                             isOnline={partnerOnline}
                           />
                         ) : (
-                          <div className="w-10 h-10 rounded-full bg-[#b98b4d]/15 dark:bg-[#dfb777]/18 text-[#8a642f] dark:text-[#dfb777] flex items-center justify-center shrink-0">
+                          <div className="w-10 h-10 rounded-full bg-li-accent/16 text-li-accent-strong flex items-center justify-center shrink-0">
                             {activeRoom.kind === 'channel' ? (
                               <Megaphone className="w-4 h-4" />
                             ) : (
@@ -2542,7 +2542,7 @@ export function CommunityPage() {
                           aria-label="Search messages"
                           className={`w-8 h-8 rounded-full inline-flex items-center justify-center cursor-pointer transition-colors ${
                             showInChatSearch
-                              ? 'bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black'
+                              ? 'bg-li-accent text-li-accent-fg'
                               : 'bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white'
                           }`}
                         >
@@ -2557,7 +2557,7 @@ export function CommunityPage() {
                               memberships.some(
                                 (m) => m.room_id === activeRoom.id && m.user_id === user.id
                               )
-                                ? 'bg-[#b98b4d]/15 text-[#8a642f] dark:bg-[#dfb777]/20 dark:text-[#dfb777]'
+                                ? 'bg-li-accent/18 text-li-accent-strong'
                                 : 'bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white'
                             }`}
                           >
@@ -2581,7 +2581,7 @@ export function CommunityPage() {
 
                     {/* In-Chat Search Bar */}
                     {showInChatSearch && (
-                      <div className="px-4 sm:px-6 py-2 bg-[#F2F3F5] dark:bg-black/50 flex items-center gap-2">
+                      <div className="px-4 sm:px-6 py-2 bg-li-canvas/50 flex items-center gap-2">
                         <Search className="w-3.5 h-3.5 text-[#6f6a62] shrink-0" />
                         <input
                           type="search"
@@ -2603,11 +2603,11 @@ export function CommunityPage() {
                       <button
                         type="button"
                         onClick={() => scrollToMessage(pinnedRoomMessage.id)}
-                        className="w-full text-left px-4 sm:px-6 py-2 bg-[#b98b4d]/10 dark:bg-[#dfb777]/12 flex items-center justify-between gap-3 hover:bg-[#b98b4d]/15 cursor-pointer transition-colors"
+                        className="w-full text-left px-4 sm:px-6 py-2 bg-li-accent/12 flex items-center justify-between gap-3 hover:bg-li-accent/18 cursor-pointer transition-colors"
                       >
                         <div className="flex items-center gap-2 min-w-0 text-xs">
-                          <Pin className="w-3.5 h-3.5 text-[#8a642f] dark:text-[#dfb777] shrink-0" />
-                          <span className="font-semibold text-[#8a642f] dark:text-[#dfb777] shrink-0">
+                          <Pin className="w-3.5 h-3.5 text-li-accent-strong shrink-0" />
+                          <span className="font-semibold text-li-accent-strong shrink-0">
                             Pinned message:
                           </span>
                           <span className="text-[#111111] dark:text-white/85 truncate">
@@ -2692,9 +2692,9 @@ export function CommunityPage() {
                                   ref={(el) => {
                                     messageNodeRefs.current[msg.id] = el;
                                   }}
-                                  className={`rounded-xl bg-[#F2F3F5] dark:bg-black/55 p-4 sm:p-5 space-y-3 max-w-2xl transition-all ${
+                                  className={`rounded-xl bg-li-canvas/55 p-4 sm:p-5 space-y-3 max-w-2xl transition-all ${
                                     highlightMsgId === msg.id
-                                      ? 'ring-2 ring-[#b98b4d] dark:ring-[#dfb777]'
+                                      ? 'ring-2 ring-li-accent'
                                       : ''
                                   }`}
                                 >
@@ -2707,7 +2707,7 @@ export function CommunityPage() {
                                         isOnline={isAuthorOnline}
                                       />
                                       <div className="min-w-0">
-                                        <p className="text-xs font-semibold text-[#8a642f] dark:text-[#dfb777] truncate">
+                                        <p className="text-xs font-semibold text-li-accent-strong truncate">
                                           {msg.author_name} · Broadcast
                                         </p>
                                         <p className="text-[11px] text-[#6f6a62] dark:text-white/50 flex items-center gap-1.5">
@@ -2736,7 +2736,7 @@ export function CommunityPage() {
                                             type="button"
                                             onClick={() => void handleTogglePinMessage(msg)}
                                             aria-label="Pin broadcast"
-                                            className="p-1.5 rounded-full text-[#8a642f] dark:text-[#dfb777] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer"
+                                            className="p-1.5 rounded-full text-li-accent-strong hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer"
                                           >
                                             <Pin className="w-3.5 h-3.5" />
                                           </button>
@@ -2774,7 +2774,7 @@ export function CommunityPage() {
                                           }
                                           className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs cursor-pointer transition-colors ${
                                             reacted
-                                              ? 'bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black font-semibold'
+                                              ? 'bg-li-accent text-li-accent-fg font-semibold'
                                               : 'bg-white dark:bg-[#161616] text-[#5c564e] dark:text-white/75'
                                           }`}
                                         >
@@ -2838,7 +2838,7 @@ export function CommunityPage() {
                                         : 'rounded-tl-sm bg-[#F2F3F5] text-[#111111] dark:bg-[#1f1f1f] dark:text-white'
                                     } ${
                                       highlightMsgId === msg.id
-                                        ? 'ring-2 ring-[#b98b4d] dark:ring-[#dfb777]'
+                                        ? 'ring-2 ring-li-accent'
                                         : ''
                                     }`}
                                   >
@@ -2858,7 +2858,7 @@ export function CommunityPage() {
                                     </button>
 
                                     {!isMine && activeRoom.kind === 'group' && !isSameAuthorGroup && (
-                                      <p className="text-[11px] font-semibold text-[#8a642f] dark:text-[#dfb777] pr-4">
+                                      <p className="text-[11px] font-semibold text-li-accent-strong pr-4">
                                         {msg.author_name}
                                       </p>
                                     )}
@@ -2885,10 +2885,10 @@ export function CommunityPage() {
                                       >
                                         <span
                                           aria-hidden="true"
-                                          className="w-0.5 rounded-full bg-[#b98b4d] dark:bg-[#dfb777] shrink-0"
+                                          className="w-0.5 rounded-full bg-li-accent shrink-0"
                                         />
                                         <span className="min-w-0 flex-1">
-                                          <span className="block font-semibold text-[#8a642f] dark:text-[#dfb777] truncate">
+                                          <span className="block font-semibold text-li-accent-strong truncate">
                                             {replied.author_name}
                                           </span>
                                           <span className="block opacity-75 line-clamp-1">
@@ -2924,7 +2924,7 @@ export function CommunityPage() {
                                           }
                                           className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] cursor-pointer transition-colors ${
                                             info.mine
-                                              ? 'bg-[#b98b4d]/20 text-[#8a642f] dark:bg-[#dfb777]/25 dark:text-[#dfb777] font-semibold'
+                                              ? 'bg-li-accent/22 text-li-accent-strong font-semibold'
                                               : 'bg-[#F2F3F5] dark:bg-[#1b1b1b] text-[#111111] dark:text-white/80'
                                           }`}
                                         >
@@ -3024,7 +3024,7 @@ export function CommunityPage() {
                                               void handleTogglePinMessage(msg);
                                               setOpenMenuMsgId(null);
                                             }}
-                                            className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] text-[#8a642f] dark:text-[#dfb777] cursor-pointer"
+                                            className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] text-li-accent-strong cursor-pointer"
                                           >
                                             <Pin className="w-3.5 h-3.5" />
                                             <span>{msg.is_pinned ? 'Unpin' : 'Pin'}</span>
@@ -3073,14 +3073,14 @@ export function CommunityPage() {
 
                     {/* Reply or Edit Preview Bar */}
                     {(replyTarget || editingTarget) && (
-                      <div className="px-4 sm:px-6 py-2 bg-[#F2F3F5] dark:bg-black/55 flex items-center justify-between gap-3">
+                      <div className="px-4 sm:px-6 py-2 bg-li-canvas/55 flex items-center justify-between gap-3">
                         <div className="min-w-0 flex items-center gap-2.5 text-xs">
                           <span
                             aria-hidden="true"
-                            className="w-1 h-7 rounded-full bg-[#b98b4d] dark:bg-[#dfb777] shrink-0"
+                            className="w-1 h-7 rounded-full bg-li-accent shrink-0"
                           />
                           <div className="min-w-0">
-                            <span className="block font-semibold text-[#8a642f] dark:text-[#dfb777]">
+                            <span className="block font-semibold text-li-accent-strong">
                               {editingTarget
                                 ? 'Editing message'
                                 : `Replying to ${replyTarget?.author_name}`}
@@ -3109,7 +3109,7 @@ export function CommunityPage() {
 
                     {/* Emoji Picker Popover */}
                     {showEmojiPicker && (
-                      <div className="px-4 sm:px-6 py-2.5 bg-[#F2F3F5] dark:bg-black/70 flex flex-wrap items-center gap-1.5">
+                      <div className="px-4 sm:px-6 py-2.5 bg-li-canvas/70 flex flex-wrap items-center gap-1.5">
                         {CHAT_COMPOSER_EMOJIS.map((emoji) => (
                           <button
                             key={emoji}
@@ -3140,7 +3140,7 @@ export function CommunityPage() {
                           aria-label="Insert emoji"
                           className={`w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
                             showEmojiPicker
-                              ? 'bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black'
+                              ? 'bg-li-accent text-li-accent-fg'
                               : 'text-[#6f6a62] hover:bg-black/[0.05] dark:text-white/60 dark:hover:bg-white/[0.08]'
                           }`}
                         >
@@ -3163,14 +3163,14 @@ export function CommunityPage() {
                               ? 'Write an official channel broadcast…'
                               : 'Message…'
                           }
-                          className="flex-1 min-w-0 max-h-28 rounded-2xl px-4 py-2.5 text-sm bg-[#F2F3F5] dark:bg-white/[0.08] text-[#111111] dark:text-white placeholder:text-[#6f6a62] dark:placeholder:text-white/45 focus:outline-none focus:ring-2 focus:ring-[#b98b4d]/40 dark:focus:ring-[#dfb777]/40 resize-none"
+                          className="flex-1 min-w-0 max-h-28 rounded-2xl px-4 py-2.5 text-sm bg-[#F2F3F5] dark:bg-white/[0.08] text-[#111111] dark:text-white placeholder:text-[#6f6a62] dark:placeholder:text-white/45 focus:outline-none focus:ring-2 focus:ring-li-accent/40 resize-none"
                         />
 
                         <button
                           type="submit"
                           disabled={sendingMessage || !messageDraft.trim()}
                           aria-label={editingTarget ? 'Save edit' : 'Send message'}
-                          className="w-10 h-10 rounded-full inline-flex items-center justify-center bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] transition-all shrink-0 cursor-pointer disabled:opacity-50"
+                          className="w-10 h-10 rounded-full inline-flex items-center justify-center bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-all shrink-0 cursor-pointer disabled:opacity-50"
                         >
                           {editingTarget ? (
                             <Check className="w-4 h-4" />
@@ -3215,7 +3215,7 @@ export function CommunityPage() {
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <p className="rounded-lg bg-[#F2F3F5] dark:bg-black/55 px-3 py-2 text-xs text-[#5c564e] dark:text-white/70 line-clamp-2">
+            <p className="rounded-lg bg-li-canvas/55 px-3 py-2 text-xs text-[#5c564e] dark:text-white/70 line-clamp-2">
               {forwardTarget.content}
             </p>
             <div className="max-h-60 overflow-y-auto space-y-1.5">
@@ -3228,12 +3228,12 @@ export function CommunityPage() {
                       key={r.id}
                       type="button"
                       onClick={() => void handleForwardToRoom(r)}
-                      className="w-full flex items-center justify-between gap-3 rounded-lg bg-[#F2F3F5] dark:bg-black/55 px-3 py-2.5 text-left hover:opacity-90 cursor-pointer"
+                      className="w-full flex items-center justify-between gap-3 rounded-lg bg-li-canvas/55 px-3 py-2.5 text-left hover:opacity-90 cursor-pointer"
                     >
                       <span className="text-xs font-medium text-[#111111] dark:text-white truncate">
                         {partner ? partner.name : r.name}
                       </span>
-                      <Forward className="w-3.5 h-3.5 text-[#8a642f] dark:text-[#dfb777] shrink-0" />
+                      <Forward className="w-3.5 h-3.5 text-li-accent-strong shrink-0" />
                     </button>
                   );
                 })}

@@ -8,9 +8,11 @@ import {
   Copy,
   FileText,
   Layers,
+  LifeBuoy,
   Lock,
   Plus,
   RefreshCw,
+  Send,
   Shield,
   Trash2,
   Users
@@ -19,6 +21,13 @@ import { BOOKS, PHOTO_ALBUMS, POEMS } from '../data/catalog';
 import { supabase, type RemoteChapterRow } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { SelectMenu } from '../components/SelectMenu';
+import {
+  SUPPORT_SQL_SETUP,
+  fetchAllSupportTicketsAdmin,
+  updateSupportTicketAdmin,
+  type SupportStatus,
+  type SupportTicket
+} from '../lib/support';
 
 interface RemoteBookRow {
   id: string;
@@ -34,7 +43,7 @@ interface ReaderProfileRow {
   created_at?: string | null;
 }
 
-type AdminTab = 'overview' | 'books' | 'chapters' | 'readers';
+type AdminTab = 'overview' | 'books' | 'chapters' | 'readers' | 'support';
 
 const SUPABASE_PERMISSIONS_SQL = `-- Run this in Supabase Dashboard -> SQL Editor
 grant usage on schema public to anon, authenticated;
@@ -144,6 +153,8 @@ create policy "bookmarks_owner_policy" on public.bookmarks
   using (user_id = auth.uid())
   with check (user_id = auth.uid());
 
+${SUPPORT_SQL_SETUP}
+
 notify pgrst, 'reload schema';`;
 
 export function AdminDashboardPage() {
@@ -171,18 +182,26 @@ export function AdminDashboardPage() {
   const [busyBookSlug, setBusyBookSlug] = useState<string | null>(null);
   const [sqlCopied, setSqlCopied] = useState(false);
 
+  // Customer service ticket management state
+  const [supportTickets, setSupportTickets] = useState<SupportTicket[]>([]);
+  const [supportNeedsSql, setSupportNeedsSql] = useState(false);
+  const [ticketFilter, setTicketFilter] = useState<'all' | SupportStatus>('all');
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [busyTicketId, setBusyTicketId] = useState<string | null>(null);
+
   const loadAdminData = useCallback(async () => {
     if (!user || !isAdmin) return;
     setDataLoading(true);
     setStatusBanner(null);
 
-    const [booksRes, chaptersRes, profilesRes] = await Promise.all([
+    const [booksRes, chaptersRes, profilesRes, ticketsRes] = await Promise.all([
       supabase.from('books').select('id, slug, title, publication_status').order('title'),
       supabase
         .from('chapters')
         .select('id, chapter_number, slug, title, content, access_level, publication_status, book_id')
         .order('chapter_number', { ascending: true }),
-      supabase.from('profiles').select('id, display_name, role, created_at').limit(100)
+      supabase.from('profiles').select('id, display_name, role, created_at').limit(100),
+      fetchAllSupportTicketsAdmin()
     ]);
 
     const errors: string[] = [];
@@ -194,6 +213,8 @@ export function AdminDashboardPage() {
     setRemoteBooks(fetchedBooks);
     setRemoteChapters((chaptersRes.data as RemoteChapterRow[] | null) || []);
     setProfiles((profilesRes.data as ReaderProfileRow[] | null) || []);
+    setSupportTickets(ticketsRes.tickets);
+    setSupportNeedsSql(ticketsRes.needsSqlSetup);
 
     setSelectedBookId((prev) => prev || fetchedBooks[0]?.id || '');
 
@@ -395,7 +416,7 @@ export function AdminDashboardPage() {
   if (authLoading) {
     return (
       <div className="max-w-[900px] mx-auto px-5 sm:px-8 py-16">
-        <div className="rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-xs p-10 text-center text-sm text-[#6f6a62] dark:text-white/60">
+        <div className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-10 text-center text-sm text-[#6f6a62] dark:text-white/60">
           Verifying administrator access…
         </div>
       </div>
@@ -405,11 +426,11 @@ export function AdminDashboardPage() {
   if (!user || !isAdmin) {
     return (
       <div className="max-w-[680px] mx-auto px-5 sm:px-8 py-14 sm:py-20">
-        <div className="animate-enter rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl p-8 sm:p-12 text-center shadow-sm">
-          <div className="w-12 h-12 rounded-lg bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] flex items-center justify-center mx-auto mb-5">
+        <div className="animate-enter rounded-xl bg-li-surface backdrop-blur-xl p-8 sm:p-12 text-center shadow-sm">
+          <div className="w-12 h-12 rounded-lg bg-li-accent/15 text-li-accent-strong flex items-center justify-center mx-auto mb-5">
             <Lock className="w-5 h-5" />
           </div>
-          <p className="text-xs font-medium tracking-[0.2em] uppercase text-[#8a642f] dark:text-[#dfb777]">
+          <p className="text-xs font-medium tracking-[0.2em] uppercase text-li-accent-strong">
             Administration
           </p>
           <h1 className="mt-2 font-serif text-3xl sm:text-5xl font-medium text-[#111111] dark:text-white">
@@ -423,7 +444,7 @@ export function AdminDashboardPage() {
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link
               to="/account"
-              className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-xs font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] transition-all active:scale-95"
+              className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-all active:scale-95"
             >
               <span>{user ? 'Open User Dashboard' : 'Sign In'}</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -445,7 +466,7 @@ export function AdminDashboardPage() {
       {/* Header */}
       <header className="animate-enter flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 text-xs font-medium tracking-[0.18em] uppercase text-[#8a642f] dark:text-[#dfb777]">
+          <div className="inline-flex items-center gap-2 text-xs font-medium tracking-[0.18em] uppercase text-li-accent-strong">
             <Shield className="w-3.5 h-3.5" />
             <span>Website Control Center</span>
           </div>
@@ -469,7 +490,7 @@ export function AdminDashboardPage() {
           </button>
           <Link
             to="/account"
-            className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] transition-all"
+            className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-all"
           >
             <span>User Dashboard</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -483,7 +504,7 @@ export function AdminDashboardPage() {
           className={`rounded-lg px-4 py-3 text-xs font-medium ${
             statusBanner.isError
               ? 'bg-red-500/10 text-[#9b3d35] dark:text-[#f0c1b9]'
-              : 'bg-white dark:bg-[#121212] shadow-xs text-[#8a642f] dark:text-[#dfb777]'
+              : 'bg-li-surface shadow-xs text-li-accent-strong'
           }`}
         >
           {statusBanner.text}
@@ -491,7 +512,7 @@ export function AdminDashboardPage() {
       )}
 
       {statusBanner?.isError && statusBanner.text.toLowerCase().includes('permission denied') && (
-        <div className="rounded-xl bg-white dark:bg-[#121212] shadow-xs p-5 sm:p-6 space-y-4">
+        <div className="rounded-xl bg-li-surface shadow-xs p-5 sm:p-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="font-serif text-xl font-medium text-[#111111] dark:text-white">
@@ -512,7 +533,7 @@ export function AdminDashboardPage() {
                 setSqlCopied(true);
                 window.setTimeout(() => setSqlCopied(false), 2500);
               }}
-              className="inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] transition-all shrink-0 cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-all shrink-0 cursor-pointer"
             >
               {sqlCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
               <span>{sqlCopied ? 'Copied SQL' : 'Copy SQL Fix'}</span>
@@ -535,11 +556,16 @@ export function AdminDashboardPage() {
             { id: 'overview', label: 'Overview', icon: Layers },
             { id: 'books', label: 'Books Catalog', icon: BookOpen },
             { id: 'chapters', label: 'Chapter Publisher', icon: FileText },
-            { id: 'readers', label: 'Readers & Access', icon: Users }
+            { id: 'readers', label: 'Readers & Access', icon: Users },
+            { id: 'support', label: 'Customer Service', icon: LifeBuoy }
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
+          const openSupportCount =
+            tab.id === 'support'
+              ? supportTickets.filter((t) => t.status !== 'resolved').length
+              : 0;
           return (
             <button
               key={tab.id}
@@ -549,12 +575,23 @@ export function AdminDashboardPage() {
               onClick={() => setActiveTab(tab.id)}
               className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium transition-all cursor-pointer ${
                 active
-                  ? 'bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black shadow-sm'
-                  : 'text-[#6f6a62] dark:text-white/65 hover:text-[#111111] dark:hover:text-[#dfb777]'
+                  ? 'bg-li-accent text-li-accent-fg shadow-sm'
+                  : 'text-[#6f6a62] dark:text-white/65 hover:text-[#111111] dark:hover:text-li-accent-strong'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
               <span>{tab.label}</span>
+              {openSupportCount > 0 && (
+                <span
+                  className={`min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold inline-flex items-center justify-center tabular-nums ${
+                    active
+                      ? 'bg-black/20 text-li-accent-fg'
+                      : 'bg-li-accent/18 text-li-accent-strong'
+                  }`}
+                >
+                  {openSupportCount}
+                </span>
+              )}
             </button>
           );
         })}
@@ -580,9 +617,9 @@ export function AdminDashboardPage() {
             ].map((stat) => (
               <div
                 key={stat.label}
-                className="rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-xs p-5 sm:p-6"
+                className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-5 sm:p-6"
               >
-                <p className="text-xs font-medium text-[#8a642f] dark:text-[#dfb777]">{stat.label}</p>
+                <p className="text-xs font-medium text-li-accent-strong">{stat.label}</p>
                 <p className="mt-2 text-3xl font-bold tabular-nums text-[#111111] dark:text-white">
                   {stat.value}
                 </p>
@@ -591,9 +628,9 @@ export function AdminDashboardPage() {
             ))}
           </div>
 
-          <div className="rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-xs p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-4">
-              <div className="w-11 h-11 rounded-lg bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] flex items-center justify-center shrink-0">
+              <div className="w-11 h-11 rounded-lg bg-li-accent/15 text-li-accent-strong flex items-center justify-center shrink-0">
                 <CheckCircle2 className="w-5 h-5" />
               </div>
               <div>
@@ -609,7 +646,7 @@ export function AdminDashboardPage() {
             <button
               type="button"
               onClick={() => setActiveTab('chapters')}
-              className="rounded-full px-5 py-2.5 text-xs font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] shrink-0 cursor-pointer transition-all"
+              className="rounded-full px-5 py-2.5 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover shrink-0 cursor-pointer transition-all"
             >
               Manage Chapters
             </button>
@@ -627,7 +664,7 @@ export function AdminDashboardPage() {
             return (
               <article
                 key={book.slug}
-                className="rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-xs p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5"
+                className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5"
               >
                 <div className="flex items-center gap-4 min-w-0">
                   <img
@@ -662,7 +699,7 @@ export function AdminDashboardPage() {
                     type="button"
                     disabled={busy}
                     onClick={() => void handleSyncOrToggleBook(book.slug, book.title, remote)}
-                    className="rounded-full px-4 py-2 text-xs font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] transition-all cursor-pointer disabled:opacity-60"
+                    className="rounded-full px-4 py-2 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-all cursor-pointer disabled:opacity-60"
                   >
                     {!remote
                       ? 'Sync to Database'
@@ -680,9 +717,9 @@ export function AdminDashboardPage() {
       {/* Chapter Publisher */}
       {activeTab === 'chapters' && (
         <div className="animate-enter-2 grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-          <section className="lg:col-span-5 min-w-0 rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-xs p-6 sm:p-7">
+          <section className="lg:col-span-5 min-w-0 rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-7">
             <div className="flex items-center gap-2 mb-4">
-              <Plus className="w-4 h-4 text-[#8a642f] dark:text-[#dfb777]" />
+              <Plus className="w-4 h-4 text-li-accent-strong" />
               <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
                 Publish New Chapter
               </h2>
@@ -818,7 +855,7 @@ export function AdminDashboardPage() {
               <button
                 type="submit"
                 disabled={savingChapter}
-                className="w-full rounded-full py-3 text-xs font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] transition-all cursor-pointer disabled:opacity-60"
+                className="w-full rounded-full py-3 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-all cursor-pointer disabled:opacity-60"
               >
                 {savingChapter ? 'Saving Chapter…' : 'Save & Publish Chapter'}
               </button>
@@ -826,7 +863,7 @@ export function AdminDashboardPage() {
           </section>
 
           <section className="lg:col-span-7 min-w-0 space-y-3">
-            <div className="rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-xs p-6 sm:p-7">
+            <div className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-7">
               <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
                 Database Chapters ({remoteChapters.length})
               </h2>
@@ -846,7 +883,7 @@ export function AdminDashboardPage() {
                       className="rounded-lg bg-black/[0.03] dark:bg-white/[0.05] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
-                        <p className="text-[11px] font-medium text-[#8a642f] dark:text-[#dfb777]">
+                        <p className="text-[11px] font-medium text-li-accent-strong">
                           {bookTitleById.get(ch.book_id) || 'Book'} · Chapter {ch.chapter_number}
                         </p>
                         <h3 className="font-serif text-xl font-medium text-[#111111] dark:text-white truncate">
@@ -860,7 +897,7 @@ export function AdminDashboardPage() {
                           onClick={() => void handleToggleChapterPub(ch)}
                           className={`rounded-full px-3 py-1 text-xs font-medium cursor-pointer transition-colors ${
                             ch.publication_status === 'published_public'
-                              ? 'bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black'
+                              ? 'bg-li-accent text-li-accent-fg'
                               : 'bg-black/[0.06] dark:bg-white/[0.1] text-[#6f6a62] dark:text-white/70'
                           }`}
                         >
@@ -914,7 +951,7 @@ export function AdminDashboardPage() {
 
       {/* Readers & Access */}
       {activeTab === 'readers' && (
-        <section className="animate-enter-2 rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-xs p-6 sm:p-8">
+        <section className="animate-enter-2 rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
             <div>
               <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
@@ -945,11 +982,181 @@ export function AdminDashboardPage() {
                       {profile.id}
                     </p>
                   </div>
-                  <span className="rounded-full px-3 py-1 text-[11px] font-medium bg-[#b98b4d]/15 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] capitalize shrink-0">
+                  <span className="rounded-full px-3 py-1 text-[11px] font-medium bg-li-accent/15 text-li-accent-strong capitalize shrink-0">
                     {profile.role || 'reader'}
                   </span>
                 </div>
               ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Customer Service Tickets */}
+      {activeTab === 'support' && (
+        <section className="animate-enter-2 rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-8 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
+                Customer Service Inbox ({supportTickets.length})
+              </h2>
+              <p className="mt-1 text-xs text-[#6f6a62] dark:text-white/55">
+                Respond to reader requests, bug reports, and account questions submitted from Help &amp; FAQs.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: 'all', label: 'All' },
+                  { id: 'open', label: 'Open' },
+                  { id: 'in_progress', label: 'In Progress' },
+                  { id: 'resolved', label: 'Resolved' }
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setTicketFilter(f.id)}
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
+                    ticketFilter === f.id
+                      ? 'bg-li-accent text-li-accent-fg'
+                      : 'bg-black/[0.045] dark:bg-white/[0.08] text-[#5c564e] dark:text-white/70'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {supportNeedsSql && (
+            <div className="rounded-xl bg-li-accent/12 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <p className="text-xs text-[#44403c] dark:text-white/80">
+                To store customer service tickets across devices in Supabase, run the updated SQL in{' '}
+                <span className="font-semibold">Supabase Dashboard → SQL Editor</span>.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard.writeText(SUPABASE_PERMISSIONS_SQL);
+                  setSqlCopied(true);
+                  window.setTimeout(() => setSqlCopied(false), 2500);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold bg-li-accent text-li-accent-fg cursor-pointer shrink-0"
+              >
+                {sqlCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{sqlCopied ? 'Copied SQL' : 'Copy Updated SQL'}</span>
+              </button>
+            </div>
+          )}
+
+          {supportTickets.filter((t) => ticketFilter === 'all' || t.status === ticketFilter).length === 0 ? (
+            <p className="py-8 text-sm text-center text-[#6f6a62] dark:text-white/60">
+              No customer service tickets match this filter.
+            </p>
+          ) : (
+            <div className="space-y-3.5">
+              {supportTickets
+                .filter((t) => ticketFilter === 'all' || t.status === ticketFilter)
+                .map((ticket) => {
+                  const draft = replyDrafts[ticket.id] ?? ticket.admin_reply ?? '';
+                  const isBusy = busyTicketId === ticket.id;
+                  return (
+                    <article
+                      key={ticket.id}
+                      className="rounded-xl bg-black/[0.03] dark:bg-white/[0.045] p-5 space-y-3"
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-xs font-mono text-li-accent-strong">
+                            {ticket.ticket_code} · {ticket.category} ·{' '}
+                            {ticket.priority === 'urgent' ? 'Urgent' : 'Standard'} ·{' '}
+                            {new Date(ticket.created_at).toLocaleString()}
+                          </p>
+                          <h3 className="mt-1 font-serif text-2xl font-medium text-[#111111] dark:text-white">
+                            {ticket.subject}
+                          </h3>
+                          <p className="mt-0.5 text-xs text-[#6f6a62] dark:text-white/60">
+                            From {ticket.requester_name} ({ticket.requester_email})
+                          </p>
+                        </div>
+
+                        <div className="w-40 shrink-0">
+                          <SelectMenu
+                            ariaLabel={`Status for ${ticket.ticket_code}`}
+                            value={ticket.status}
+                            disabled={isBusy}
+                            onChange={async (val) => {
+                              setBusyTicketId(ticket.id);
+                              const { updated, error } = await updateSupportTicketAdmin(ticket, {
+                                status: val as SupportStatus
+                              });
+                              if (error) {
+                                setStatusBanner({ text: error, isError: true });
+                              } else {
+                                setSupportTickets((prev) =>
+                                  prev.map((item) => (item.id === updated.id ? updated : item))
+                                );
+                              }
+                              setBusyTicketId(null);
+                            }}
+                            options={[
+                              { value: 'open', label: 'Open' },
+                              { value: 'in_progress', label: 'In Progress' },
+                              { value: 'resolved', label: 'Resolved' }
+                            ]}
+                          />
+                        </div>
+                      </div>
+
+                      <p className="text-sm leading-relaxed text-[#44403c] dark:text-white/80 whitespace-pre-line">
+                        {ticket.message}
+                      </p>
+
+                      <div className="pt-2 flex flex-col sm:flex-row gap-2.5">
+                        <textarea
+                          rows={2}
+                          value={draft}
+                          onChange={(e) =>
+                            setReplyDrafts((prev) => ({ ...prev, [ticket.id]: e.target.value }))
+                          }
+                          placeholder="Write an official customer service reply…"
+                          className="flex-1 min-w-0 rounded-lg px-3.5 py-2 text-xs bg-li-surface text-[#111111] dark:text-white placeholder:text-[#8e887f] dark:placeholder:text-white/45 focus:outline-none focus:ring-2 focus:ring-li-accent/40 resize-y"
+                        />
+                        <button
+                          type="button"
+                          disabled={isBusy || !draft.trim()}
+                          onClick={async () => {
+                            setBusyTicketId(ticket.id);
+                            const nextStatus: SupportStatus =
+                              ticket.status === 'open' ? 'in_progress' : ticket.status;
+                            const { updated, error } = await updateSupportTicketAdmin(ticket, {
+                              admin_reply: draft.trim(),
+                              status: nextStatus
+                            });
+                            if (error) {
+                              setStatusBanner({ text: error, isError: true });
+                            } else {
+                              setSupportTickets((prev) =>
+                                prev.map((item) => (item.id === updated.id ? updated : item))
+                              );
+                              setStatusBanner({
+                                text: `Saved reply to ${ticket.ticket_code}.`,
+                                isError: false
+                              });
+                            }
+                            setBusyTicketId(null);
+                          }}
+                          className="inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover cursor-pointer disabled:opacity-50 shrink-0 self-start sm:self-end"
+                        >
+                          <Send className="w-3.5 h-3.5" />
+                          <span>{ticket.admin_reply ? 'Update Reply' : 'Send Reply'}</span>
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
             </div>
           )}
         </section>

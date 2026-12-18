@@ -8,14 +8,14 @@ import { useAuth } from '../context/AuthContext';
 type PoetryCanvas = 'midnight' | 'paper' | 'sepia';
 
 const CANVAS_SURFACE: Record<PoetryCanvas, string> = {
-  midnight: 'bg-black text-white',
-  paper: 'bg-[#F2F3F5] text-[#111111]',
+  midnight: 'bg-li-canvas text-white',
+  paper: 'bg-li-canvas text-[#111111]',
   sepia: 'bg-[#F2E7D3] text-[#433422]'
 };
 
 const CARD_SURFACE: Record<PoetryCanvas, string> = {
-  midnight: 'bg-[#121212] backdrop-blur-xl',
-  paper: 'bg-white shadow-xs',
+  midnight: 'bg-li-surface backdrop-blur-xl',
+  paper: 'bg-li-surface shadow-xs',
   sepia: 'bg-[#EAE0CC]/90 backdrop-blur-xl'
 };
 
@@ -26,8 +26,8 @@ const SOFT_BTN: Record<PoetryCanvas, string> = {
 };
 
 const ACTIVE_BTN: Record<PoetryCanvas, string> = {
-  midnight: 'bg-[#dfb777] text-black font-semibold shadow-sm',
-  paper: 'bg-[#b98b4d] text-white font-semibold shadow-sm',
+  midnight: 'bg-li-accent text-li-accent-fg font-semibold shadow-sm',
+  paper: 'bg-li-accent text-li-accent-fg font-semibold shadow-sm',
   sepia: 'bg-[#9a6b2f] text-white font-semibold shadow-sm'
 };
 
@@ -38,8 +38,8 @@ const MUTED_COLOR: Record<PoetryCanvas, string> = {
 };
 
 const ACCENT_COLOR: Record<PoetryCanvas, string> = {
-  midnight: 'text-[#dfb777]',
-  paper: 'text-[#8a642f]',
+  midnight: 'text-li-accent-strong',
+  paper: 'text-li-accent-strong',
   sepia: 'text-[#8a642f]'
 };
 
@@ -186,7 +186,7 @@ export function PoetryPage() {
               <h2 className="mt-3 font-serif text-3xl sm:text-5xl font-medium leading-[1.12]">
                 {poem.title}
               </h2>
-              <div className={`w-10 h-px my-7 ${canvas === 'midnight' ? 'bg-[#dfb777]/45' : 'bg-[#b98b4d]/45'}`} />
+              <div className="w-10 h-px my-7 bg-li-accent/45" />
               <p className="protected-prose font-serif text-xl sm:text-[21px] leading-[1.88] whitespace-pre-line max-w-prose">
                 {poem.lines}
               </p>
@@ -195,7 +195,7 @@ export function PoetryPage() {
 
           {!user && lockedPoems.length > 0 && (
             <div className={`p-8 sm:p-10 rounded-xl text-center space-y-4 ${CARD_SURFACE[canvas]}`}>
-              <div className="w-11 h-11 rounded-full mx-auto bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 flex items-center justify-center text-[#8a642f] dark:text-[#dfb777]">
+              <div className="w-11 h-11 rounded-full mx-auto bg-li-accent/15 flex items-center justify-center text-li-accent-strong">
                 <Lock className="w-4 h-4" />
               </div>
               <h2 className="font-serif text-2xl sm:text-3xl font-medium">

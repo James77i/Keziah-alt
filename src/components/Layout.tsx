@@ -6,6 +6,7 @@ import {
   Camera,
   Feather,
   Heart,
+  HelpCircle,
   Home,
   Info,
   Lock,
@@ -71,7 +72,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   if (isReadingRoom) {
     return (
-      <div className="min-h-screen overflow-x-clip bg-[#F2F3F5] text-[#111111] dark:bg-black dark:text-white">
+      <div className="min-h-screen overflow-x-clip bg-li-canvas text-[#111111] dark:text-white">
         <main>{children}</main>
       </div>
     );
@@ -80,13 +81,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const userInitial = (displayName || user?.email || 'R').trim().charAt(0).toUpperCase();
 
   return (
-    <div className="min-h-screen flex flex-col overflow-x-clip bg-[#F2F3F5] text-[#111111] dark:bg-black dark:text-white transition-colors duration-300">
+    <div className="min-h-screen flex flex-col overflow-x-clip bg-li-canvas text-[#111111] dark:text-white transition-colors duration-300">
       {/* Full-Width Top Bar (Frosted Glass on Scroll) */}
       <header
         className={`sticky top-0 z-40 h-16 transition-all duration-300 ${
           isScrolled
-            ? 'bg-[#F2F3F5]/70 dark:bg-black/45 backdrop-blur-2xl backdrop-saturate-150 shadow-[0_8px_32px_rgba(0,0,0,0.08)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.65)]'
-            : 'bg-[#F2F3F5] dark:bg-black'
+            ? 'bg-li-canvas/75 backdrop-blur-2xl backdrop-saturate-150 shadow-[0_8px_32px_rgba(0,0,0,0.08)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.65)]'
+            : 'bg-li-canvas'
         }`}
       >
         <div className="h-full px-5 sm:px-8 lg:px-10 flex items-center justify-between gap-2 sm:gap-4">
@@ -100,7 +101,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               alt="Luminous Ink"
               className="w-7 h-7 sm:w-8 sm:h-8 object-contain shrink-0"
             />
-            <span className="font-serif text-[19px] sm:text-[21px] font-semibold tracking-[0.03em] text-[#b98b4d] dark:text-[#dfb777] whitespace-nowrap truncate">
+            <span className="font-serif text-[19px] sm:text-[21px] font-semibold tracking-[0.03em] text-li-accent-strong whitespace-nowrap truncate">
               Luminous Ink
             </span>
           </Link>
@@ -113,7 +114,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               title="Home"
               className={`w-11 h-11 rounded-full inline-flex items-center justify-center shrink-0 transition-all duration-200 active:scale-95 ${
                 pathname === '/'
-                  ? 'bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black'
+                  ? 'bg-li-accent text-li-accent-fg'
                   : isScrolled
                     ? 'bg-black/[0.07] hover:bg-black/[0.12] text-[#111111] dark:bg-white/[0.1] dark:hover:bg-white/[0.16] dark:text-white backdrop-blur-md'
                     : 'bg-black/[0.06] hover:bg-black/[0.1] text-[#111111] dark:bg-[#1a1a1a] dark:hover:bg-[#242424] dark:text-white'
@@ -159,7 +160,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 title="Browse Library"
                 className={`p-1 rounded-full transition-colors shrink-0 ${
                   pathname === '/library'
-                    ? 'text-[#8a642f] dark:text-[#dfb777]'
+                    ? 'text-li-accent-strong'
                     : 'text-[#6f6a62] hover:text-[#111111] dark:text-white/65 dark:hover:text-white'
                 }`}
               >
@@ -192,7 +193,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     : 'bg-black/[0.05] hover:bg-black/[0.09] dark:bg-[#1a1a1a] dark:hover:bg-[#242424]'
                 }`}
               >
-                <Shield className="w-3.5 h-3.5 text-[#8a642f] dark:text-[#dfb777]" />
+                <Shield className="w-3.5 h-3.5 text-li-accent-strong" />
                 <span>Admin</span>
               </Link>
             )}
@@ -231,7 +232,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     className="w-full h-full rounded-full object-cover"
                   />
                 ) : (
-                  <span className="w-full h-full rounded-full bg-[#b98b4d] dark:bg-[#dfb777] text-white dark:text-black text-xs font-bold inline-flex items-center justify-center">
+                  <span className="w-full h-full rounded-full bg-li-accent text-li-accent-fg text-xs font-bold inline-flex items-center justify-center">
                     {userInitial}
                   </span>
                 )}
@@ -247,7 +248,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     : 'bg-black/[0.06] hover:bg-black/[0.1] dark:bg-[#1f1f1f] dark:hover:bg-[#2a2a2a]'
                 }`}
               >
-                <span className="w-full h-full rounded-full bg-[#b98b4d] dark:bg-[#dfb777] text-white dark:text-black inline-flex items-center justify-center">
+                <span className="w-full h-full rounded-full bg-li-accent text-li-accent-fg inline-flex items-center justify-center">
                   <User className="w-4 h-4" />
                 </span>
               </Link>
@@ -260,9 +261,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <div className="flex-1 flex min-h-0">
         {/* Desktop Left Sidebar Rail */}
         <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 sticky top-16 h-[calc(100vh-4rem)] p-4 pr-0">
-          <div className="h-full rounded-xl bg-white dark:bg-[#0d0d0d] shadow-xs dark:shadow-none px-3.5 py-5 flex flex-col justify-between overflow-y-auto">
+          <div className="h-full rounded-xl bg-li-sidebar shadow-xs dark:shadow-none px-3.5 py-5 flex flex-col justify-between overflow-y-auto">
             <div>
-              <p className="px-3 text-[11px] font-medium uppercase tracking-[0.16em] text-[#8a642f] dark:text-[#dfb777]">
+              <p className="px-3 text-[11px] font-medium uppercase tracking-[0.16em] text-li-accent-strong">
                 Your Reading World
               </p>
 
@@ -275,6 +276,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   { to: '/community', label: 'Community', icon: MessageSquare, end: false },
                   { to: '/about', label: 'About', icon: Info, end: false },
                   { to: '/dedication', label: 'Dedication', icon: Heart, end: false },
+                  ...(user
+                    ? [{ to: '/support', label: 'Help & FAQs', icon: HelpCircle, end: false }]
+                    : []),
                   {
                     to: '/account',
                     label: user ? 'User Dashboard' : 'Reader Account',
@@ -294,8 +298,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
                       className={({ isActive }) =>
                         `flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[14px] font-medium transition-all duration-200 active:scale-[0.98] ${
                           isActive
-                            ? 'bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black shadow-sm'
-                            : 'text-[#5c564e] hover:bg-black/[0.04] hover:text-[#111111] dark:text-white/65 dark:hover:bg-white/[0.07] dark:hover:text-[#dfb777]'
+                            ? 'bg-li-accent text-li-accent-fg shadow-sm'
+                            : 'text-[#5c564e] hover:bg-black/[0.04] hover:text-[#111111] dark:text-white/65 dark:hover:bg-white/[0.07] dark:hover:text-li-accent-strong'
                         }`
                       }
                     >
@@ -323,7 +327,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 className="w-10 aspect-[2/3] rounded-md object-cover shrink-0 shadow-sm group-hover:scale-105 transition-transform duration-300"
               />
               <div className="min-w-0 flex-1">
-                <span className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-[0.12em] text-[#8a642f] dark:text-[#dfb777]">
+                <span className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-[0.12em] text-li-accent-strong">
                   {!user && featuredBook.status === 'available' && <Lock className="w-2.5 h-2.5" />}
                   <span>
                     {featuredBook.status === 'coming-soon'
@@ -336,7 +340,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <span className="block text-xs font-medium text-[#111111] dark:text-white truncate">
                   {featuredBook.title}
                 </span>
-                <span className="block text-[11px] font-medium text-[#8a642f] dark:text-[#dfb777]">
+                <span className="block text-[11px] font-medium text-li-accent-strong">
                   {featuredBook.status === 'coming-soon'
                     ? 'Preview book →'
                     : user
@@ -352,28 +356,33 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <div className="flex-1 min-w-0 flex flex-col">
           <main className="flex-1 min-w-0 pb-24 lg:pb-12">{children}</main>
 
-          <footer className="hidden lg:block bg-[#E8EAEE]/80 dark:bg-black/60 backdrop-blur-md">
+          <footer className="hidden lg:block bg-li-footer/80 backdrop-blur-md">
             <div className="max-w-[1160px] mx-auto px-5 sm:px-8 lg:px-12 py-8 flex items-center justify-between gap-6">
               <p className="text-xs text-[#6f6a62] dark:text-white/50">
                 © {new Date().getFullYear()}{' '}
-                <span className="font-medium text-[#8a642f] dark:text-[#dfb777]">
+                <span className="font-medium text-li-accent-strong">
                   Luminous Ink by M.L.
                 </span>{' '}
                 · Silence, Put Into Words.
               </p>
-              <div className="flex items-center gap-5 text-xs text-[#5c564e] dark:text-white/60">
-                <Link to="/about" className="hover:text-[#8a642f] dark:hover:text-[#dfb777] transition-colors">
+              <div className="flex flex-wrap items-center gap-5 text-xs text-[#5c564e] dark:text-white/60">
+                <Link to="/about" className="hover:text-li-accent-strong transition-colors">
                   About
                 </Link>
-                <Link to="/dedication" className="hover:text-[#8a642f] dark:hover:text-[#dfb777] transition-colors">
+                <Link to="/dedication" className="hover:text-li-accent-strong transition-colors">
                   Dedication
                 </Link>
-                <Link to="/community" className="hover:text-[#8a642f] dark:hover:text-[#dfb777] transition-colors">
+                <Link to="/community" className="hover:text-li-accent-strong transition-colors">
                   Community
                 </Link>
-                <Link to="/library" className="hover:text-[#8a642f] dark:hover:text-[#dfb777] transition-colors">
+                <Link to="/library" className="hover:text-li-accent-strong transition-colors">
                   Library
                 </Link>
+                {user && (
+                  <Link to="/support" className="hover:text-li-accent-strong transition-colors">
+                    Help &amp; FAQs
+                  </Link>
+                )}
               </div>
             </div>
           </footer>
@@ -391,7 +400,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           onClick={() => setMoreOpen(false)}
           className={({ isActive }) =>
             `flex flex-col items-center justify-center gap-1 px-3 py-1 rounded-lg text-[10px] font-medium transition-all ${
-              isActive ? 'text-[#8a642f] dark:text-[#dfb777]' : 'text-[#6f6a62] dark:text-white/50'
+              isActive ? 'text-li-accent-strong' : 'text-[#6f6a62] dark:text-white/50'
             }`
           }
         >
@@ -404,7 +413,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           onClick={() => setMoreOpen(false)}
           className={({ isActive }) =>
             `flex flex-col items-center justify-center gap-1 px-3 py-1 rounded-lg text-[10px] font-medium transition-all ${
-              isActive ? 'text-[#8a642f] dark:text-[#dfb777]' : 'text-[#6f6a62] dark:text-white/50'
+              isActive ? 'text-li-accent-strong' : 'text-[#6f6a62] dark:text-white/50'
             }`
           }
         >
@@ -417,7 +426,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           to={featuredBookHref}
           onClick={() => setMoreOpen(false)}
           aria-label="Open Reading Room"
-          className="-mt-6 w-12 h-12 rounded-full bg-[#b98b4d] dark:bg-[#dfb777] text-white dark:text-black shadow-lg inline-flex items-center justify-center hover:scale-105 active:scale-95 transition-transform duration-200"
+          className="-mt-6 w-12 h-12 rounded-full bg-li-accent text-li-accent-fg shadow-lg inline-flex items-center justify-center hover:scale-105 active:scale-95 transition-transform duration-200"
         >
           <BookOpen className="w-5 h-5" />
         </Link>
@@ -427,7 +436,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           onClick={() => setMoreOpen(false)}
           className={({ isActive }) =>
             `flex flex-col items-center justify-center gap-1 px-3 py-1 rounded-lg text-[10px] font-medium transition-all ${
-              isActive ? 'text-[#8a642f] dark:text-[#dfb777]' : 'text-[#6f6a62] dark:text-white/50'
+              isActive ? 'text-li-accent-strong' : 'text-[#6f6a62] dark:text-white/50'
             }`
           }
         >
@@ -441,7 +450,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           aria-label="More pages"
           aria-expanded={moreOpen}
           className={`relative flex flex-col items-center justify-center gap-1 px-3 py-1 rounded-lg text-[10px] font-medium transition-all cursor-pointer ${
-            moreOpen ? 'text-[#8a642f] dark:text-[#dfb777]' : 'text-[#6f6a62] dark:text-white/50'
+            moreOpen ? 'text-li-accent-strong' : 'text-[#6f6a62] dark:text-white/50'
           }`}
         >
           <span className="relative inline-flex">
@@ -467,7 +476,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between px-2 pb-2">
-              <span className="text-xs font-medium uppercase tracking-[0.16em] text-[#8a642f] dark:text-[#dfb777]">
+              <span className="text-xs font-medium uppercase tracking-[0.16em] text-li-accent-strong">
                 Explore Luminous Ink
               </span>
               <button
@@ -490,6 +499,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
               { to: '/lens', label: 'Through My Lens', sub: 'Curated photography albums', icon: Camera },
               { to: '/about', label: 'About M.L.', sub: 'The world behind the words', icon: Info },
               { to: '/dedication', label: 'Dedication', sub: 'In loving memory of Maxwell', icon: Heart },
+              ...(user
+                ? [
+                    {
+                      to: '/support',
+                      label: 'Help & FAQs',
+                      sub: 'Customer service desk & common questions',
+                      icon: HelpCircle
+                    }
+                  ]
+                : []),
               {
                 to: '/account',
                 label: user ? 'User Dashboard' : 'Reader Account',
@@ -513,9 +532,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   key={item.to}
                   to={item.to}
                   onClick={() => setMoreOpen(false)}
-                  className="flex items-center gap-3.5 p-3.5 rounded-lg bg-[#F2F3F5] dark:bg-black/60 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-all active:scale-[0.98]"
+                  className="flex items-center gap-3.5 p-3.5 rounded-lg bg-li-canvas/60 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-all active:scale-[0.98]"
                 >
-                  <div className="w-10 h-10 rounded-full bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] inline-flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-full bg-li-accent/15 text-li-accent-strong inline-flex items-center justify-center shrink-0">
                     <Icon className="w-4 h-4" />
                   </div>
                   <div className="min-w-0 flex-1">

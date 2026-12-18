@@ -61,8 +61,8 @@ export function SelectMenu({
 
   const triggerClasses =
     variant === 'pill'
-      ? 'inline-flex items-center justify-between gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium bg-black/[0.05] hover:bg-black/[0.09] dark:bg-white/[0.08] dark:hover:bg-white/[0.13] text-[#111111] dark:text-white transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#b98b4d]/40 dark:focus:ring-[#dfb777]/40'
-      : 'w-full inline-flex items-center justify-between gap-2 rounded-lg px-3.5 py-2.5 text-sm bg-black/[0.04] hover:bg-black/[0.07] dark:bg-white/[0.07] dark:hover:bg-white/[0.11] text-[#111111] dark:text-white transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#b98b4d]/40 dark:focus:ring-[#dfb777]/40';
+      ? 'inline-flex items-center justify-between gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium bg-black/[0.05] hover:bg-black/[0.09] dark:bg-white/[0.08] dark:hover:bg-white/[0.13] text-[#111111] dark:text-white transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-li-accent/40'
+      : 'w-full inline-flex items-center justify-between gap-2 rounded-lg px-3.5 py-2.5 text-sm bg-black/[0.04] hover:bg-black/[0.07] dark:bg-white/[0.07] dark:hover:bg-white/[0.11] text-[#111111] dark:text-white transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-li-accent/40';
 
   return (
     <div ref={containerRef} className={`relative ${variant === 'field' ? 'w-full' : 'inline-block'} ${className}`}>
@@ -79,7 +79,7 @@ export function SelectMenu({
         <span className="truncate">{selectedOption ? selectedOption.label : placeholder}</span>
         <ChevronDown
           className={`w-3.5 h-3.5 shrink-0 text-[#6f6a62] dark:text-white/65 transition-transform duration-200 ${
-            open ? 'rotate-180 text-[#8a642f] dark:text-[#dfb777]' : ''
+            open ? 'rotate-180 text-li-accent-strong' : ''
           }`}
         />
       </button>
@@ -104,7 +104,7 @@ export function SelectMenu({
                   }}
                   className={`w-full flex items-center justify-between gap-2.5 rounded-lg px-3 py-2 text-left text-xs transition-colors cursor-pointer ${
                     isSelected
-                      ? 'bg-[#b98b4d]/15 text-[#8a642f] dark:bg-[#dfb777]/18 dark:text-[#dfb777] font-semibold'
+                      ? 'bg-li-accent/16 text-li-accent-strong font-semibold'
                       : 'text-[#111111] dark:text-white/90 hover:bg-[#F2F3F5] dark:hover:bg-white/[0.08]'
                   }`}
                 >

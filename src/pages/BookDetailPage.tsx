@@ -98,7 +98,7 @@ export function BookDetailPage() {
         </p>
         <Link
           to="/library"
-          className="mt-7 inline-block px-6 py-3 rounded-full text-xs font-semibold bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black"
+          className="mt-7 inline-block px-6 py-3 rounded-full text-xs font-semibold bg-li-accent text-li-accent-fg"
         >
           Return to The Library
         </Link>
@@ -156,7 +156,7 @@ export function BookDetailPage() {
       </Link>
 
       {/* Book Header Card */}
-      <section className="animate-enter-1 rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl p-6 sm:p-10 grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-12 items-center shadow-sm">
+      <section className="animate-enter-1 rounded-xl bg-li-surface backdrop-blur-xl p-6 sm:p-10 grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-12 items-center shadow-sm">
         <div className="md:col-span-4 max-w-[220px] mx-auto md:max-w-none w-full rounded-lg overflow-hidden shadow-[0_20px_48px_rgba(0,0,0,0.45)] ring-1 ring-inset ring-black/10 dark:ring-white/10">
           <ImageWithFallback
             src={book.cover}
@@ -168,7 +168,7 @@ export function BookDetailPage() {
         </div>
 
         <div className="md:col-span-8 min-w-0">
-          <p className="text-xs font-medium text-[#8a642f] dark:text-[#dfb777]">
+          <p className="text-xs font-medium text-li-accent-strong">
             {book.genres.join(' · ')} · {book.statusLabel}
           </p>
           <h1 className="mt-2 font-serif text-4xl sm:text-6xl font-medium leading-[1.06] text-[#111111] dark:text-white">
@@ -178,7 +178,7 @@ export function BookDetailPage() {
             Written by {book.author} · {book.chapterNote}
           </p>
 
-          <p className="mt-4 font-serif italic text-2xl text-[#8a642f] dark:text-[#dfb777]">
+          <p className="mt-4 font-serif italic text-2xl text-li-accent-strong">
             {book.tagline}
           </p>
 
@@ -194,7 +194,7 @@ export function BookDetailPage() {
             ) : !user ? (
               <Link
                 to={accountGateHref}
-                className="inline-flex items-center gap-2 px-7 py-3 rounded-full text-[13px] font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] transition-all duration-200 hover:-translate-y-0.5 active:scale-95 whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-7 py-3 rounded-full text-[13px] font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-all duration-200 hover:-translate-y-0.5 active:scale-95 whitespace-nowrap"
               >
                 <Lock className="w-4 h-4" />
                 <span>Sign In to Read</span>
@@ -202,7 +202,7 @@ export function BookDetailPage() {
             ) : firstChapterHref ? (
               <Link
                 to={firstChapterHref}
-                className="inline-flex items-center gap-2 px-7 py-3 rounded-full text-[13px] font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] transition-all duration-200 hover:-translate-y-0.5 active:scale-95 whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-7 py-3 rounded-full text-[13px] font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-all duration-200 hover:-translate-y-0.5 active:scale-95 whitespace-nowrap"
               >
                 <BookOpen className="w-4 h-4" />
                 <span>Start Reading</span>
@@ -219,7 +219,7 @@ export function BookDetailPage() {
               onClick={toggleSave}
               className={`inline-flex items-center gap-2 px-5 py-3 rounded-full text-[13px] font-medium transition-all duration-200 active:scale-95 cursor-pointer whitespace-nowrap disabled:opacity-60 ${
                 user && isSaved
-                  ? 'bg-[#b98b4d]/15 text-[#8a642f] dark:bg-[#dfb777]/20 dark:text-[#dfb777]'
+                  ? 'bg-li-accent/18 text-li-accent-strong'
                   : 'bg-black/[0.05] hover:bg-black/[0.09] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] text-[#111111] dark:text-white'
               }`}
             >
@@ -228,7 +228,7 @@ export function BookDetailPage() {
             </button>
 
             {saveFeedback && (
-              <span role="status" className="text-xs text-[#8a642f] dark:text-[#dfb777]">
+              <span role="status" className="text-xs text-li-accent-strong">
                 {saveFeedback}
               </span>
             )}
@@ -237,7 +237,7 @@ export function BookDetailPage() {
       </section>
 
       {/* Segmented Chapters / Synopsis Card */}
-      <section className="animate-enter-2 rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-xs p-6 sm:p-9">
+      <section className="animate-enter-2 rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-9">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5">
           <div
             role="tablist"
@@ -251,8 +251,8 @@ export function BookDetailPage() {
               onClick={() => setActiveTab('chapters')}
               className={`px-5 py-2 rounded-full text-xs font-medium transition-all duration-200 cursor-pointer active:scale-95 ${
                 activeTab === 'chapters'
-                  ? 'bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black shadow-sm'
-                  : 'text-[#6f6a62] dark:text-white/65 hover:text-[#111111] dark:hover:text-[#dfb777]'
+                  ? 'bg-li-accent text-li-accent-fg shadow-sm'
+                  : 'text-[#6f6a62] dark:text-white/65 hover:text-[#111111] dark:hover:text-li-accent-strong'
               }`}
             >
               Chapters
@@ -264,8 +264,8 @@ export function BookDetailPage() {
               onClick={() => setActiveTab('synopsis')}
               className={`px-5 py-2 rounded-full text-xs font-medium transition-all duration-200 cursor-pointer active:scale-95 ${
                 activeTab === 'synopsis'
-                  ? 'bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black shadow-sm'
-                  : 'text-[#6f6a62] dark:text-white/65 hover:text-[#111111] dark:hover:text-[#dfb777]'
+                  ? 'bg-li-accent text-li-accent-fg shadow-sm'
+                  : 'text-[#6f6a62] dark:text-white/65 hover:text-[#111111] dark:hover:text-li-accent-strong'
               }`}
             >
               About the Book
@@ -288,8 +288,8 @@ export function BookDetailPage() {
             ))}
           </div>
         ) : !user && book.status === 'available' ? (
-          <div className="animate-enter mt-6 rounded-lg bg-[#F2F3F5] dark:bg-black/60 p-8 text-center">
-            <div className="w-11 h-11 rounded-full mx-auto bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 flex items-center justify-center text-[#8a642f] dark:text-[#dfb777]">
+          <div className="animate-enter mt-6 rounded-lg bg-li-canvas/60 p-8 text-center">
+            <div className="w-11 h-11 rounded-full mx-auto bg-li-accent/15 flex items-center justify-center text-li-accent-strong">
               <Lock className="w-4 h-4" />
             </div>
             <h2 className="mt-4 font-serif text-2xl sm:text-3xl font-medium text-[#111111] dark:text-white">
@@ -302,7 +302,7 @@ export function BookDetailPage() {
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <Link
                 to={accountGateHref}
-                className="px-6 py-2.5 rounded-full text-xs font-semibold bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black hover:opacity-90 transition-opacity"
+                className="px-6 py-2.5 rounded-full text-xs font-semibold bg-li-accent text-li-accent-fg hover:opacity-90 transition-opacity"
               >
                 Sign In to Unlock
               </Link>
@@ -341,10 +341,10 @@ export function BookDetailPage() {
                     <Link
                       key={ch.id}
                       to={`/read/${book.slug}/${ch.slug}`}
-                      className="group flex items-center justify-between gap-4 p-4 rounded-lg bg-[#F2F3F5] dark:bg-black/55 hover:bg-[#E6E8EC] dark:hover:bg-white/[0.08] hover:translate-x-1 transition-all duration-200"
+                      className="group flex items-center justify-between gap-4 p-4 rounded-lg bg-li-canvas/55 hover:bg-[#E6E8EC] dark:hover:bg-white/[0.08] hover:translate-x-1 transition-all duration-200"
                     >
                       <div className="flex items-center gap-4 min-w-0">
-                        <span className="w-9 h-9 rounded-full bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-xs font-mono tabular-nums text-[#8a642f] dark:text-[#dfb777] flex items-center justify-center shrink-0">
+                        <span className="w-9 h-9 rounded-full bg-li-accent/15 text-xs font-mono tabular-nums text-li-accent-strong flex items-center justify-center shrink-0">
                           {String(ch.chapter_number).padStart(2, '0')}
                         </span>
                         <div className="min-w-0">
@@ -356,7 +356,7 @@ export function BookDetailPage() {
                           </span>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2 text-xs font-medium text-[#8a642f] dark:text-[#dfb777] shrink-0">
+                      <div className="flex items-center gap-2 text-xs font-medium text-li-accent-strong shrink-0">
                         <span>Read</span>
                         <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
                       </div>
@@ -385,10 +385,10 @@ export function BookDetailPage() {
                   <Link
                     key={ch.slug}
                     to={`/read/${book.slug}/${ch.slug}`}
-                    className="group flex items-center justify-between gap-4 p-4 rounded-lg bg-[#F2F3F5] dark:bg-black/55 hover:bg-[#E6E8EC] dark:hover:bg-white/[0.08] hover:translate-x-1 transition-all duration-200"
+                    className="group flex items-center justify-between gap-4 p-4 rounded-lg bg-li-canvas/55 hover:bg-[#E6E8EC] dark:hover:bg-white/[0.08] hover:translate-x-1 transition-all duration-200"
                   >
                     <div className="flex items-center gap-4 min-w-0">
-                      <span className="w-9 h-9 rounded-full bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-xs font-mono tabular-nums text-[#8a642f] dark:text-[#dfb777] flex items-center justify-center shrink-0">
+                      <span className="w-9 h-9 rounded-full bg-li-accent/15 text-xs font-mono tabular-nums text-li-accent-strong flex items-center justify-center shrink-0">
                         {String(ch.chapterNumber).padStart(2, '0')}
                       </span>
                       <div className="min-w-0">
@@ -400,7 +400,7 @@ export function BookDetailPage() {
                         </span>
                       </div>
                     </div>
-                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#8a642f] dark:text-[#dfb777] shrink-0">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-li-accent-strong shrink-0">
                       <span>Read</span>
                       <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
                     </span>
@@ -434,7 +434,7 @@ export function BookDetailPage() {
           <h2 className="font-sans text-base font-semibold text-[#111111] dark:text-white">
             You may also like
           </h2>
-          <Link to="/library" className="text-xs font-medium text-[#8a642f] dark:text-[#dfb777] hover:underline">
+          <Link to="/library" className="text-xs font-medium text-li-accent-strong hover:underline">
             All books →
           </Link>
         </div>
@@ -444,7 +444,7 @@ export function BookDetailPage() {
             <Link
               key={item.slug}
               to={`/books/${item.slug}`}
-              className="group rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-xs p-5 flex items-center gap-4 hover:-translate-y-0.5 hover:shadow-md transition-all duration-300"
+              className="group rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-5 flex items-center gap-4 hover:-translate-y-0.5 hover:shadow-md transition-all duration-300"
             >
               <div className="w-16 shrink-0 rounded-lg overflow-hidden shadow-md ring-1 ring-inset ring-black/10 dark:ring-white/10">
                 <ImageWithFallback
@@ -455,7 +455,7 @@ export function BookDetailPage() {
                 />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-medium text-[#8a642f] dark:text-[#dfb777]">
+                <p className="text-[11px] font-medium text-li-accent-strong">
                   {item.statusLabel}
                 </p>
                 <h3 className="mt-0.5 font-serif text-2xl font-medium text-[#111111] dark:text-white truncate">

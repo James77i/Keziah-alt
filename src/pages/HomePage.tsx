@@ -133,7 +133,7 @@ export function HomePage() {
         </div>
 
         <div className="text-left sm:text-right">
-          <p className="text-xs font-medium text-[#8a642f] dark:text-[#dfb777]">
+          <p className="text-xs font-medium text-li-accent-strong">
             {getGreeting(now)}
           </p>
           <p className="text-sm font-medium text-[#111111] dark:text-white">{formattedDate}</p>
@@ -158,7 +158,7 @@ export function HomePage() {
                     onClick={() => setGuestBookIndex(idx)}
                     className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
                       idx === guestBookIndex
-                        ? 'w-5 bg-[#b98b4d] dark:bg-[#dfb777]'
+                        ? 'w-5 bg-li-accent'
                         : 'w-1.5 bg-black/15 dark:bg-white/20'
                     }`}
                   />
@@ -168,7 +168,7 @@ export function HomePage() {
           </div>
 
           {user ? (
-            <div className="group flex-1 rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl bg-dot-matrix p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-8 shadow-sm hover:shadow-lg transition-all duration-300">
+            <div className="group flex-1 rounded-xl bg-li-surface backdrop-blur-xl bg-dot-matrix p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-8 shadow-sm hover:shadow-lg transition-all duration-300">
               {/* Circular Progress Ring + Gold Continue Pill */}
               <div className="flex flex-col items-center justify-center gap-5 shrink-0">
                 <div className="relative w-36 h-36 flex items-center justify-center">
@@ -192,7 +192,7 @@ export function HomePage() {
                       strokeLinecap="round"
                       strokeDasharray={ringCircumference}
                       strokeDashoffset={ringDashOffset}
-                      className="text-[#b98b4d] dark:text-[#dfb777] transition-[stroke-dashoffset] duration-700 ease-out"
+                      className="text-li-accent-strong transition-[stroke-dashoffset] duration-700 ease-out"
                     />
                   </svg>
                   <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
@@ -204,7 +204,7 @@ export function HomePage() {
 
                 <Link
                   to={continueHref}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] shadow-sm transition-all duration-200 hover:-translate-y-0.5 active:scale-95 whitespace-nowrap"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover shadow-sm transition-all duration-200 hover:-translate-y-0.5 active:scale-95 whitespace-nowrap"
                 >
                   <BookOpen className="w-3.5 h-3.5" />
                   <span>Continue reading</span>
@@ -238,7 +238,7 @@ export function HomePage() {
               </div>
             </div>
           ) : (
-            <div className="group flex-1 rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl bg-dot-matrix p-6 sm:p-8 flex flex-col sm:flex-row items-center gap-7 sm:gap-8 shadow-sm hover:shadow-lg transition-all duration-300">
+            <div className="group flex-1 rounded-xl bg-li-surface backdrop-blur-xl bg-dot-matrix p-6 sm:p-8 flex flex-col sm:flex-row items-center gap-7 sm:gap-8 shadow-sm hover:shadow-lg transition-all duration-300">
               <Link
                 to={`/books/${guestFeaturedBook.slug}`}
                 className="w-32 sm:w-36 shrink-0 block rounded-lg overflow-hidden shadow-[0_18px_38px_rgba(0,0,0,0.42)] ring-1 ring-inset ring-black/10 dark:ring-white/10 group-hover:-translate-y-1 group-hover:scale-[1.03] transition-all duration-300 ease-out"
@@ -253,7 +253,7 @@ export function HomePage() {
               </Link>
 
               <div className="flex flex-col items-center sm:items-start text-center sm:text-left min-w-0 flex-1">
-                <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#8a642f] dark:text-[#dfb777]">
+                <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-li-accent-strong">
                   {guestFeaturedBook.genres.join(' · ')}
                 </span>
                 <h3 className="mt-2 font-serif text-3xl sm:text-4xl font-medium text-[#111111] dark:text-white">
@@ -273,7 +273,7 @@ export function HomePage() {
                 <div className="mt-5 flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
                   <Link
                     to={`/account?redirect=${encodeURIComponent(`/books/${guestFeaturedBook.slug}`)}`}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] shadow-sm transition-all duration-200 hover:-translate-y-0.5 active:scale-95 whitespace-nowrap"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover shadow-sm transition-all duration-200 hover:-translate-y-0.5 active:scale-95 whitespace-nowrap"
                   >
                     <Lock className="w-3.5 h-3.5" />
                     <span>Sign in to read</span>
@@ -293,9 +293,9 @@ export function HomePage() {
         {/* Right Column: Streak Tracker (Signed-in) OR Reader Account Invite (Guest) + Today's Quote */}
         <div className="lg:col-span-5 min-w-0 flex flex-col justify-between gap-3 pt-0 lg:pt-8">
           {user && streak ? (
-            <div className="rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4 shadow-xs hover:shadow-md transition-all duration-300">
+            <div className="rounded-xl bg-li-surface backdrop-blur-xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4 shadow-xs hover:shadow-md transition-all duration-300">
               <div className="flex items-center gap-3 shrink-0">
-                <div className="w-11 h-11 rounded-lg bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] flex items-center justify-center shrink-0">
+                <div className="w-11 h-11 rounded-lg bg-li-accent/15 text-li-accent-strong flex items-center justify-center shrink-0">
                   <Flame className="w-5 h-5" />
                 </div>
                 <div>
@@ -319,12 +319,12 @@ export function HomePage() {
                       <span
                         className={`w-5 h-5 rounded-full flex items-center justify-center transition-all duration-300 ${
                           active
-                            ? 'bg-[#b98b4d]/15 dark:bg-[#dfb777]/20 ring-2 ring-[#b98b4d] dark:ring-[#dfb777]'
+                            ? 'bg-li-accent/18 ring-2 ring-li-accent'
                             : 'bg-black/[0.07] dark:bg-white/[0.1]'
                         }`}
                       >
                         {active && (
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#b98b4d] dark:bg-[#dfb777]" />
+                          <span className="w-1.5 h-1.5 rounded-full bg-li-accent" />
                         )}
                       </span>
                     </div>
@@ -333,9 +333,9 @@ export function HomePage() {
               </div>
             </div>
           ) : (
-            <div className="rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl p-5 sm:p-6 flex items-center justify-between gap-4 shadow-xs hover:shadow-md transition-all duration-300">
+            <div className="rounded-xl bg-li-surface backdrop-blur-xl p-5 sm:p-6 flex items-center justify-between gap-4 shadow-xs hover:shadow-md transition-all duration-300">
               <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-11 h-11 rounded-lg bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] flex items-center justify-center shrink-0">
+                <div className="w-11 h-11 rounded-lg bg-li-accent/15 text-li-accent-strong flex items-center justify-center shrink-0">
                   <UserPlus className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
@@ -349,7 +349,7 @@ export function HomePage() {
               </div>
               <Link
                 to="/account?mode=signup"
-                className="rounded-full px-4 py-2 text-xs font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] transition-all shrink-0 whitespace-nowrap"
+                className="rounded-full px-4 py-2 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-all shrink-0 whitespace-nowrap"
               >
                 Join Free
               </Link>
@@ -357,9 +357,9 @@ export function HomePage() {
           )}
 
           {/* Today's Quote Card */}
-          <div className="flex-1 rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl p-6 flex flex-col justify-between shadow-xs hover:shadow-md transition-all duration-300">
+          <div className="flex-1 rounded-xl bg-li-surface backdrop-blur-xl p-6 flex flex-col justify-between shadow-xs hover:shadow-md transition-all duration-300">
             <div>
-              <div className="flex items-center gap-2 text-xs font-semibold text-[#8a642f] dark:text-[#dfb777]">
+              <div className="flex items-center gap-2 text-xs font-semibold text-li-accent-strong">
                 <Quote className="w-4 h-4" />
                 <span>Today&apos;s quote</span>
               </div>
@@ -373,7 +373,7 @@ export function HomePage() {
               <span className="text-[#6f6a62] dark:text-white/55">M.L. · Dedication</span>
               <Link
                 to="/dedication"
-                className="font-medium text-[#8a642f] dark:text-[#dfb777] hover:underline"
+                className="font-medium text-li-accent-strong hover:underline"
               >
                 Read dedication →
               </Link>
@@ -388,7 +388,7 @@ export function HomePage() {
           <h2 className="font-sans text-base font-semibold text-[#111111] dark:text-white">
             Also on the shelf
           </h2>
-          <Link to="/library" className="text-xs font-medium text-[#8a642f] dark:text-[#dfb777] hover:underline">
+          <Link to="/library" className="text-xs font-medium text-li-accent-strong hover:underline">
             View All →
           </Link>
         </div>
@@ -402,7 +402,7 @@ export function HomePage() {
               <Link
                 key={book.slug}
                 to={`/books/${book.slug}`}
-                className="group rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl p-5 shadow-xs hover:-translate-y-1 hover:shadow-md transition-all duration-300 flex gap-4 items-center"
+                className="group rounded-xl bg-li-surface backdrop-blur-xl p-5 shadow-xs hover:-translate-y-1 hover:shadow-md transition-all duration-300 flex gap-4 items-center"
               >
                 <div className="w-20 shrink-0 rounded-lg overflow-hidden shadow-[0_12px_26px_rgba(0,0,0,0.35)] ring-1 ring-inset ring-black/10 dark:ring-white/10">
                   <ImageWithFallback
@@ -414,7 +414,7 @@ export function HomePage() {
                 </div>
 
                 <div className="min-w-0 flex-1">
-                  <p className="text-[11px] font-medium text-[#8a642f] dark:text-[#dfb777]">
+                  <p className="text-[11px] font-medium text-li-accent-strong">
                     {book.statusLabel}
                   </p>
                   <h3 className="mt-1 font-serif text-2xl font-medium text-[#111111] dark:text-white truncate">
@@ -428,7 +428,7 @@ export function HomePage() {
                     <div className="mt-4 flex items-center gap-2.5">
                       <div className="flex-1 h-2 rounded-full bg-black/[0.07] dark:bg-white/[0.12] overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-[#b98b4d] dark:bg-[#dfb777] transition-all duration-500"
+                          className="h-full rounded-full bg-li-accent transition-all duration-500"
                           style={{ width: `${barPct}%` }}
                         />
                       </div>
@@ -438,7 +438,7 @@ export function HomePage() {
                     </div>
                   ) : (
                     <p className="mt-4 inline-flex items-center gap-1.5 text-[11px] font-medium text-[#6f6a62] dark:text-white/55">
-                      <Lock className="w-3 h-3 text-[#8a642f] dark:text-[#dfb777]" />
+                      <Lock className="w-3 h-3 text-li-accent-strong" />
                       <span>
                         {book.status === 'coming-soon' ? 'Coming soon' : 'Sign in to read'}
                       </span>
@@ -455,14 +455,14 @@ export function HomePage() {
       <section className="animate-enter-3 grid grid-cols-1 md:grid-cols-2 gap-3">
         <Link
           to="/poetry"
-          className="group rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl p-6 sm:p-8 shadow-xs hover:-translate-y-1 hover:shadow-md transition-all duration-300 flex flex-col justify-between"
+          className="group rounded-xl bg-li-surface backdrop-blur-xl p-6 sm:p-8 shadow-xs hover:-translate-y-1 hover:shadow-md transition-all duration-300 flex flex-col justify-between"
         >
           <div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium tracking-[0.14em] uppercase text-[#8a642f] dark:text-[#dfb777]">
+              <span className="text-xs font-medium tracking-[0.14em] uppercase text-li-accent-strong">
                 {user ? `The Poetry Room · ${POEMS.length} Poems` : 'The Poetry Room · Preview'}
               </span>
-              <ArrowRight className="w-4 h-4 text-[#8a642f] dark:text-[#dfb777] group-hover:translate-x-1 transition-transform duration-200" />
+              <ArrowRight className="w-4 h-4 text-li-accent-strong group-hover:translate-x-1 transition-transform duration-200" />
             </div>
             <h2 className="mt-2 font-serif text-3xl text-[#111111] dark:text-white">
               {samplePoem.title}
@@ -471,7 +471,7 @@ export function HomePage() {
               {user ? samplePoem.lines : guestPoemTeaser}
             </p>
           </div>
-          <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-[#8a642f] dark:text-[#dfb777]">
+          <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-li-accent-strong">
             {!user && <Lock className="w-3.5 h-3.5" />}
             <span>{user ? 'See all poems →' : 'Read preview & sign in for all →'}</span>
           </span>
@@ -479,14 +479,14 @@ export function HomePage() {
 
         <Link
           to="/lens"
-          className="group rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl p-6 sm:p-8 shadow-xs hover:-translate-y-1 hover:shadow-md transition-all duration-300 flex flex-col justify-between"
+          className="group rounded-xl bg-li-surface backdrop-blur-xl p-6 sm:p-8 shadow-xs hover:-translate-y-1 hover:shadow-md transition-all duration-300 flex flex-col justify-between"
         >
           <div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium tracking-[0.14em] uppercase text-[#8a642f] dark:text-[#dfb777]">
+              <span className="text-xs font-medium tracking-[0.14em] uppercase text-li-accent-strong">
                 {user ? 'Through My Lens · 4 Albums' : 'Through My Lens · Cover Preview'}
               </span>
-              <ArrowRight className="w-4 h-4 text-[#8a642f] dark:text-[#dfb777] group-hover:translate-x-1 transition-transform duration-200" />
+              <ArrowRight className="w-4 h-4 text-li-accent-strong group-hover:translate-x-1 transition-transform duration-200" />
             </div>
             <h2 className="mt-2 font-serif text-3xl text-[#111111] dark:text-white">
               The World, As I See It.
@@ -520,7 +520,7 @@ export function HomePage() {
               </div>
             )}
           </div>
-          <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-[#8a642f] dark:text-[#dfb777]">
+          <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-li-accent-strong">
             {!user && <Lock className="w-3.5 h-3.5" />}
             <span>{user ? 'Open gallery →' : 'View covers & sign in for full albums →'}</span>
           </span>

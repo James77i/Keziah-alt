@@ -116,7 +116,7 @@ export function LibraryPage() {
     <div className="max-w-[1260px] mx-auto px-5 sm:px-8 lg:px-12 py-7 sm:py-10 space-y-5">
       <div className="animate-enter flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="max-w-2xl">
-          <p className="text-xs font-medium tracking-[0.2em] uppercase text-[#8a642f] dark:text-[#dfb777]">
+          <p className="text-xs font-medium tracking-[0.2em] uppercase text-li-accent-strong">
             A World of Stories
           </p>
           <h1 className="mt-2 font-serif text-4xl sm:text-5xl font-medium text-[#111111] dark:text-white">
@@ -129,8 +129,8 @@ export function LibraryPage() {
         </div>
 
         {!user && (
-          <div className="inline-flex items-center gap-3 rounded-lg px-4 py-3 bg-white dark:bg-[#121212] backdrop-blur-xl shadow-xs shrink-0">
-            <div className="w-8 h-8 rounded-lg bg-[#b98b4d]/12 dark:bg-[#dfb777]/15 text-[#8a642f] dark:text-[#dfb777] flex items-center justify-center shrink-0">
+          <div className="inline-flex items-center gap-3 rounded-lg px-4 py-3 bg-li-surface backdrop-blur-xl shadow-xs shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-li-accent/15 text-li-accent-strong flex items-center justify-center shrink-0">
               <Lock className="w-4 h-4" />
             </div>
             <div className="text-xs">
@@ -139,7 +139,7 @@ export function LibraryPage() {
             </div>
             <Link
               to="/account?redirect=%2Flibrary"
-              className="rounded-full px-3.5 py-1.5 text-xs font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] transition-all"
+              className="rounded-full px-3.5 py-1.5 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-all"
             >
               Sign In
             </Link>
@@ -175,8 +175,8 @@ export function LibraryPage() {
               onClick={() => setFilter(tab.id)}
               className={`px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer active:scale-95 ${
                 filter === tab.id
-                  ? 'bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black shadow-sm'
-                  : 'text-[#6f6a62] dark:text-white/65 hover:text-[#111111] dark:hover:text-[#dfb777]'
+                  ? 'bg-li-accent text-li-accent-fg shadow-sm'
+                  : 'text-[#6f6a62] dark:text-white/65 hover:text-[#111111] dark:hover:text-li-accent-strong'
               }`}
             >
               {tab.label}
@@ -199,7 +199,7 @@ export function LibraryPage() {
 
       {/* Book List */}
       {filteredBooks.length === 0 ? (
-        <div className="animate-enter-2 rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-xs py-16 px-6 text-center">
+        <div className="animate-enter-2 rounded-xl bg-li-surface backdrop-blur-xl shadow-xs py-16 px-6 text-center">
           <p className="font-serif text-2xl text-[#111111] dark:text-white">
             No matching stories found.
           </p>
@@ -212,7 +212,7 @@ export function LibraryPage() {
               setFilter('all');
               handleQueryChange('');
             }}
-            className="mt-6 px-5 py-2.5 rounded-full text-xs font-semibold bg-[#b98b4d] text-white dark:bg-[#dfb777] dark:text-black cursor-pointer"
+            className="mt-6 px-5 py-2.5 rounded-full text-xs font-semibold bg-li-accent text-li-accent-fg cursor-pointer"
           >
             Reset Filters
           </button>
@@ -225,7 +225,7 @@ export function LibraryPage() {
             return (
               <article
                 key={book.slug}
-                className="group rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-xs p-6 sm:p-8 grid grid-cols-1 md:grid-cols-12 gap-7 sm:gap-9 items-center hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
+                className="group rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-8 grid grid-cols-1 md:grid-cols-12 gap-7 sm:gap-9 items-center hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
               >
                 <div className="md:col-span-4 max-w-[220px] mx-auto md:max-w-none w-full">
                   <Link
@@ -243,7 +243,7 @@ export function LibraryPage() {
 
                 <div className="md:col-span-8 min-w-0 flex flex-col justify-between">
                   <div>
-                    <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#8a642f] dark:text-[#dfb777]">
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-li-accent-strong">
                       <span>{book.genres.join(' · ')}</span>
                       <span aria-hidden="true">·</span>
                       <span>{book.statusLabel}</span>
@@ -259,7 +259,7 @@ export function LibraryPage() {
                       By {book.author}
                     </p>
 
-                    <p className="mt-4 font-serif italic text-xl text-[#8a642f] dark:text-[#dfb777]">
+                    <p className="mt-4 font-serif italic text-xl text-li-accent-strong">
                       {book.tagline}
                     </p>
 
@@ -282,7 +282,7 @@ export function LibraryPage() {
                         </p>
 
                         <p className="mt-3.5 inline-flex items-center gap-1.5 text-xs text-[#6f6a62] dark:text-white/55">
-                          <Lock className="w-3.5 h-3.5 text-[#8a642f] dark:text-[#dfb777]" />
+                          <Lock className="w-3.5 h-3.5 text-li-accent-strong" />
                           <span>
                             {book.status === 'available'
                               ? 'Chapters and the Reading Room unlock with a Reader Account.'
@@ -296,7 +296,7 @@ export function LibraryPage() {
                   <div className="mt-6 pt-5 flex flex-wrap items-center gap-3">
                     <Link
                       to={`/books/${book.slug}`}
-                      className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full text-[13px] font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] transition-all duration-200 hover:-translate-y-0.5 active:scale-95 whitespace-nowrap"
+                      className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full text-[13px] font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-all duration-200 hover:-translate-y-0.5 active:scale-95 whitespace-nowrap"
                     >
                       {!user && book.status === 'available' && <Lock className="w-3.5 h-3.5" />}
                       <span>
@@ -314,7 +314,7 @@ export function LibraryPage() {
                       onClick={() => handleToggleSave(book.slug)}
                       className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-[13px] font-medium transition-all duration-200 active:scale-95 whitespace-nowrap cursor-pointer disabled:opacity-60 ${
                         isSaved
-                          ? 'bg-[#b98b4d]/15 text-[#8a642f] dark:bg-[#dfb777]/20 dark:text-[#dfb777]'
+                          ? 'bg-li-accent/18 text-li-accent-strong'
                           : 'bg-black/[0.05] hover:bg-black/[0.09] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] text-[#44403c] dark:text-white'
                       }`}
                     >

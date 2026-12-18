@@ -32,6 +32,9 @@ const DedicationPage = lazy(() =>
 const AccountPage = lazy(() =>
   import('./pages/AccountPage').then((m) => ({ default: m.AccountPage }))
 );
+const SupportPage = lazy(() =>
+  import('./pages/SupportPage').then((m) => ({ default: m.SupportPage }))
+);
 const AdminDashboardPage = lazy(() =>
   import('./pages/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage }))
 );
@@ -70,6 +73,10 @@ export function App() {
                 <Route path="/community" element={<CommunityPage />} />
                 <Route path="/about" element={<AboutPage />} />
                 <Route path="/dedication" element={<DedicationPage />} />
+                <Route path="/support" element={<SupportPage />} />
+                <Route path="/faq" element={<Navigate to="/support" replace />} />
+                <Route path="/help" element={<Navigate to="/support" replace />} />
+                <Route path="/settings" element={<Navigate to="/account?tab=settings" replace />} />
                 <Route path="/account" element={<AccountPage />} />
                 <Route path="/admin" element={<AdminDashboardPage />} />
                 {/* Legacy HTML route redirects for bookmarks/links */}

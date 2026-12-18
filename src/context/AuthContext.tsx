@@ -3,6 +3,7 @@ import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { clearLocalReadingSnapshot } from '../lib/readingActivity';
 import { sanitizeAvatarUrl } from '../lib/avatar';
+import { getCommunityPreferences, sanitizePaletteConfig } from '../lib/palette';
 
 export type UserRole = 'admin' | 'reader';
 
@@ -133,6 +134,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const rawMetaAvatar =
       sanitizeAvatarUrl(activeUser.user_metadata?.avatar_url) ||
       sanitizeAvatarUrl(activeUser.user_metadata?.picture);
+
+    const syncedPalette = sanitizePaletteConfig(activeUser.user_metadata?.color_palette);
+    if (syncedPalette && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('luminous-palette-sync', { detail: syncedPalette }));
+    }
 
     const hasVerifiedEmail = Boolean(activeUser.email_confirmed_at || activeUser.confirmed_at);
     const emailIsAdmin =
@@ -266,13 +272,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (!msg?.id || !msg.room_id || msg.author_id === user.id) return;
           if (activeChatRoomIdRef.current !== msg.room_id) {
             setUnreadMessageCount((prev) => prev + 1);
-            setIncomingToast({
-              id: msg.id,
-              roomId: msg.room_id,
-              senderName: (msg.author_name || 'Reader').slice(0, 50),
-              senderAvatar: sanitizeAvatarUrl(msg.author_avatar),
-              preview: (msg.content || 'Sent a message').slice(0, 110)
-            });
+            if (getCommunityPreferences().incomingNotifications) {
+              setIncomingToast({
+                id: msg.id,
+                roomId: msg.room_id,
+                senderName: (msg.author_name || 'Reader').slice(0, 50),
+                senderAvatar: sanitizeAvatarUrl(msg.author_avatar),
+                preview: (msg.content || 'Sent a message').slice(0, 110)
+              });
+            }
           }
         }
       )

@@ -4,7 +4,7 @@ export function DedicationPage() {
   return (
     <div className="max-w-[920px] mx-auto px-5 sm:px-8 lg:px-12 py-7 sm:py-10 lg:py-12 text-center">
       <div className="animate-enter">
-        <p className="text-xs font-medium tracking-[0.22em] uppercase text-[#8a642f] dark:text-[#dfb777]">
+        <p className="text-xs font-medium tracking-[0.22em] uppercase text-li-accent-strong">
           A place of love and gratitude
         </p>
         <h1 className="mt-3 font-serif text-4xl sm:text-6xl font-medium text-[#111111] dark:text-white">
@@ -12,8 +12,8 @@ export function DedicationPage() {
         </h1>
       </div>
 
-      <section className="animate-enter-1 mt-6 rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-xs p-7 sm:p-10">
-        <p className="text-xs tracking-[0.2em] uppercase text-[#8a642f] dark:text-[#dfb777]">
+      <section className="animate-enter-1 mt-6 rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-7 sm:p-10">
+        <p className="text-xs tracking-[0.2em] uppercase text-li-accent-strong">
           Forever remembered
         </p>
         <h2 className="mt-3 font-serif text-3xl sm:text-4xl text-[#111111] dark:text-white">
@@ -28,8 +28,8 @@ export function DedicationPage() {
         </p>
       </section>
 
-      <section className="animate-enter-2 mt-3 rounded-xl bg-white dark:bg-[#121212] backdrop-blur-xl shadow-xs p-7 sm:p-10">
-        <p className="text-xs tracking-[0.2em] uppercase text-[#8a642f] dark:text-[#dfb777]">
+      <section className="animate-enter-2 mt-3 rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-7 sm:p-10">
+        <p className="text-xs tracking-[0.2em] uppercase text-li-accent-strong">
           With love and appreciation
         </p>
         <h2 className="mt-3 font-serif text-3xl text-[#111111] dark:text-white">
@@ -48,7 +48,7 @@ export function DedicationPage() {
       <div className="animate-enter-3 mt-10">
         <Link
           to="/library"
-          className="inline-block px-6 py-2.5 rounded-full text-xs font-semibold bg-[#b98b4d] text-white hover:bg-[#a67a3e] dark:bg-[#dfb777] dark:text-black dark:hover:bg-[#e7c793] transition-colors"
+          className="inline-block px-6 py-2.5 rounded-full text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-colors"
         >
           ← Return to The Library
         </Link>
