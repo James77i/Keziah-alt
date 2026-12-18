@@ -49,16 +49,23 @@ grant select, insert, update, delete on table
   public.reading_progress,
   public.bookmarks
 to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
 
 create or replace function public.is_luminous_admin()
 returns boolean
 language sql
 stable
 security definer
-set search_path = public
+set search_path = public, auth
 as $$
   select
-    lower(coalesce(auth.jwt() ->> 'email', '')) = 'iamimohjames@gmail.com'
+    exists (
+      select 1
+      from auth.users u
+      where u.id = auth.uid()
+        and lower(coalesce(u.email, '')) = 'iamimohjames@gmail.com'
+        and u.email_confirmed_at is not null
+    )
     or exists (
       select 1
       from public.profiles p
@@ -273,16 +280,17 @@ export function AdminDashboardPage() {
     }
 
     const parsedNumber = Number(chapterNumber);
-    if (!Number.isFinite(parsedNumber) || parsedNumber < 1) {
-      setStatusBanner({ text: 'Chapter number must be 1 or greater.', isError: true });
+    if (!Number.isInteger(parsedNumber) || parsedNumber < 1 || parsedNumber > 500) {
+      setStatusBanner({ text: 'Chapter number must be an integer between 1 and 500.', isError: true });
       return;
     }
 
-    const cleanTitle = chapterTitle.trim();
+    const cleanTitle = chapterTitle.trim().slice(0, 160);
     const cleanSlug = (chapterSlug.trim() || `chapter-${parsedNumber}`)
       .toLowerCase()
       .replace(/[^a-z0-9-]+/g, '-')
-      .replace(/^-+|-+$/g, '');
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 100);
 
     if (!cleanTitle || !cleanSlug || !chapterContent.trim()) {
       setStatusBanner({
@@ -291,6 +299,9 @@ export function AdminDashboardPage() {
       });
       return;
     }
+
+    const safeAccess = chapterAccess === 'premium' ? 'premium' : 'free';
+    const safePubStatus = chapterPubStatus === 'draft' ? 'draft' : 'published_public';
 
     setSavingChapter(true);
     setStatusBanner(null);
@@ -303,8 +314,8 @@ export function AdminDashboardPage() {
         slug: cleanSlug,
         title: cleanTitle,
         content: chapterContent.trim(),
-        access_level: chapterAccess,
-        publication_status: chapterPubStatus
+        access_level: safeAccess,
+        publication_status: safePubStatus
       })
       .select('id, chapter_number, slug, title, content, access_level, publication_status, book_id')
       .single();

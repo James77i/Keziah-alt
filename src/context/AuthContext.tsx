@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+import { clearLocalReadingSnapshot } from '../lib/readingActivity';
 
 export type UserRole = 'admin' | 'reader';
 
@@ -23,6 +24,19 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 const CONFIGURED_ADMIN_EMAIL = (
   import.meta.env.VITE_ADMIN_EMAIL || 'iamimohjames@gmail.com'
 ).toLowerCase();
+
+function sanitizeAvatarUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 2048) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
@@ -51,13 +65,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       '';
 
     const rawMetaAvatar =
-      (typeof activeUser.user_metadata?.avatar_url === 'string' &&
-        activeUser.user_metadata.avatar_url.trim()) ||
-      (typeof activeUser.user_metadata?.picture === 'string' &&
-        activeUser.user_metadata.picture.trim()) ||
-      null;
+      sanitizeAvatarUrl(activeUser.user_metadata?.avatar_url) ||
+      sanitizeAvatarUrl(activeUser.user_metadata?.picture);
 
-    const emailIsAdmin = activeUser.email?.toLowerCase() === CONFIGURED_ADMIN_EMAIL;
+    const hasVerifiedEmail = Boolean(activeUser.email_confirmed_at || activeUser.confirmed_at);
+    const emailIsAdmin =
+      hasVerifiedEmail && activeUser.email?.toLowerCase() === CONFIGURED_ADMIN_EMAIL;
     const appMetaAdmin = activeUser.app_metadata?.role === 'admin';
 
     try {
@@ -79,7 +92,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           : rawMetaName || profileName || 'Reader';
 
       setDisplayName(resolvedName);
-      setAvatarUrl(profileRecord?.avatar_url?.trim() || rawMetaAvatar);
+      setAvatarUrl(sanitizeAvatarUrl(profileRecord?.avatar_url) || rawMetaAvatar);
       const resolvedAdmin =
         profileRecord?.role === 'admin' || appMetaAdmin || emailIsAdmin;
       setRole(resolvedAdmin ? 'admin' : 'reader');
@@ -109,6 +122,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!active) return;
       if (event === 'PASSWORD_RECOVERY') {
         setIsPasswordRecovery(true);
+      } else if (event === 'SIGNED_OUT') {
+        setIsPasswordRecovery(false);
       }
       setSession(nextSession);
       const nextUser = nextSession?.user ?? null;
@@ -128,6 +143,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async () => {
     const { error } = await supabase.auth.signOut();
+    if (!error) {
+      setIsPasswordRecovery(false);
+      clearLocalReadingSnapshot();
+    }
     return { error: error ? new Error(error.message) : null };
   }, []);
 

@@ -27,11 +27,38 @@ import readingBackdrop from '../assets/images/reading_room_backdrop_179747253883
 type AuthMode = 'login' | 'signup';
 
 function getSafeRedirect(raw: string | null): string | null {
-  if (!raw) return null;
-  if (!raw.startsWith('/') || raw.startsWith('//') || raw.startsWith('/account')) {
+  if (!raw || raw.length > 512) return null;
+  if (
+    !raw.startsWith('/') ||
+    raw.startsWith('//') ||
+    raw.includes('\\') ||
+    /[\r\n\t\0]/.test(raw) ||
+    /%2f|%5c/i.test(raw) ||
+    raw.startsWith('/account')
+  ) {
     return null;
   }
   return raw;
+}
+
+const AUTH_ERROR_MESSAGES: Record<string, string> = {
+  access_denied: 'Sign-in was canceled or access was denied. Please try again.',
+  unauthorized_client: 'This sign-in method is not currently authorized.',
+  server_error: 'Authentication service encountered a temporary error. Please try again.',
+  temporarily_unavailable: 'Authentication is temporarily unavailable. Please try again shortly.',
+  invalid_request: 'The sign-in request was invalid or expired. Please try again.',
+  otp_expired: 'Your verification link has expired. Please request a new one.'
+};
+
+function getSafeAuthErrorMessage(errCode: string | null, errDesc: string | null): string | null {
+  const code = errCode?.trim().toLowerCase() || '';
+  if (code && AUTH_ERROR_MESSAGES[code]) {
+    return AUTH_ERROR_MESSAGES[code];
+  }
+  if (errCode || errDesc) {
+    return 'Sign-in could not be completed. Please try again.';
+  }
+  return null;
 }
 
 function getChapterMeta(bookSlug: string, chapterSlug: string) {
@@ -74,8 +101,11 @@ export function AccountPage() {
   const [submitting, setSubmitting] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(() => {
-    const errDesc = searchParams.get('error_description') || searchParams.get('error');
-    return errDesc ? { text: errDesc, isError: true } : null;
+    const safeErr = getSafeAuthErrorMessage(
+      searchParams.get('error_code') || searchParams.get('error'),
+      searchParams.get('error_description')
+    );
+    return safeErr ? { text: safeErr, isError: true } : null;
   });
 
   // Inline profile name editor
@@ -149,6 +179,16 @@ export function AccountPage() {
 
   async function handleAuthSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const cleanEmail = email.trim();
+    if (!cleanEmail || cleanEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setMessage({ text: 'Please enter a valid email address.', isError: true });
+      return;
+    }
+    if (password.length < 8 || password.length > 128) {
+      setMessage({ text: 'Password must be between 8 and 128 characters.', isError: true });
+      return;
+    }
+
     setSubmitting(true);
     setMessage(null);
 
@@ -158,11 +198,12 @@ export function AccountPage() {
         const redirectSuffix = safeRedirect
           ? `?redirect=${encodeURIComponent(safeRedirect)}`
           : '';
+        const cleanDisplayName = nameInput.trim().slice(0, 60) || 'Reader';
         const { error } = await supabase.auth.signUp({
-          email: email.trim(),
+          email: cleanEmail,
           password,
           options: {
-            data: { display_name: nameInput.trim() || 'Reader' },
+            data: { display_name: cleanDisplayName },
             emailRedirectTo: `${redirectBase}/account${redirectSuffix}`
           }
         });
@@ -176,7 +217,7 @@ export function AccountPage() {
         }
       } else {
         const { error } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
+          email: cleanEmail,
           password
         });
         if (error) {
@@ -252,6 +293,10 @@ export function AccountPage() {
 
   async function handleRecoverySubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (newPassword.length < 8 || newPassword.length > 128) {
+      setRecoveryMsg({ text: 'Password must be between 8 and 128 characters.', isError: true });
+      return;
+    }
     const { error } = await supabase.auth.updateUser({ password: newPassword });
     if (error) {
       setRecoveryMsg({ text: error.message, isError: true });

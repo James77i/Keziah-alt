@@ -156,11 +156,35 @@ export function ReadingRoomPage() {
     }
 
     const fetchChapter = async () => {
+      if (!/^[a-z0-9-]+$/i.test(chapterSlug)) {
+        setLoadError('Invalid chapter identifier.');
+        setLoading(false);
+        return;
+      }
+
       setLoading(true);
       setLoadError(null);
+
+      const { data: bookRow, error: bookErr } = await supabase
+        .from('books')
+        .select('id')
+        .eq('slug', book.slug)
+        .eq('publication_status', 'published')
+        .maybeSingle();
+
+      if (!active) return;
+      if (bookErr || !bookRow) {
+        setLoadError(
+          'This chapter is unavailable or requires premium access. Return to the book page to see available chapters.'
+        );
+        setLoading(false);
+        return;
+      }
+
       const { data, error } = await supabase
         .from('chapters')
         .select('id, chapter_number, slug, title, content, access_level, publication_status')
+        .eq('book_id', bookRow.id)
         .eq('slug', chapterSlug)
         .eq('publication_status', 'published_public')
         .eq('access_level', 'free')
@@ -328,7 +352,7 @@ export function ReadingRoomPage() {
       }
 
       if (!active) return;
-      if (target !== null && Number.isInteger(target) && target >= 0) {
+      if (target !== null && Number.isInteger(target) && target >= 0 && target <= 10000) {
         window.requestAnimationFrame(() => {
           jumpToPosition(target as number);
           window.setTimeout(() => {

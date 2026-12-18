@@ -46,6 +46,15 @@ export function saveLocalReadingSnapshot(snapshot: Omit<LocalReadingSnapshot, 'u
   }
 }
 
+export function clearLocalReadingSnapshot() {
+  try {
+    window.localStorage.removeItem(PROGRESS_STORAGE_KEY);
+    window.localStorage.removeItem(STREAK_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function markTodayActiveInStreak() {
   try {
     const today = toLocalIsoDate(new Date());
