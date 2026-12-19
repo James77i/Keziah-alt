@@ -25,6 +25,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { BOOKS } from '../data/catalog';
 import { EmojiText } from './WhatsAppEmoji';
+import { OfflineIndicator, PWAInstallButton } from './PWAInstallButton';
 
 const BRAND_NAME = 'Luminous Ink';
 const BRAND_TAGLINE = 'Silence, Put Into Words';
@@ -127,6 +128,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     return (
       <div className="min-h-screen w-full overflow-x-clip bg-li-canvas text-[#111111] dark:text-white">
         <main className="w-full min-h-screen">{children}</main>
+        <OfflineIndicator />
       </div>
     );
   }
@@ -213,6 +215,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
             >
               <Search className="w-4 h-4" />
             </Link>
+
+            <PWAInstallButton variant="header" />
 
             {isAdmin && (
               <Link
@@ -505,6 +509,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 </span>
               </div>
             </Link>
+
+            <PWAInstallButton variant="sidebar" />
           </div>
         </aside>
 
@@ -712,6 +718,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </Link>
             )}
 
+            <PWAInstallButton variant="card" onAction={() => setMoreOpen(false)} />
+
             <div className="pt-2 flex items-center justify-center gap-4 text-xs text-[#6f6a62] dark:text-white/55">
               <Link
                 to="/privacy"
@@ -825,6 +833,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       )}
+
+      <PWAInstallButton variant="banner" />
+      <OfflineIndicator />
     </div>
   );
 }
