@@ -4,17 +4,27 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  BookMarked,
+  Camera,
   ClipboardCopy,
+  Compass,
   Copy,
   ExternalLink,
   Eye,
   EyeOff,
+  Feather,
+  Globe,
   GripVertical,
+  Heart,
+  HelpCircle,
+  Home,
+  Info,
   LayoutGrid,
   LayoutTemplate,
   Layers,
   Maximize2,
   Menu,
+  MessageSquare,
   Minimize2,
   Monitor,
   Pencil,
@@ -23,10 +33,13 @@ import {
   RotateCcw,
   Save,
   Search,
+  Shield,
   Smartphone,
+  Sparkles,
   Tablet,
   Trash2,
-  Undo2
+  Undo2,
+  User
 } from 'lucide-react';
 import {
   CMS_PAGE_LIST,
@@ -43,13 +56,48 @@ import {
   fetchSiteMenu,
   getCachedSiteMenu,
   saveSiteMenu,
-  type SiteMenuConfig
+  type SiteMenuConfig,
+  type SiteNavIconKey
 } from '../lib/siteMenu';
+import { BOOKS } from '../data/catalog';
 import { CmsBlockRenderer } from './CmsPageRenderer';
+import { BuiltinModulePreview, HomeTodayHeaderPreview } from './cms/CmsBuiltinPreview';
 import { CmsInspectorPanel } from './cms/CmsInspectorPanel';
 import { CmsMenuEditor } from './cms/CmsMenuEditor';
 import { CmsNavigatorPanel } from './cms/CmsNavigatorPanel';
 import { CmsTemplatesModal } from './cms/CmsTemplatesModal';
+
+function resolveSidebarIcon(icon: SiteNavIconKey) {
+  switch (icon) {
+    case 'home':
+      return Home;
+    case 'library':
+      return BookMarked;
+    case 'poetry':
+      return Feather;
+    case 'camera':
+      return Camera;
+    case 'community':
+      return MessageSquare;
+    case 'info':
+      return Info;
+    case 'author':
+      return Feather;
+    case 'heart':
+      return Heart;
+    case 'help':
+      return HelpCircle;
+    case 'user':
+      return User;
+    case 'sparkles':
+      return Sparkles;
+    case 'compass':
+      return Compass;
+    case 'globe':
+    default:
+      return Globe;
+  }
+}
 import {
   CMS_WIDGET_CATALOG,
   createBlockFromTemplate,
@@ -920,18 +968,111 @@ export function CmsDragBuilder({
                 )}
               </div>
 
-              <div className="p-4 sm:p-8 space-y-5">
-                {/* Subtle Device Frame Header */}
-                <div className="flex items-center justify-between text-[11px] text-[#6f6a62] dark:text-white/45 pb-1">
-                  <span>
-                    {activeMeta.label} ·{' '}
-                    <span className="font-mono">{activeMeta.route}</span>
-                  </span>
-                  <span className="capitalize">
-                    {device} view
-                    {!previewOnly ? ' · Double-click text to edit inline' : ''}
-                  </span>
-                </div>
+              {/* Live Website Canvas Shell: Real Left Sidebar (Desktop) + Content Area */}
+              <div className={`flex ${device === 'desktop' ? 'flex-row items-stretch' : 'flex-col'}`}>
+                {device === 'desktop' && (
+                  <div
+                    onClick={() => {
+                      if (!previewOnly) setLeftDock('menu');
+                    }}
+                    role={previewOnly ? undefined : 'button'}
+                    tabIndex={previewOnly ? undefined : 0}
+                    onKeyDown={(e) => {
+                      if (!previewOnly && (e.key === 'Enter' || e.key === ' ')) {
+                        e.preventDefault();
+                        setLeftDock('menu');
+                      }
+                    }}
+                    title={
+                      previewOnly
+                        ? undefined
+                        : 'Click sidebar to edit navigation links & headings in Menu tab'
+                    }
+                    className={`hidden md:flex flex-col w-[228px] shrink-0 bg-li-sidebar p-3.5 justify-between transition-all ${
+                      previewOnly
+                        ? ''
+                        : leftDock === 'menu'
+                          ? 'ring-2 ring-inset ring-li-accent cursor-pointer'
+                          : 'hover:ring-2 hover:ring-inset hover:ring-li-accent/55 cursor-pointer'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2 px-2.5 mb-2.5">
+                        <p className="text-[10px] font-medium uppercase tracking-[0.15em] text-li-accent-strong truncate">
+                          {menuConfig.sidebarTitle}
+                        </p>
+                        {!previewOnly && (
+                          <span className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[9px] font-semibold bg-[#111111] text-[#dfb777] shrink-0">
+                            <Pencil className="w-2.5 h-2.5" />
+                            <span>{canManageMenu ? 'Edit' : 'Lock'}</span>
+                          </span>
+                        )}
+                      </div>
+
+                      <nav aria-label="Editor sidebar preview" className="space-y-0.5">
+                        {menuConfig.items
+                          .filter((it) => it.visible)
+                          .map((it) => {
+                            const Icon = resolveSidebarIcon(it.icon);
+                            const active = it.to === activeMeta.route;
+                            return (
+                              <div
+                                key={it.id}
+                                className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[12px] font-medium ${
+                                  active
+                                    ? 'bg-li-accent text-li-accent-fg shadow-xs'
+                                    : 'text-[#5c564e] dark:text-white/65'
+                                }`}
+                              >
+                                <Icon className="w-3.5 h-3.5 shrink-0" />
+                                <span className="truncate">{it.label}</span>
+                              </div>
+                            );
+                          })}
+                        <div className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-[12px] font-medium text-[#5c564e] dark:text-white/65">
+                          <User className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate">User Dashboard</span>
+                        </div>
+                        <div className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-[12px] font-medium text-[#5c564e] dark:text-white/65">
+                          <Shield className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate">Admin Dashboard</span>
+                        </div>
+                      </nav>
+                    </div>
+
+                    <div className="mt-4 rounded-lg bg-[#F2F3F5] dark:bg-[#161616] p-2.5 flex items-center gap-2.5">
+                      <img
+                        src={BOOKS[1].cover}
+                        alt={BOOKS[1].title}
+                        className="w-8 aspect-[2/3] rounded object-cover shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <span className="block text-[9px] font-medium uppercase tracking-[0.12em] text-li-accent-strong">
+                          Reading Room
+                        </span>
+                        <span className="block text-[11px] font-medium text-[#111111] dark:text-white truncate">
+                          {BOOKS[1].title}
+                        </span>
+                        <span className="block text-[10px] text-li-accent-strong">
+                          Open book →
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex-1 min-w-0 p-4 sm:p-7 space-y-5">
+                  {/* Subtle Device Frame Header */}
+                  <div className="flex items-center justify-between text-[11px] text-[#6f6a62] dark:text-white/45 pb-0.5">
+                    <span>
+                      {activeMeta.label} ·{' '}
+                      <span className="font-mono">{activeMeta.route}</span>
+                    </span>
+                    <span className="capitalize">
+                      {device} view
+                      {!previewOnly ? ' · Double-click text to edit inline' : ''}
+                    </span>
+                  </div>
 
               {activeDoc.blocks.length === 0 ? (
                 <div className="rounded-2xl bg-li-surface p-12 text-center space-y-4">
@@ -1087,26 +1228,20 @@ export function CmsDragBuilder({
                           </div>
                         )}
 
-                        {/* Live Block Output */}
-                        {isBuiltin ? (
-                          <div className="rounded-xl bg-li-surface p-6 text-center space-y-1.5 shadow-xs">
-                            <p className="text-[10px] font-semibold tracking-[0.16em] uppercase text-li-accent-strong">
-                              Live Interactive Site Module
-                            </p>
-                            <p className="font-serif text-xl sm:text-2xl font-medium text-[#111111] dark:text-white">
-                              {block.title}
-                            </p>
-                            {block.quote && (
-                              <p className="font-serif italic text-sm text-[#5c564e] dark:text-white/70 max-w-lg mx-auto">
-                                “{block.quote}”
-                              </p>
-                            )}
-                            {block.subtitle && (
-                              <p className="text-xs text-[#6f6a62] dark:text-white/55">
-                                {block.subtitle}
-                              </p>
-                            )}
-                          </div>
+                        {/* Live Block Output — Matches Live Website 1:1 */}
+                        {block.id === 'home-hero-intro' && block.type === 'hero' ? (
+                          <HomeTodayHeaderPreview
+                            block={block}
+                            editorMode={!previewOnly}
+                            onInlineChange={(patch) => handleUpdateBlock(block.id, patch)}
+                          />
+                        ) : isBuiltin ? (
+                          <BuiltinModulePreview
+                            block={block}
+                            compact={device === 'mobile'}
+                            editorMode={!previewOnly}
+                            onInlineChange={(patch) => handleUpdateBlock(block.id, patch)}
+                          />
                         ) : (
                           <CmsBlockRenderer
                             block={previewOnly ? block : { ...block, visible: true }}
@@ -1172,6 +1307,7 @@ export function CmsDragBuilder({
                   </div>
                 </div>
               )}
+                </div>
               </div>
             </div>
           </main>

@@ -7,9 +7,12 @@ import { getCommunityPreferences, sanitizePaletteConfig } from '../lib/palette';
 import {
   FULL_ADMIN_PERMISSIONS,
   READER_NO_PERMISSIONS,
+  getAppRoleLabel,
+  resolveAppRole,
   sanitizeAdminPermissions,
   type AdminPermissionKey,
-  type AdminPermissions
+  type AdminPermissions,
+  type AppRoleKey
 } from '../lib/permissions';
 import { getSafeNotificationPreview } from '../lib/e2ee';
 import {
@@ -35,6 +38,8 @@ interface AuthContextValue {
   displayName: string;
   avatarUrl: string | null;
   role: UserRole;
+  appRole: AppRoleKey;
+  appRoleLabel: string;
   isAdmin: boolean;
   isSuperAdmin: boolean;
   adminPermissions: AdminPermissions;
@@ -71,6 +76,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [displayName, setDisplayName] = useState<string>('Reader');
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [role, setRole] = useState<UserRole>('reader');
+  const [appRole, setAppRole] = useState<AppRoleKey>('subscriber');
   const [adminPermissions, setAdminPermissions] = useState<AdminPermissions>(READER_NO_PERMISSIONS);
   const [loading, setLoading] = useState<boolean>(true);
   const [onlineUserIds, setOnlineUserIds] = useState<string[]>([]);
@@ -170,6 +176,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setDisplayName('Reader');
       setAvatarUrl(null);
       setRole('reader');
+      setAppRole('subscriber');
       setAdminPermissions(READER_NO_PERMISSIONS);
       return;
     }
@@ -257,7 +264,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         emailIsSuperAdmin || appMetaSuperAdmin || profileRecord?.role === 'super_admin';
       const resolvedAdmin =
         resolvedSuperAdmin || profileRecord?.role === 'admin' || appMetaAdmin;
-      setRole(resolvedSuperAdmin ? 'super_admin' : resolvedAdmin ? 'admin' : 'reader');
+      const resolvedDbRole: UserRole = resolvedSuperAdmin
+        ? 'super_admin'
+        : resolvedAdmin
+          ? 'admin'
+          : 'reader';
+      setRole(resolvedDbRole);
+      setAppRole(
+        resolveAppRole(resolvedDbRole, profileRecord?.admin_permissions, activeUser.email)
+      );
       if (resolvedSuperAdmin) {
         setAdminPermissions(FULL_ADMIN_PERMISSIONS);
       } else if (resolvedAdmin) {
@@ -269,7 +284,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setDisplayName(rawMetaName || 'Reader');
       setAvatarUrl(rawMetaAvatar);
       const isSuperFallback = emailIsSuperAdmin || appMetaSuperAdmin;
-      setRole(isSuperFallback ? 'super_admin' : appMetaAdmin ? 'admin' : 'reader');
+      const fallbackRole: UserRole = isSuperFallback
+        ? 'super_admin'
+        : appMetaAdmin
+          ? 'admin'
+          : 'reader';
+      setRole(fallbackRole);
+      setAppRole(
+        isSuperFallback ? 'super_admin' : appMetaAdmin ? 'administrator' : 'subscriber'
+      );
       setAdminPermissions(
         isSuperFallback || appMetaAdmin ? FULL_ADMIN_PERMISSIONS : READER_NO_PERMISSIONS
       );
@@ -516,6 +539,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         displayName,
         avatarUrl,
         role,
+        appRole,
+        appRoleLabel: getAppRoleLabel(appRole),
         isAdmin: role === 'admin' || role === 'super_admin',
         isSuperAdmin: role === 'super_admin',
         adminPermissions,

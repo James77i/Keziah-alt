@@ -19,8 +19,6 @@ import {
   Send,
   Shield,
   SlidersHorizontal,
-  UserCheck,
-  UserX,
   Users
 } from 'lucide-react';
 import { BOOKS, PHOTO_ALBUMS, POEMS, getBookBySlug } from '../data/catalog';
@@ -43,12 +41,16 @@ import { LENS_SQL_SETUP } from '../lib/lens';
 import {
   ADMIN_PERMISSION_META,
   ADMIN_PERMISSION_PRESETS,
+  ASSIGNABLE_APP_ROLES,
   FULL_ADMIN_PERMISSIONS,
-  READER_NO_PERMISSIONS,
+  APP_ROLE_META,
   countGrantedPermissions,
+  getAppRoleMeta,
+  resolveAppRole,
   sanitizeAdminPermissions,
   type AdminPermissionKey,
-  type AdminPermissions
+  type AdminPermissions,
+  type AppRoleKey
 } from '../lib/permissions';
 import {
   PAYSTACK_SQL_SETUP,
@@ -308,8 +310,9 @@ begin
   end if;
 
   v_perms := case
-    when new_role = 'reader' then '{"manage_pages":false,"manage_menu":false,"manage_books":false,"manage_chapters":false,"manage_poetry":false,"manage_lens":false,"manage_community":false,"manage_support":false,"view_readers":false}'::jsonb
+    when new_role = 'reader' then '{"app_role":"subscriber","manage_pages":false,"manage_menu":false,"manage_books":false,"manage_chapters":false,"manage_poetry":false,"manage_lens":false,"manage_community":false,"manage_support":false,"view_readers":false}'::jsonb
     when new_permissions is not null and jsonb_typeof(new_permissions) = 'object' then jsonb_build_object(
+      'app_role', coalesce(nullif(new_permissions->>'app_role', ''), 'administrator'),
       'manage_pages', coalesce((new_permissions->>'manage_pages')::boolean, false),
       'manage_menu', coalesce((new_permissions->>'manage_menu')::boolean, false),
       'manage_books', coalesce((new_permissions->>'manage_books')::boolean, false),
@@ -672,15 +675,17 @@ export function AdminDashboardPage() {
       const grantedLabels = ADMIN_PERMISSION_META.filter((m) => nextPermissions[m.key]).map(
         (m) => m.label
       );
+      const assignedAppRoleKey = resolveAppRole(nextRole, nextPermissions, profile.email);
+      const assignedAppRole = getAppRoleMeta(assignedAppRoleKey);
       const targetName = profile.display_name || profile.email || 'User';
       const notifTitle =
         nextRole === 'admin'
-          ? 'You have been assigned as an Admin'
-          : 'Your Admin access was updated';
+          ? `Role assigned: ${assignedAppRole.label}`
+          : 'Role updated to Subscriber';
       const notifBody =
         nextRole === 'admin'
-          ? `The Super Admin granted you ${allowed}/${ADMIN_PERMISSION_META.length} admin capabilities on Luminous Ink.`
-          : 'Your account has been returned to standard Reader access on Luminous Ink.';
+          ? `The Super Admin assigned you the ${assignedAppRole.label} role (${allowed}/${ADMIN_PERMISSION_META.length} capabilities active). ${assignedAppRole.summary}`
+          : 'Your account has been set to Subscriber (standard Reader access) on Luminous Ink.';
 
       const [, emailRes] = await Promise.all([
         createInAppNotification({
@@ -713,8 +718,8 @@ export function AdminDashboardPage() {
       setStatusBanner({
         text:
           (nextRole === 'admin'
-            ? `Updated ${targetName} as Admin (${allowed}/${ADMIN_PERMISSION_META.length} permissions active).`
-            : `${targetName} returned to Reader access.`) + emailNote,
+            ? `Assigned ${targetName} as ${assignedAppRole.label} (${allowed}/${ADMIN_PERMISSION_META.length} capabilities active).`
+            : `Updated ${targetName} to Subscriber.`) + emailNote,
         isError: false
       });
       setBusyRoleUserId(null);
@@ -1015,7 +1020,7 @@ export function AdminDashboardPage() {
                     Full-Width Page &amp; Menu Builder
                   </h2>
                   <p className="mt-1 text-sm text-[#5c564e] dark:text-white/65">
-                    WordPress/Elementor-style full-width studio to drag, style, and publish live pages and edit your website navigation menu directly on canvas.
+                    Full-width visual studio to drag, style, and publish live pages and edit your website navigation menu directly on canvas.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -1165,19 +1170,60 @@ export function AdminDashboardPage() {
         <LensStudio onStatusBanner={setStatusBanner} />
       )}
 
-      {/* Readers, Admin Role Assignment & Activity Restrictions */}
+      {/* Readers, App Roles & Capability Restrictions */}
       {effectiveTab === 'readers' && canViewReaders && (
         <div className="animate-enter-2 space-y-4">
+          {/* App Roles & Functions Guide */}
+          <section className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-5 sm:p-6">
+            <div className="mb-4">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-li-accent-strong">
+                App Role Hierarchy
+              </p>
+              <h2 className="mt-1 font-serif text-xl sm:text-2xl font-medium text-[#111111] dark:text-white">
+                Roles &amp; Their Functions
+              </h2>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+              {APP_ROLE_META.map((r) => (
+                <div
+                  key={r.key}
+                  className="rounded-xl bg-black/[0.03] dark:bg-white/[0.045] p-3.5 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#111111] dark:text-white">
+                      {r.label}
+                    </span>
+                    <span className="text-[10px] font-medium text-li-accent-strong">
+                      {r.key === 'super_admin'
+                        ? 'Owner Only'
+                        : r.key === 'subscriber'
+                          ? 'Default'
+                          : `${countGrantedPermissions(r.permissions)}/${ADMIN_PERMISSION_META.length} caps`}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[#5c564e] dark:text-white/65 leading-snug">
+                    {r.summary}
+                  </p>
+                  <ul className="pt-1 space-y-0.5 text-[10px] text-[#6f6a62] dark:text-white/55">
+                    {r.functions.map((fn) => (
+                      <li key={fn}>• {fn}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </section>
+
           <section className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-8">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
               <div>
                 <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
-                  Readers, Admin Roles &amp; Restrictions ({profiles.length})
+                  Users, Roles &amp; Restrictions ({profiles.length})
                 </h2>
                 <p className="mt-1 text-xs text-[#6f6a62] dark:text-white/55">
                   {isSuperAdmin
-                    ? 'Promote trusted users to Admin and toggle exactly which activities each admin is permitted to perform.'
-                    : 'Only the Super Admin can assign, revoke, or restrict admin activities.'}
+                    ? 'Assign any role (Administrator, Editor, Author, Contributor, or Subscriber) and fine-tune individual capabilities.'
+                    : 'Only the Super Admin can assign, change, or restrict user roles.'}
                 </p>
               </div>
 
@@ -1231,66 +1277,72 @@ export function AdminDashboardPage() {
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2 shrink-0">
-                          <span className="text-xs font-medium text-li-accent-strong px-2">
-                            {normalizedRole === 'super_admin'
-                              ? 'Super Admin · Full Control'
-                              : normalizedRole === 'admin'
-                                ? `Admin · ${activePermCount}/${ADMIN_PERMISSION_META.length} active`
-                                : 'Reader'}
-                          </span>
+                          {(() => {
+                            const appRoleKey = resolveAppRole(
+                              normalizedRole,
+                              profile.admin_permissions,
+                              profile.email
+                            );
+                            const appRoleMeta = getAppRoleMeta(appRoleKey);
+                            return (
+                              <>
+                                <span className="text-xs font-medium text-li-accent-strong px-2">
+                                  {appRoleKey === 'super_admin'
+                                    ? 'Super Admin · Full Control'
+                                    : normalizedRole === 'admin'
+                                      ? `${appRoleMeta.label} · ${activePermCount}/${ADMIN_PERMISSION_META.length} active`
+                                      : 'Subscriber'}
+                                </span>
 
-                          {isSuperAdmin && !isTargetSuper && !isSelf && (
-                            <>
-                              {normalizedRole === 'admin' && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setExpandedPermsUserId((prev) =>
-                                      prev === profile.id ? null : profile.id
-                                    )
-                                  }
-                                  className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white hover:bg-black/[0.09] dark:hover:bg-white/[0.14] cursor-pointer"
-                                >
-                                  <SlidersHorizontal className="w-3.5 h-3.5 text-li-accent-strong" />
-                                  <span>{isExpanded ? 'Hide Restrictions' : 'Restrict Activities'}</span>
-                                </button>
-                              )}
+                                {isSuperAdmin && !isTargetSuper && !isSelf && (
+                                  <>
+                                    <select
+                                      aria-label={`Assign role for ${profile.display_name || profile.email || 'user'}`}
+                                      disabled={roleBusy}
+                                      value={appRoleKey}
+                                      onChange={(e) => {
+                                        const chosenKey = e.target.value as AppRoleKey;
+                                        const chosen = getAppRoleMeta(chosenKey);
+                                        void handleAssignUserRoleAndPermissions(
+                                          profile,
+                                          chosen.dbRole === 'reader' ? 'reader' : 'admin',
+                                          chosen.permissions
+                                        );
+                                      }}
+                                      className="rounded-full px-3.5 py-1.5 text-xs font-semibold bg-li-accent/15 text-[#111111] dark:text-white hover:bg-li-accent/25 focus:outline-none focus:ring-2 focus:ring-li-accent cursor-pointer disabled:opacity-60"
+                                    >
+                                      {ASSIGNABLE_APP_ROLES.map((opt) => (
+                                        <option
+                                          key={opt.key}
+                                          value={opt.key}
+                                          className="bg-white dark:bg-[#1a1a1a] text-[#111111] dark:text-white"
+                                        >
+                                          {opt.label}
+                                        </option>
+                                      ))}
+                                    </select>
 
-                              {normalizedRole === 'admin' ? (
-                                <button
-                                  type="button"
-                                  disabled={roleBusy}
-                                  onClick={() =>
-                                    void handleAssignUserRoleAndPermissions(
-                                      profile,
-                                      'reader',
-                                      READER_NO_PERMISSIONS
-                                    )
-                                  }
-                                  className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium bg-red-500/10 text-[#9b3d35] dark:text-[#f0c1b9] hover:bg-red-500/18 cursor-pointer disabled:opacity-60"
-                                >
-                                  <UserX className="w-3.5 h-3.5" />
-                                  <span>{roleBusy ? 'Updating…' : 'Revoke Admin'}</span>
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  disabled={roleBusy}
-                                  onClick={() =>
-                                    void handleAssignUserRoleAndPermissions(
-                                      profile,
-                                      'admin',
-                                      FULL_ADMIN_PERMISSIONS
-                                    )
-                                  }
-                                  className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover cursor-pointer disabled:opacity-60"
-                                >
-                                  <UserCheck className="w-3.5 h-3.5" />
-                                  <span>{roleBusy ? 'Updating…' : 'Make Admin'}</span>
-                                </button>
-                              )}
-                            </>
-                          )}
+                                    {normalizedRole === 'admin' && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setExpandedPermsUserId((prev) =>
+                                            prev === profile.id ? null : profile.id
+                                          )
+                                        }
+                                        className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white hover:bg-black/[0.09] dark:hover:bg-white/[0.14] cursor-pointer"
+                                      >
+                                        <SlidersHorizontal className="w-3.5 h-3.5 text-li-accent-strong" />
+                                        <span>
+                                          {isExpanded ? 'Hide Caps' : 'Customize Caps'}
+                                        </span>
+                                      </button>
+                                    )}
+                                  </>
+                                )}
+                              </>
+                            );
+                          })()}
                         </div>
                       </div>
 

@@ -159,7 +159,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     setMoreOpen(false);
   }
 
-  // Full-width bare viewport for Reading Room & WordPress-style Page Builder
+  // Full-width bare viewport for Reading Room & full-width Page Builder
   if (isReadingRoom || isFullWidthStudio) {
     return (
       <div className="min-h-screen w-full overflow-x-clip bg-li-canvas text-[#111111] dark:text-white">
