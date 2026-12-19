@@ -23,15 +23,23 @@ export interface DmEnvelope {
   fp: string;
 }
 
+export interface WrappedGroupKeyEntry {
+  iv: string;
+  wk: string;
+}
+
 export interface GroupEnvelope {
   v: 1;
   k: 'grp';
   iv: string;
   ct: string;
   kv: number;
+  sid?: string;
+  sk?: Record<string, WrappedGroupKeyEntry>;
 }
 
 const keyStorageName = (userId: string) => `li-e2ee-identity-v1:${userId}`;
+const roomKeysStorageName = (userId: string) => `li-e2ee-room-keys-v1:${userId}`;
 
 function bytesToBase64(bytes: Uint8Array): string {
   let binary = '';
@@ -262,6 +270,53 @@ export async function importRawRoomKeyBase64(b64: string): Promise<CryptoKey> {
   ]);
 }
 
+export async function loadStoredRoomKeys(
+  userId: string
+): Promise<Record<string, CryptoKey[]>> {
+  const result: Record<string, CryptoKey[]> = {};
+  try {
+    const raw = window.localStorage.getItem(roomKeysStorageName(userId));
+    if (!raw) return result;
+    const parsed = JSON.parse(raw) as Record<string, string[]>;
+    for (const [roomId, b64List] of Object.entries(parsed)) {
+      if (!Array.isArray(b64List)) continue;
+      const imported: CryptoKey[] = [];
+      for (const b64 of b64List) {
+        try {
+          imported.push(await importRawRoomKeyBase64(b64));
+        } catch {
+          // Skip invalid entry
+        }
+      }
+      if (imported.length > 0) {
+        result[roomId] = imported;
+      }
+    }
+  } catch {
+    // Ignore storage read failure
+  }
+  return result;
+}
+
+export async function saveStoredRoomKey(
+  userId: string,
+  roomId: string,
+  roomKey: CryptoKey
+): Promise<void> {
+  try {
+    const b64 = await exportRawRoomKeyBase64(roomKey);
+    const raw = window.localStorage.getItem(roomKeysStorageName(userId));
+    const parsed: Record<string, string[]> = raw ? (JSON.parse(raw) as Record<string, string[]>) : {};
+    const existing = Array.isArray(parsed[roomId]) ? parsed[roomId] : [];
+    if (!existing.includes(b64)) {
+      parsed[roomId] = [b64, ...existing].slice(0, 10);
+      window.localStorage.setItem(roomKeysStorageName(userId), JSON.stringify(parsed));
+    }
+  } catch {
+    // Ignore storage write failure
+  }
+}
+
 export async function wrapGroupKeyForMember(
   myPrivateJwk: JsonWebKey,
   memberPublicJwk: JsonWebKey,
@@ -299,10 +354,44 @@ export async function unwrapGroupKeyFromSender(
   ]);
 }
 
+export async function unwrapInlineGroupKeyFromEnvelope(
+  myUserId: string,
+  myPrivateJwk: JsonWebKey,
+  peerKeysByUser: Record<string, { jwk: JsonWebKey; fingerprint: string }>,
+  roomId: string,
+  content: string,
+  fallbackSenderId?: string
+): Promise<CryptoKey | null> {
+  if (!isEncryptedEnvelope(content)) return null;
+  try {
+    const parsed = JSON.parse(content.slice(E2EE_PREFIX.length)) as GroupEnvelope;
+    if (parsed.k !== 'grp' || !parsed.sk) return null;
+    const myEntry = parsed.sk[myUserId];
+    if (!myEntry?.iv || !myEntry?.wk) return null;
+    const senderId = parsed.sid || fallbackSenderId;
+    if (!senderId) return null;
+    const senderPub = peerKeysByUser[senderId]?.jwk;
+    if (!senderPub) return null;
+    return await unwrapGroupKeyFromSender(
+      myPrivateJwk,
+      senderPub,
+      roomId,
+      myEntry.wk,
+      myEntry.iv
+    );
+  } catch {
+    return null;
+  }
+}
+
 export async function encryptGroupMessage(
   roomKey: CryptoKey,
   plaintext: string,
-  keyVersion = 1
+  keyVersion = 1,
+  inlineDistribution?: {
+    senderId: string;
+    senderKeys: Record<string, WrappedGroupKeyEntry>;
+  }
 ): Promise<string> {
   const iv = getCrypto().getRandomValues(new Uint8Array(12));
   const encoded = new TextEncoder().encode(plaintext);
@@ -314,21 +403,25 @@ export async function encryptGroupMessage(
     k: 'grp',
     iv: bytesToBase64(iv),
     ct: bytesToBase64(ct),
-    kv: keyVersion
+    kv: keyVersion,
+    ...(inlineDistribution && Object.keys(inlineDistribution.senderKeys).length > 0
+      ? { sid: inlineDistribution.senderId, sk: inlineDistribution.senderKeys }
+      : {})
   };
   return `${E2EE_PREFIX}${JSON.stringify(envelope)}`;
 }
 
 export async function decryptGroupMessage(
-  roomKey: CryptoKey | null | undefined,
+  roomKeys: CryptoKey | CryptoKey[] | null | undefined,
   content: string
 ): Promise<{ text: string; decrypted: boolean; reason?: string }> {
   if (!isEncryptedEnvelope(content)) {
     return { text: content, decrypted: true };
   }
-  if (!roomKey) {
+  const keyList = Array.isArray(roomKeys) ? roomKeys : roomKeys ? [roomKeys] : [];
+  if (keyList.length === 0) {
     return {
-      text: 'Waiting for group encryption key from an existing member…',
+      text: 'Encrypted message — syncs automatically when a group member is online',
       decrypted: false,
       reason: 'no_room_key'
     };
@@ -338,17 +431,26 @@ export async function decryptGroupMessage(
     if (parsed.k !== 'grp' || !parsed.iv || !parsed.ct) {
       return { text: 'Unable to read encrypted group message.', decrypted: false, reason: 'format' };
     }
-    const decrypted = await getCrypto().subtle.decrypt(
-      { name: 'AES-GCM', iv: base64ToBytes(parsed.iv) },
-      roomKey,
-      base64ToBytes(parsed.ct)
-    );
-    return { text: new TextDecoder().decode(decrypted), decrypted: true };
-  } catch {
+    const iv = base64ToBytes(parsed.iv);
+    const ct = base64ToBytes(parsed.ct);
+    for (const key of keyList) {
+      try {
+        const decrypted = await getCrypto().subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
+        return { text: new TextDecoder().decode(decrypted), decrypted: true };
+      } catch {
+        // Try next key in the room's key ring
+      }
+    }
     return {
-      text: 'Encrypted with a different group key.',
+      text: 'Encrypted with an earlier device key',
       decrypted: false,
       reason: 'key_mismatch'
+    };
+  } catch {
+    return {
+      text: 'Unable to read encrypted group message.',
+      decrypted: false,
+      reason: 'format'
     };
   }
 }

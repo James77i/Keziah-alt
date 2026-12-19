@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Bell,
@@ -24,6 +24,14 @@ import {
   type DefaultReaderCanvas,
   type DefaultReadingMode
 } from '../lib/palette';
+import {
+  getDeviceNotificationPermission,
+  isDeviceNotificationsSupported,
+  requestDeviceNotificationPermission,
+  showDeviceNotification,
+  subscribePermissionChange,
+  type DeviceNotificationStatus
+} from '../lib/deviceNotifications';
 
 interface ColorPickerFieldProps {
   id: string;
@@ -97,6 +105,19 @@ export function AccountSettingsPanel({ onClose }: { onClose?: () => void }) {
   } = useTheme();
 
   const [savedToast, setSavedToast] = useState<string>('');
+  const [devicePerm, setDevicePerm] = useState<DeviceNotificationStatus>(
+    getDeviceNotificationPermission
+  );
+
+  useEffect(() => {
+    const syncPerm = () => setDevicePerm(getDeviceNotificationPermission());
+    const unsub = subscribePermissionChange(syncPerm);
+    window.addEventListener('focus', syncPerm);
+    return () => {
+      unsub();
+      window.removeEventListener('focus', syncPerm);
+    };
+  }, []);
 
   function flashSaved(label: string) {
     setSavedToast(label);
@@ -567,6 +588,110 @@ export function AccountSettingsPanel({ onClose }: { onClose?: () => void }) {
               <span className="w-4 h-4 rounded-full bg-white shadow-xs" />
             </span>
           </button>
+
+          {isDeviceNotificationsSupported() && (
+            <div className="w-full rounded-xl bg-black/[0.03] dark:bg-white/[0.045] p-4 space-y-3">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={communityPrefs.deviceNotifications && devicePerm === 'granted'}
+                onClick={async () => {
+                  if (devicePerm === 'denied') {
+                    flashSaved('Notifications are blocked in your browser or phone settings.');
+                    return;
+                  }
+                  if (devicePerm !== 'granted') {
+                    const nextPerm = await requestDeviceNotificationPermission();
+                    setDevicePerm(nextPerm);
+                    if (nextPerm === 'granted') {
+                      updateCommunityPrefs({ deviceNotifications: true });
+                      await showDeviceNotification({
+                        title: 'Luminous Ink Alerts Active',
+                        body: 'Mobile notification bar alerts are now enabled.',
+                        url: '/community',
+                        tag: 'luminous-alerts-ready',
+                        ignorePreference: true
+                      });
+                      flashSaved('Phone notification bar alerts enabled.');
+                    } else {
+                      flashSaved('Permission needed in browser/phone settings for bar alerts.');
+                    }
+                    return;
+                  }
+                  const next = !communityPrefs.deviceNotifications;
+                  updateCommunityPrefs({ deviceNotifications: next });
+                  flashSaved(
+                    next
+                      ? 'Phone notification bar alerts enabled.'
+                      : 'Phone notification bar alerts paused.'
+                  );
+                }}
+                className="w-full flex items-center justify-between gap-3 text-left cursor-pointer"
+              >
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <Bell className="w-4 h-4 text-li-accent-strong mt-0.5 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[#111111] dark:text-white">
+                      Phone Notification Bar Alerts
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[#6f6a62] dark:text-white/55">
+                      {devicePerm === 'granted'
+                        ? communityPrefs.deviceNotifications
+                          ? 'Active — alerts appear in your phone notification bar'
+                          : 'Paused — toggle on to show alerts in your notification bar'
+                        : devicePerm === 'denied'
+                          ? 'Blocked — enable Notifications in browser or device settings'
+                          : 'Tap to allow alerts in your phone notification bar'}
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`w-9 h-5 rounded-full p-0.5 transition-colors shrink-0 flex items-center ${
+                    communityPrefs.deviceNotifications && devicePerm === 'granted'
+                      ? 'bg-li-accent justify-end'
+                      : 'bg-black/20 dark:bg-white/20 justify-start'
+                  }`}
+                >
+                  <span className="w-4 h-4 rounded-full bg-white shadow-xs" />
+                </span>
+              </button>
+
+              {devicePerm !== 'denied' && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      let perm: DeviceNotificationStatus = devicePerm;
+                      if (perm !== 'granted') {
+                        perm = await requestDeviceNotificationPermission();
+                        setDevicePerm(perm);
+                      }
+                      if (perm === 'granted') {
+                        updateCommunityPrefs({ deviceNotifications: true });
+                        const sent = await showDeviceNotification({
+                          title: 'Luminous Ink',
+                          body: 'Test alert — your phone notification bar is connected.',
+                          url: '/community',
+                          tag: 'luminous-test-alert',
+                          ignorePreference: true
+                        });
+                        flashSaved(
+                          sent
+                            ? 'Test alert sent to your notification bar.'
+                            : 'Allow notifications in your device settings to view alerts.'
+                        );
+                      } else {
+                        flashSaved('Notification permission not granted yet.');
+                      }
+                    }}
+                    className="rounded-lg bg-li-surface px-3 py-1.5 text-[11px] font-medium text-li-accent-strong hover:bg-li-accent/12 transition-colors cursor-pointer"
+                  >
+                    {devicePerm === 'granted' ? 'Send test alert' : 'Allow & test alert'}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
 
           <button
             type="button"

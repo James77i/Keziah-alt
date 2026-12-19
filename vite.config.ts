@@ -14,7 +14,8 @@ export default defineConfig({
         'apple-touch-icon.png',
         'pwa-192x192.png',
         'pwa-512x512.png',
-        'pwa-maskable-512x512.png'
+        'pwa-maskable-512x512.png',
+        'sw-notifications.js'
       ],
       manifest: {
         id: '/',
@@ -74,6 +75,7 @@ export default defineConfig({
         ]
       },
       workbox: {
+        importScripts: ['/sw-notifications.js'],
         globPatterns: ['**/*.{js,css,html,ico,svg,woff,woff2}'],
         globIgnores: ['**/*-cover.png', '**/assets/**'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
@@ -139,7 +141,7 @@ export default defineConfig({
       },
       devOptions: {
         enabled: true,
-        type: 'module',
+        type: 'classic',
         navigateFallback: 'index.html'
       }
     })

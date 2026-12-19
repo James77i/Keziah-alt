@@ -51,6 +51,7 @@ export interface ReadingPreferences {
 
 export interface CommunityPreferences {
   incomingNotifications: boolean;
+  deviceNotifications: boolean;
   reduceMotion: boolean;
 }
 
@@ -80,6 +81,7 @@ export const DEFAULT_READING_PREFERENCES: ReadingPreferences = {
 
 export const DEFAULT_COMMUNITY_PREFERENCES: CommunityPreferences = {
   incomingNotifications: true,
+  deviceNotifications: true,
   reduceMotion: false
 };
 
@@ -460,6 +462,7 @@ export function getCommunityPreferences(): CommunityPreferences {
     const parsed = JSON.parse(raw) as Partial<CommunityPreferences>;
     return {
       incomingNotifications: parsed.incomingNotifications !== false,
+      deviceNotifications: parsed.deviceNotifications !== false,
       reduceMotion: parsed.reduceMotion === true
     };
   } catch {

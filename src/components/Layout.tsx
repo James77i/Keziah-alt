@@ -26,6 +26,17 @@ import { useAuth } from '../context/AuthContext';
 import { BOOKS } from '../data/catalog';
 import { EmojiText } from './WhatsAppEmoji';
 import { OfflineIndicator, PWAInstallButton } from './PWAInstallButton';
+import {
+  dismissDeviceNotifPrompt,
+  getDeviceNotificationPermission,
+  isDeviceNotifPromptDismissed,
+  isDeviceNotificationsSupported,
+  isMobileDevice,
+  requestDeviceNotificationPermission,
+  showDeviceNotification,
+  subscribePermissionChange,
+  type DeviceNotificationStatus
+} from '../lib/deviceNotifications';
 
 const BRAND_NAME = 'Luminous Ink';
 const BRAND_TAGLINE = 'Silence, Put Into Words';
@@ -75,9 +86,75 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const [featuredBookIndex, setFeaturedBookIndex] = useState(0);
+  const [devicePerm, setDevicePerm] = useState<DeviceNotificationStatus>(
+    getDeviceNotificationPermission
+  );
+  const [notifPromptDismissed, setNotifPromptDismissed] = useState<boolean>(
+    isDeviceNotifPromptDismissed
+  );
   const notifContainerRef = useRef<HTMLDivElement | null>(null);
 
   const isReadingRoom = pathname.startsWith('/read/');
+
+  useEffect(() => {
+    const syncPerm = () => setDevicePerm(getDeviceNotificationPermission());
+    const unsub = subscribePermissionChange(syncPerm);
+    window.addEventListener('focus', syncPerm);
+    return () => {
+      unsub();
+      window.removeEventListener('focus', syncPerm);
+    };
+  }, []);
+
+  useEffect(() => {
+    const handleSafeNav = (rawUrl: unknown) => {
+      if (typeof rawUrl !== 'string') return;
+      if (rawUrl.startsWith('/') && !rawUrl.startsWith('//')) {
+        setNotifOpen(false);
+        setMoreOpen(false);
+        navigate(rawUrl);
+      }
+    };
+
+    const onSwMessage = (event: MessageEvent) => {
+      if (event.data && event.data.type === 'LUMINOUS_NAVIGATE') {
+        handleSafeNav(event.data.url);
+      }
+    };
+
+    const onWindowNav = (event: Event) => {
+      const custom = event as CustomEvent<{ url?: string }>;
+      handleSafeNav(custom.detail?.url);
+    };
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', onSwMessage);
+    }
+    window.addEventListener('luminous-sw-navigate', onWindowNav);
+
+    return () => {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener('message', onSwMessage);
+      }
+      window.removeEventListener('luminous-sw-navigate', onWindowNav);
+    };
+  }, [navigate]);
+
+  async function handleEnableDeviceNotifications() {
+    const nextPerm = await requestDeviceNotificationPermission();
+    setDevicePerm(nextPerm);
+    if (nextPerm === 'granted') {
+      dismissDeviceNotifPrompt();
+      setNotifPromptDismissed(true);
+      await showDeviceNotification({
+        title: 'Luminous Ink Notifications Active',
+        body: 'New messages and updates will now alert your notification bar.',
+        url: '/community',
+        tag: 'luminous-alerts-ready',
+        ignorePreference: true
+      });
+    }
+  }
 
   useEffect(() => {
     if (!notifOpen) return;
@@ -286,6 +363,32 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     </div>
 
                     <div className="max-h-[calc(100dvh-13rem)] sm:max-h-[360px] overflow-y-auto divide-y divide-black/[0.04] dark:divide-white/[0.05]">
+                      {isDeviceNotificationsSupported() && devicePerm === 'default' && (
+                        <div className="px-4 py-2.5 bg-li-accent/12 flex items-center justify-between gap-2.5">
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-[#111111] dark:text-white">
+                              Phone notification bar alerts
+                            </p>
+                            <p className="text-[11px] text-[#5c564e] dark:text-white/65">
+                              Get alerted on your device for new chats &amp; updates
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => void handleEnableDeviceNotifications()}
+                            className="shrink-0 rounded-lg bg-li-accent text-li-accent-fg px-3 py-1.5 text-[11px] font-semibold hover:bg-li-accent-hover transition-colors cursor-pointer"
+                          >
+                            Turn on
+                          </button>
+                        </div>
+                      )}
+
+                      {isDeviceNotificationsSupported() && devicePerm === 'denied' && (
+                        <div className="px-4 py-2 bg-black/[0.03] dark:bg-white/[0.04] text-[11px] text-[#6f6a62] dark:text-white/55">
+                          Device alerts are blocked — allow notifications in browser/app settings.
+                        </div>
+                      )}
+
                       {unreadMessageCount > 0 && (
                         <Link
                           to="/community"
@@ -833,6 +936,54 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       )}
+
+      {/* Mobile One-Tap Enable Phone Notification Bar Banner */}
+      {user &&
+        isMobileDevice() &&
+        isDeviceNotificationsSupported() &&
+        devicePerm === 'default' &&
+        !notifPromptDismissed &&
+        !notifOpen &&
+        !alertToast &&
+        !incomingToast && (
+          <div className="lg:hidden fixed top-[70px] inset-x-3 z-40 animate-enter">
+            <div className="rounded-xl bg-white dark:bg-[#181818] shadow-[0_12px_34px_rgba(0,0,0,0.22)] dark:shadow-[0_14px_38px_rgba(0,0,0,0.75)] px-3.5 py-2.5 flex items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="w-8 h-8 rounded-full bg-li-accent/15 text-li-accent-strong inline-flex items-center justify-center shrink-0">
+                  <Bell className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-[#111111] dark:text-white truncate">
+                    Phone notification bar alerts
+                  </p>
+                  <p className="text-[11px] text-[#5c564e] dark:text-white/60 truncate">
+                    Notify my phone when messages or updates arrive
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => void handleEnableDeviceNotifications()}
+                  className="rounded-lg bg-li-accent text-li-accent-fg px-3 py-1.5 text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                >
+                  Allow
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    dismissDeviceNotifPrompt();
+                    setNotifPromptDismissed(true);
+                  }}
+                  aria-label="Dismiss phone alert prompt"
+                  className="p-1.5 rounded-lg text-[#6f6a62] hover:bg-black/[0.06] dark:text-white/55 dark:hover:bg-white/[0.08] cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
       <PWAInstallButton variant="banner" />
       <OfflineIndicator />

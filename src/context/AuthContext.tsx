@@ -14,7 +14,8 @@ import {
   type AdminPermissions,
   type AppRoleKey
 } from '../lib/permissions';
-import { getSafeNotificationPreview } from '../lib/e2ee';
+import { ensureUserIdentityKeys, getSafeNotificationPreview } from '../lib/e2ee';
+import { showDeviceNotification, syncAppBadge } from '../lib/deviceNotifications';
 import {
   fetchMyNotifications,
   markAllNotificationsRead as markAllNotificationsReadApi,
@@ -86,6 +87,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [alertToast, setAlertToast] = useState<UserNotification | null>(null);
   const [activeChatRoomId, setActiveChatRoomIdState] = useState<string | null>(null);
   const activeChatRoomIdRef = React.useRef<string | null>(null);
+  const notifiedAlertIdsRef = React.useRef<Set<string>>(new Set());
+  const notifiedMessageIdsRef = React.useRef<Set<string>>(new Set());
   const [isPasswordRecovery, setIsPasswordRecovery] = useState<boolean>(false);
 
   const setActiveChatRoomId = useCallback((roomId: string | null) => {
@@ -108,6 +111,50 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     const list = await fetchMyNotifications(40);
     setNotifications(list);
+
+    const watermarkKey = `li-notif-watermark-v1:${user.id}`;
+    let watermarkMs = 0;
+    try {
+      const stored = window.localStorage.getItem(watermarkKey);
+      if (stored) {
+        watermarkMs = Number(stored) || 0;
+      } else {
+        watermarkMs = Date.now();
+        window.localStorage.setItem(watermarkKey, String(watermarkMs));
+      }
+    } catch {
+      watermarkMs = Date.now();
+    }
+
+    const missedUnread = list.filter((item) => {
+      if (item.read || notifiedAlertIdsRef.current.has(item.id)) return false;
+      const createdMs = Date.parse(item.created_at);
+      return !Number.isNaN(createdMs) && createdMs > watermarkMs;
+    });
+
+    if (missedUnread.length > 0) {
+      const latest = missedUnread[0];
+      let maxSeen = watermarkMs;
+      missedUnread.forEach((item) => {
+        notifiedAlertIdsRef.current.add(item.id);
+        const ts = Date.parse(item.created_at);
+        if (!Number.isNaN(ts) && ts > maxSeen) maxSeen = ts;
+      });
+      try {
+        window.localStorage.setItem(watermarkKey, String(maxSeen));
+      } catch {
+        // Ignore storage errors
+      }
+      void showDeviceNotification({
+        title:
+          missedUnread.length > 1
+            ? `${missedUnread.length} new alerts — ${latest.title}`
+            : latest.title,
+        body: latest.body,
+        url: latest.link || '/account',
+        tag: `luminous-alert-${latest.id}`
+      });
+    }
   }, [user]);
 
   const markNotificationRead = useCallback(async (id: string) => {
@@ -260,6 +307,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           .eq('id', activeUser.id);
       }
 
+      // Ensure user's E2EE public key is always published for group/DM key wrapping
+      void (async () => {
+        try {
+          const identity = await ensureUserIdentityKeys(activeUser.id);
+          await supabase.from('user_public_keys').upsert(
+            {
+              user_id: activeUser.id,
+              public_key_jwk: identity.publicKeyJwk,
+              fingerprint: identity.fingerprint,
+              updated_at: new Date().toISOString()
+            },
+            { onConflict: 'user_id' }
+          );
+        } catch {
+          // Ignore if Web Crypto or user_public_keys table is unavailable
+        }
+      })();
+
       const resolvedSuperAdmin =
         emailIsSuperAdmin || appMetaSuperAdmin || profileRecord?.role === 'super_admin';
       const resolvedAdmin =
@@ -389,7 +454,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             is_system?: boolean;
           };
           if (!msg?.id || !msg.room_id || msg.author_id === user.id || msg.is_system) return;
-          if (activeChatRoomIdRef.current !== msg.room_id) {
+          const isDifferentRoom = activeChatRoomIdRef.current !== msg.room_id;
+          const isTabHidden =
+            typeof document !== 'undefined' && document.visibilityState !== 'visible';
+          if (isDifferentRoom || isTabHidden) {
             void (async () => {
               const { data: memberRow } = await supabase
                 .from('community_room_members')
@@ -398,18 +466,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 .eq('user_id', user.id)
                 .maybeSingle();
               if (!memberRow) return;
-              setUnreadMessageCount((prev) => prev + 1);
-              if (
-                !memberRow.muted &&
-                getCommunityPreferences().incomingNotifications
-              ) {
-                setIncomingToast({
-                  id: msg.id!,
-                  roomId: msg.room_id!,
-                  senderName: (msg.author_name || 'Reader').slice(0, 50),
-                  senderAvatar: sanitizeAvatarUrl(msg.author_avatar),
-                  preview: getSafeNotificationPreview(msg.content)
-                });
+              if (isDifferentRoom) {
+                setUnreadMessageCount((prev) => prev + 1);
+              }
+              const prefs = getCommunityPreferences();
+              if (!memberRow.muted && prefs.incomingNotifications) {
+                const senderName = (msg.author_name || 'Reader').slice(0, 50);
+                const preview = getSafeNotificationPreview(msg.content);
+                if (isDifferentRoom) {
+                  setIncomingToast({
+                    id: msg.id!,
+                    roomId: msg.room_id!,
+                    senderName,
+                    senderAvatar: sanitizeAvatarUrl(msg.author_avatar),
+                    preview
+                  });
+                }
+                if (prefs.deviceNotifications && !notifiedMessageIdsRef.current.has(msg.id!)) {
+                  notifiedMessageIdsRef.current.add(msg.id!);
+                  void showDeviceNotification({
+                    title: senderName,
+                    body: preview,
+                    url: `/community?room=${encodeURIComponent(msg.room_id!)}`,
+                    tag: `luminous-chat-${msg.room_id}`
+                  });
+                }
               }
             })();
           }
@@ -435,6 +516,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             return [row, ...prev].slice(0, 40);
           });
           setAlertToast(row);
+          if (!notifiedAlertIdsRef.current.has(row.id)) {
+            notifiedAlertIdsRef.current.add(row.id);
+            const ts = Date.parse(row.created_at || '');
+            try {
+              window.localStorage.setItem(
+                `li-notif-watermark-v1:${user.id}`,
+                String(!Number.isNaN(ts) ? ts : Date.now())
+              );
+            } catch {
+              // Ignore storage errors
+            }
+            void showDeviceNotification({
+              title: row.title,
+              body: row.body,
+              url: row.link || '/account',
+              tag: `luminous-alert-${row.id}`
+            });
+          }
           if (row.type === 'admin_role') {
             void loadProfile(user);
           }
@@ -456,6 +555,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           );
       } catch {
         // ignore
+      }
+      if (document.visibilityState === 'visible') {
+        void Promise.all([refreshUnreadCount(), refreshNotifications()]);
       }
     };
     document.addEventListener('visibilitychange', handleVisibilityOrUnload);
@@ -485,6 +587,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }, 7000);
     return () => window.clearTimeout(timer);
   }, [alertToast]);
+
+  const unreadAlertCount = notifications.filter((n) => !n.read).length;
+
+  useEffect(() => {
+    void syncAppBadge(user ? unreadAlertCount + unreadMessageCount : 0);
+  }, [unreadAlertCount, unreadMessageCount, user]);
 
   const refreshProfile = useCallback(async () => {
     await loadProfile(user);
@@ -551,7 +659,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         incomingToast,
         dismissIncomingToast,
         notifications,
-        unreadNotificationCount: notifications.filter((n) => !n.read).length,
+        unreadNotificationCount: unreadAlertCount,
         alertToast,
         dismissAlertToast,
         refreshNotifications,

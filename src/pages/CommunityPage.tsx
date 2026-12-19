@@ -46,11 +46,16 @@ import {
   encryptDmMessage,
   encryptGroupMessage,
   ensureUserIdentityKeys,
+  exportRawRoomKeyBase64,
   generateGroupRoomKey,
   isEncryptedEnvelope,
+  loadStoredRoomKeys,
+  saveStoredRoomKey,
   unwrapGroupKeyFromSender,
+  unwrapInlineGroupKeyFromEnvelope,
   wrapGroupKeyForMember,
-  type StoredIdentityKeys
+  type StoredIdentityKeys,
+  type WrappedGroupKeyEntry
 } from '../lib/e2ee';
 import { createInAppNotification, sendEmailNotification } from '../lib/notifications';
 import {
@@ -220,7 +225,7 @@ export function CommunityPage() {
   const [peerKeysByUser, setPeerKeysByUser] = useState<
     Record<string, { jwk: JsonWebKey; fingerprint: string }>
   >({});
-  const [roomKeysByRoom, setRoomKeysByRoom] = useState<Record<string, CryptoKey>>({});
+  const [roomKeysByRoom, setRoomKeysByRoom] = useState<Record<string, CryptoKey[]>>({});
   const [decryptedByMsgId, setDecryptedByMsgId] = useState<
     Record<string, { text: string; decrypted: boolean; reason?: string }>
   >({});
@@ -232,7 +237,9 @@ export function CommunityPage() {
   const activeRoomIdRef = useRef<string | null>(null);
   const myE2eeKeysRef = useRef<StoredIdentityKeys | null>(null);
   const peerKeysRef = useRef<Record<string, { jwk: JsonWebKey; fingerprint: string }>>({});
-  const roomKeysRef = useRef<Record<string, CryptoKey>>({});
+  const roomKeysRef = useRef<Record<string, CryptoKey[]>>({});
+  const roomKeyB64CacheRef = useRef<Record<string, Set<string>>>({});
+  const membershipsRef = useRef<CommunityRoomMember[]>([]);
 
   useEffect(() => {
     myE2eeKeysRef.current = myE2eeKeys;
@@ -243,6 +250,58 @@ export function CommunityPage() {
   useEffect(() => {
     roomKeysRef.current = roomKeysByRoom;
   }, [roomKeysByRoom]);
+  useEffect(() => {
+    membershipsRef.current = memberships;
+  }, [memberships]);
+
+  const registerRoomKey = useCallback(
+    async (roomId: string, key: CryptoKey) => {
+      if (!user) return;
+      try {
+        const b64 = await exportRawRoomKeyBase64(key);
+        const existingSet = roomKeyB64CacheRef.current[roomId] || new Set<string>();
+        if (existingSet.has(b64)) return;
+        existingSet.add(b64);
+        roomKeyB64CacheRef.current[roomId] = existingSet;
+        await saveStoredRoomKey(user.id, roomId, key);
+      } catch {
+        // Proceed in-memory if export fails
+      }
+      const current = roomKeysRef.current[roomId] || [];
+      const updated = [key, ...current].slice(0, 10);
+      roomKeysRef.current = { ...roomKeysRef.current, [roomId]: updated };
+      setRoomKeysByRoom((prev) => ({ ...prev, [roomId]: updated }));
+    },
+    [user]
+  );
+
+  const refreshMissingPeerKeys = useCallback(async (userIds: string[]) => {
+    const missing = Array.from(new Set(userIds)).filter(
+      (uid) => uid && !peerKeysRef.current[uid]?.jwk
+    );
+    if (missing.length === 0) return;
+    const { data, error } = await supabase
+      .from('user_public_keys')
+      .select('user_id, public_key_jwk, fingerprint')
+      .in('user_id', missing);
+    if (error || !Array.isArray(data) || data.length === 0) return;
+
+    const additions: Record<string, { jwk: JsonWebKey; fingerprint: string }> = {};
+    (data as Array<{ user_id: string; public_key_jwk: JsonWebKey; fingerprint?: string }>).forEach(
+      (row) => {
+        if (row.user_id && row.public_key_jwk?.x) {
+          additions[row.user_id] = {
+            jwk: row.public_key_jwk,
+            fingerprint: row.fingerprint || ''
+          };
+        }
+      }
+    );
+    if (Object.keys(additions).length > 0) {
+      peerKeysRef.current = { ...peerKeysRef.current, ...additions };
+      setPeerKeysByUser((prev) => ({ ...prev, ...additions }));
+    }
+  }, []);
 
   const loadCommunityData = useCallback(async () => {
     if (!user) return;
@@ -370,27 +429,57 @@ export function CommunityPage() {
     setPeerKeysByUser(nextPeerKeys);
     peerKeysRef.current = nextPeerKeys;
 
-    // Unwrap group room keys addressed to current user
+    // Hydrate cached group keys from local browser keyring, then merge unwrapped DB keys
+    const storedRing = await loadStoredRoomKeys(user.id);
+    const mergedRing: Record<string, CryptoKey[]> = { ...roomKeysRef.current };
+    const b64Sets: Record<string, Set<string>> = { ...roomKeyB64CacheRef.current };
+
+    for (const [rId, keys] of Object.entries(storedRing)) {
+      const set = b64Sets[rId] || new Set<string>();
+      const list = [...(mergedRing[rId] || [])];
+      for (const k of keys) {
+        try {
+          const b64 = await exportRawRoomKeyBase64(k);
+          if (!set.has(b64)) {
+            set.add(b64);
+            list.push(k);
+          }
+        } catch {
+          list.push(k);
+        }
+      }
+      b64Sets[rId] = set;
+      mergedRing[rId] = list.slice(0, 10);
+    }
+
     if (activeKeys && !roomKeysRes.error && Array.isArray(roomKeysRes.data)) {
-      const unwrapped: Record<string, CryptoKey> = { ...roomKeysRef.current };
       for (const rk of roomKeysRes.data as CommunityRoomKeyRow[]) {
         const senderKey = nextPeerKeys[rk.sender_id];
         if (!senderKey) continue;
         try {
-          unwrapped[rk.room_id] = await unwrapGroupKeyFromSender(
+          const unwrappedKey = await unwrapGroupKeyFromSender(
             activeKeys.privateKeyJwk,
             senderKey.jwk,
             rk.room_id,
             rk.wrapped_key,
             rk.iv
           );
+          const b64 = await exportRawRoomKeyBase64(unwrappedKey);
+          const set = b64Sets[rk.room_id] || new Set<string>();
+          if (!set.has(b64)) {
+            set.add(b64);
+            b64Sets[rk.room_id] = set;
+            mergedRing[rk.room_id] = [unwrappedKey, ...(mergedRing[rk.room_id] || [])].slice(0, 10);
+            await saveStoredRoomKey(user.id, rk.room_id, unwrappedKey);
+          }
         } catch {
-          // Will retry if sender rotates or user restores backup key
+          // Will retry via inline message envelope or live broadcast if sender rotated
         }
       }
-      setRoomKeysByRoom(unwrapped);
-      roomKeysRef.current = unwrapped;
     }
+    roomKeyB64CacheRef.current = b64Sets;
+    roomKeysRef.current = mergedRing;
+    setRoomKeysByRoom(mergedRing);
 
     // Discoverable public groups
     if (!discoverRes.error && Array.isArray(discoverRes.data)) {
@@ -747,11 +836,14 @@ export function CommunityPage() {
       const updates: Record<string, { text: string; decrypted: boolean; reason?: string }> = {};
       if (room.kind === 'dm') {
         const partnerId = getDmPartnerId(room.slug, user.id);
+        if (partnerId && !peerKeysRef.current[partnerId]) {
+          await refreshMissingPeerKeys([partnerId]);
+        }
         const partnerKey = partnerId ? peerKeysRef.current[partnerId] : undefined;
         if (!partnerKey) {
           encrypted.forEach((m) => {
             updates[m.id] = {
-              text: 'Waiting for recipient encryption key…',
+              text: 'Encrypted chat — Waiting for recipient device key',
               decrypted: false,
               reason: 'missing_peer_key'
             };
@@ -764,26 +856,91 @@ export function CommunityPage() {
           );
         }
       } else if (room.kind === 'group') {
-        const roomKey = roomKeysRef.current[room.id] || null;
+        await refreshMissingPeerKeys(encrypted.map((m) => m.author_id));
+
+        // 1. Extract any WhatsApp-style inline sender-key envelopes carried inside the messages
+        for (const m of encrypted) {
+          const inlineKey = await unwrapInlineGroupKeyFromEnvelope(
+            user.id,
+            myKeys.privateKeyJwk,
+            peerKeysRef.current,
+            room.id,
+            m.content,
+            m.author_id
+          );
+          if (inlineKey) {
+            await registerRoomKey(room.id, inlineKey);
+          }
+        }
+
+        // 2. If room keys are still missing/incomplete, check community_room_keys DB rows
+        let keyRing = roomKeysRef.current[room.id] || [];
+        if (keyRing.length === 0) {
+          const { data: rkRows } = await supabase
+            .from('community_room_keys')
+            .select('room_id, user_id, sender_id, wrapped_key, iv, key_version')
+            .eq('room_id', room.id)
+            .eq('user_id', user.id);
+          if (Array.isArray(rkRows) && rkRows.length > 0) {
+            const typedRows = rkRows as CommunityRoomKeyRow[];
+            await refreshMissingPeerKeys(typedRows.map((r) => r.sender_id));
+            for (const rk of typedRows) {
+              const senderKey = peerKeysRef.current[rk.sender_id];
+              if (!senderKey) continue;
+              try {
+                const unwrapped = await unwrapGroupKeyFromSender(
+                  myKeys.privateKeyJwk,
+                  senderKey.jwk,
+                  room.id,
+                  rk.wrapped_key,
+                  rk.iv
+                );
+                await registerRoomKey(room.id, unwrapped);
+              } catch {
+                // Skip mismatched sender row
+              }
+            }
+            keyRing = roomKeysRef.current[room.id] || [];
+          }
+        }
+
         await Promise.all(
           encrypted.map(async (m) => {
-            updates[m.id] = await decryptGroupMessage(roomKey, m.content);
+            updates[m.id] = await decryptGroupMessage(keyRing, m.content);
           })
         );
+
+        // 3. If any message couldn't decrypt yet, ask online group members to live-sync keys
+        const needsSync = Object.values(updates).some((u) => !u.decrypted);
+        if (needsSync && realtimeChannelRef.current) {
+          void realtimeChannelRef.current.send({
+            type: 'broadcast',
+            event: 'request_room_key',
+            payload: {
+              roomId: room.id,
+              userId: user.id,
+              publicKeyJwk: myKeys.publicKeyJwk,
+              fingerprint: myKeys.fingerprint
+            }
+          });
+        }
       }
 
       if (Object.keys(updates).length > 0) {
         setDecryptedByMsgId((prev) => ({ ...prev, ...updates }));
       }
     },
-    [user]
+    [refreshMissingPeerKeys, registerRoomKey, user]
   );
 
-  // Wrap a group's AES-256-GCM key for one or more members (used on group create / member add)
+  // Wrap a group's AES-256-GCM key for one or more members (used on group create / member add / auto-sync)
   const wrapAndShareGroupKey = useCallback(
     async (roomId: string, roomKey: CryptoKey, memberIds: string[]) => {
       if (!user || !myE2eeKeysRef.current) return;
       const myKeys = myE2eeKeysRef.current;
+      const uniqueTargets = Array.from(new Set([user.id, ...memberIds]));
+      await refreshMissingPeerKeys(uniqueTargets);
+
       const rows: Array<{
         room_id: string;
         user_id: string;
@@ -793,7 +950,6 @@ export function CommunityPage() {
         key_version: number;
       }> = [];
 
-      const uniqueTargets = Array.from(new Set([user.id, ...memberIds]));
       for (const targetId of uniqueTargets) {
         const pubInfo = peerKeysRef.current[targetId];
         if (!pubInfo?.jwk) continue;
@@ -822,28 +978,30 @@ export function CommunityPage() {
           .upsert(rows, { onConflict: 'room_id,user_id,key_version' });
       }
     },
-    [user]
+    [refreshMissingPeerKeys, user]
   );
 
   // Ensure a group room has an active encryption key
   const ensureGroupKey = useCallback(
     async (room: CommunityRoom): Promise<CryptoKey | null> => {
-      const existing = roomKeysRef.current[room.id];
+      const existing = roomKeysRef.current[room.id]?.[0];
       if (existing) return existing;
       const myKeys = myE2eeKeysRef.current;
       if (!myKeys || !user) return null;
 
       // Try fetching from DB first in case another member already initialized it
-      const { data: rkRow } = await supabase
+      const { data: rkRows } = await supabase
         .from('community_room_keys')
         .select('room_id, user_id, sender_id, wrapped_key, iv, key_version')
         .eq('room_id', room.id)
-        .eq('user_id', user.id)
-        .maybeSingle();
+        .eq('user_id', user.id);
 
-      if (rkRow) {
-        const senderKey = peerKeysRef.current[rkRow.sender_id];
-        if (senderKey) {
+      if (Array.isArray(rkRows) && rkRows.length > 0) {
+        const typed = rkRows as CommunityRoomKeyRow[];
+        await refreshMissingPeerKeys(typed.map((r) => r.sender_id));
+        for (const rkRow of typed) {
+          const senderKey = peerKeysRef.current[rkRow.sender_id];
+          if (!senderKey) continue;
           try {
             const key = await unwrapGroupKeyFromSender(
               myKeys.privateKeyJwk,
@@ -852,24 +1010,22 @@ export function CommunityPage() {
               rkRow.wrapped_key,
               rkRow.iv
             );
-            setRoomKeysByRoom((prev) => ({ ...prev, [room.id]: key }));
-            roomKeysRef.current = { ...roomKeysRef.current, [room.id]: key };
+            await registerRoomKey(room.id, key);
             return key;
           } catch {
-            // fall through to generate new
+            // Try next row
           }
         }
       }
 
       // Generate fresh AES-256-GCM room key and distribute wrapped copies to current members
       const newKey = await generateGroupRoomKey();
-      setRoomKeysByRoom((prev) => ({ ...prev, [room.id]: newKey }));
-      roomKeysRef.current = { ...roomKeysRef.current, [room.id]: newKey };
+      await registerRoomKey(room.id, newKey);
       const memberIds = memberships.filter((m) => m.room_id === room.id).map((m) => m.user_id);
       await wrapAndShareGroupKey(room.id, newKey, memberIds);
       return newKey;
     },
-    [memberships, user, wrapAndShareGroupKey]
+    [memberships, refreshMissingPeerKeys, registerRoomKey, user, wrapAndShareGroupKey]
   );
 
   // Load messages + decrypt for the active Chat/Channel room
@@ -1079,6 +1235,13 @@ export function CommunityPage() {
               );
               return [...filtered, row];
             });
+            // Auto-share active group encryption key whenever a new member joins
+            if (payload.eventType === 'INSERT' && row.user_id !== user.id) {
+              const activeGroupKey = roomKeysRef.current[row.room_id]?.[0];
+              if (activeGroupKey) {
+                void wrapAndShareGroupKey(row.room_id, activeGroupKey, [row.user_id]);
+              }
+            }
           } else if (payload.eventType === 'DELETE') {
             const oldRow = payload.old as Partial<CommunityRoomMember>;
             if (oldRow.room_id && oldRow.user_id) {
@@ -1088,6 +1251,59 @@ export function CommunityPage() {
                 )
               );
             }
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'user_public_keys' },
+        (payload) => {
+          if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
+            const row = payload.new as {
+              user_id?: string;
+              public_key_jwk?: JsonWebKey;
+              fingerprint?: string;
+            };
+            if (row.user_id && row.public_key_jwk?.x) {
+              const additions = {
+                [row.user_id]: {
+                  jwk: row.public_key_jwk,
+                  fingerprint: row.fingerprint || ''
+                }
+              };
+              peerKeysRef.current = { ...peerKeysRef.current, ...additions };
+              setPeerKeysByUser((prev) => ({ ...prev, ...additions }));
+            }
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'community_room_keys',
+          filter: `user_id=eq.${user.id}`
+        },
+        async (payload) => {
+          if (payload.eventType !== 'INSERT' && payload.eventType !== 'UPDATE') return;
+          const rk = payload.new as CommunityRoomKeyRow;
+          const myKeys = myE2eeKeysRef.current;
+          if (!myKeys || !rk?.room_id || !rk.sender_id) return;
+          await refreshMissingPeerKeys([rk.sender_id]);
+          const senderKey = peerKeysRef.current[rk.sender_id];
+          if (!senderKey?.jwk) return;
+          try {
+            const unwrapped = await unwrapGroupKeyFromSender(
+              myKeys.privateKeyJwk,
+              senderKey.jwk,
+              rk.room_id,
+              rk.wrapped_key,
+              rk.iv
+            );
+            await registerRoomKey(rk.room_id, unwrapped);
+          } catch {
+            // Skip key if mismatched
           }
         }
       )
@@ -1106,9 +1322,9 @@ export function CommunityPage() {
     return () => {
       void supabase.removeChannel(feedChannel);
     };
-  }, [setupError, user]);
+  }, [refreshMissingPeerKeys, registerRoomKey, setupError, user, wrapAndShareGroupKey]);
 
-  // Real-time Room Messages, Presence, Read Receipts, and Typing Indicators for Active Chat / Channel
+  // Real-time Room Messages, Presence, Read Receipts, E2EE Key Sync, and Typing Indicators
   useEffect(() => {
     if (!user || !activeRoom || setupError) return;
 
@@ -1201,6 +1417,109 @@ export function CommunityPage() {
         setReadBroadcastByRoom((prev) => ({ ...prev, [data.roomId!]: data.readAt! }));
         setDeliveredBroadcastByRoom((prev) => ({ ...prev, [data.roomId!]: data.readAt! }));
       })
+      .on('broadcast', { event: 'request_room_key' }, async (payload) => {
+        const req = payload.payload as
+          | { roomId?: string; userId?: string; publicKeyJwk?: JsonWebKey; fingerprint?: string }
+          | undefined;
+        if (!req?.roomId || req.roomId !== activeRoom.id || !req.userId || req.userId === user.id) {
+          return;
+        }
+        const myKeys = myE2eeKeysRef.current;
+        const keysHeld = roomKeysRef.current[activeRoom.id] || [];
+        if (!myKeys || keysHeld.length === 0) return;
+
+        if (req.publicKeyJwk?.x) {
+          const added = {
+            [req.userId]: { jwk: req.publicKeyJwk, fingerprint: req.fingerprint || '' }
+          };
+          peerKeysRef.current = { ...peerKeysRef.current, ...added };
+          setPeerKeysByUser((prev) => ({ ...prev, ...added }));
+        } else {
+          await refreshMissingPeerKeys([req.userId]);
+        }
+
+        const requesterPub = peerKeysRef.current[req.userId]?.jwk;
+        if (!requesterPub) return;
+
+        // Share primary key in DB + deliver all held keys immediately over realtime broadcast
+        void wrapAndShareGroupKey(activeRoom.id, keysHeld[0], [req.userId]);
+        const items: Array<{ wrappedKey: string; iv: string }> = [];
+        for (const k of keysHeld) {
+          try {
+            items.push(
+              await wrapGroupKeyForMember(myKeys.privateKeyJwk, requesterPub, activeRoom.id, k)
+            );
+          } catch {
+            // Skip invalid
+          }
+        }
+        if (items.length > 0) {
+          void roomChannel.send({
+            type: 'broadcast',
+            event: 'deliver_room_key',
+            payload: {
+              roomId: activeRoom.id,
+              targetUserId: req.userId,
+              senderId: user.id,
+              senderPublicKeyJwk: myKeys.publicKeyJwk,
+              senderFingerprint: myKeys.fingerprint || '',
+              items
+            }
+          });
+        }
+      })
+      .on('broadcast', { event: 'deliver_room_key' }, async (payload) => {
+        const msg = payload.payload as
+          | {
+              roomId?: string;
+              targetUserId?: string;
+              senderId?: string;
+              senderPublicKeyJwk?: JsonWebKey;
+              senderFingerprint?: string;
+              items?: Array<{ wrappedKey: string; iv: string }>;
+            }
+          | undefined;
+        if (
+          !msg?.roomId ||
+          msg.roomId !== activeRoom.id ||
+          msg.targetUserId !== user.id ||
+          !msg.senderId ||
+          !Array.isArray(msg.items)
+        ) {
+          return;
+        }
+        const myKeys = myE2eeKeysRef.current;
+        if (!myKeys) return;
+        if (msg.senderPublicKeyJwk?.x) {
+          const added = {
+            [msg.senderId]: {
+              jwk: msg.senderPublicKeyJwk,
+              fingerprint: msg.senderFingerprint || ''
+            }
+          };
+          peerKeysRef.current = { ...peerKeysRef.current, ...added };
+          setPeerKeysByUser((prev) => ({ ...prev, ...added }));
+        } else {
+          await refreshMissingPeerKeys([msg.senderId]);
+        }
+        const senderPub = peerKeysRef.current[msg.senderId]?.jwk;
+        if (!senderPub) return;
+
+        for (const item of msg.items) {
+          try {
+            const unwrapped = await unwrapGroupKeyFromSender(
+              myKeys.privateKeyJwk,
+              senderPub,
+              activeRoom.id,
+              item.wrappedKey,
+              item.iv
+            );
+            await registerRoomKey(activeRoom.id, unwrapped);
+          } catch {
+            // Skip mismatched entry
+          }
+        }
+      })
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') {
           void roomChannel.track({
@@ -1213,6 +1532,30 @@ export function CommunityPage() {
             event: 'read_receipt',
             payload: { userId: user.id, roomId: activeRoom.id, readAt: new Date().toISOString() }
           });
+
+          if (activeRoom.kind === 'group') {
+            const keysHeld = roomKeysRef.current[activeRoom.id] || [];
+            const memberIds = membershipsRef.current
+              .filter((m) => m.room_id === activeRoom.id)
+              .map((m) => m.user_id);
+
+            if (keysHeld.length > 0 && memberIds.length > 0) {
+              void wrapAndShareGroupKey(activeRoom.id, keysHeld[0], memberIds);
+            }
+            const myKeys = myE2eeKeysRef.current;
+            if (keysHeld.length === 0 && myKeys) {
+              void roomChannel.send({
+                type: 'broadcast',
+                event: 'request_room_key',
+                payload: {
+                  roomId: activeRoom.id,
+                  userId: user.id,
+                  publicKeyJwk: myKeys.publicKeyJwk,
+                  fingerprint: myKeys.fingerprint
+                }
+              });
+            }
+          }
         }
       });
 
@@ -1220,7 +1563,17 @@ export function CommunityPage() {
       realtimeChannelRef.current = null;
       void supabase.removeChannel(roomChannel);
     };
-  }, [activeRoom, decryptMessagesForRoom, displayName, markRoomRead, setupError, user]);
+  }, [
+    activeRoom,
+    decryptMessagesForRoom,
+    displayName,
+    markRoomRead,
+    refreshMissingPeerKeys,
+    registerRoomKey,
+    setupError,
+    user,
+    wrapAndShareGroupKey
+  ]);
 
   // Feed Actions
   async function handlePublishPost(e: React.FormEvent) {
@@ -1508,8 +1861,7 @@ export function CommunityPage() {
         // Generate & distribute E2EE group key immediately for initial members
         try {
           const roomKey = await generateGroupRoomKey();
-          setRoomKeysByRoom((prev) => ({ ...prev, [newId]: roomKey }));
-          roomKeysRef.current = { ...roomKeysRef.current, [newId]: roomKey };
+          await registerRoomKey(newId, roomKey);
           await wrapAndShareGroupKey(newId, roomKey, newGroupMemberIds);
         } catch {
           // Will retry on first send
@@ -1574,6 +1926,13 @@ export function CommunityPage() {
           ],
           { onConflict: 'room_id,user_id' }
         );
+        try {
+          const roomKey = await generateGroupRoomKey();
+          await registerRoomKey(created.id, roomKey);
+          await wrapAndShareGroupKey(created.id, roomKey, newGroupMemberIds);
+        } catch {
+          // Will retry on first send
+        }
       }
       setRooms((prev) => (prev.some((r) => r.id === created.id) ? prev : [...prev, created]));
       setNewRoomName('');
@@ -1674,7 +2033,7 @@ export function CommunityPage() {
         setActionError(error.message);
       }
     }
-    const roomKey = roomKeysRef.current[activeRoom.id];
+    const roomKey = await ensureGroupKey(activeRoom);
     if (roomKey) {
       await wrapAndShareGroupKey(activeRoom.id, roomKey, userIds);
     }
@@ -1765,6 +2124,24 @@ export function CommunityPage() {
     await loadCommunityData();
   }
 
+  function handleSyncActiveRoomKeys() {
+    if (!user || !activeRoom) return;
+    const myKeys = myE2eeKeysRef.current;
+    if (activeRoom.kind === 'group' && myKeys && realtimeChannelRef.current) {
+      void realtimeChannelRef.current.send({
+        type: 'broadcast',
+        event: 'request_room_key',
+        payload: {
+          roomId: activeRoom.id,
+          userId: user.id,
+          publicKeyJwk: myKeys.publicKeyJwk,
+          fingerprint: myKeys.fingerprint
+        }
+      });
+    }
+    void loadCommunityData().then(() => loadRoomMessages(activeRoom));
+  }
+
   function handleTypingChange(nextValue: string) {
     setMessageDraft(nextValue);
     if (!user || !realtimeChannelRef.current || activeRoom?.kind === 'channel') return;
@@ -1807,7 +2184,35 @@ export function CommunityPage() {
     if (!roomKey) {
       return { error: 'Could not initialize the group encryption key. Please run the updated SQL first.' };
     }
-    const ciphertext = await encryptGroupMessage(roomKey, plaintext, 1);
+
+    // Collect latest group members and embed inline WhatsApp-style wrapped keys so no member is ever stuck waiting
+    const memberIds = Array.from(
+      new Set([
+        user!.id,
+        ...membershipsRef.current.filter((m) => m.room_id === room.id).map((m) => m.user_id)
+      ])
+    );
+    await refreshMissingPeerKeys(memberIds);
+
+    const inlineSenderKeys: Record<string, WrappedGroupKeyEntry> = {};
+    for (const targetId of memberIds.slice(0, 40)) {
+      const pub = peerKeysRef.current[targetId]?.jwk;
+      if (!pub) continue;
+      try {
+        const wrapped = await wrapGroupKeyForMember(myKeys.privateKeyJwk, pub, room.id, roomKey);
+        inlineSenderKeys[targetId] = { iv: wrapped.iv, wk: wrapped.wrappedKey };
+      } catch {
+        // Skip invalid member key
+      }
+    }
+
+    // Also persist wrapped DB key copies in the background for offline members
+    void wrapAndShareGroupKey(room.id, roomKey, memberIds);
+
+    const ciphertext = await encryptGroupMessage(roomKey, plaintext, 1, {
+      senderId: user!.id,
+      senderKeys: inlineSenderKeys
+    });
     return { content: ciphertext, isEncrypted: true };
   }
 
@@ -3486,7 +3891,7 @@ export function CommunityPage() {
                       </button>
                     )}
 
-                    {/* Messages Area */}
+                    {/* Messages Area (Telegram-style Chat Canvas) */}
                     <div
                       ref={messagesScrollRef}
                       onScroll={(e) => {
@@ -3496,18 +3901,32 @@ export function CommunityPage() {
                         setShowScrollBottom(distFromBottom > 160);
                       }}
                       onClick={() => setOpenMenuMsgId(null)}
-                      className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-2.5"
+                      className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-2.5 bg-[#ebe8e1]/55 dark:bg-[#0d0d0d]"
                     >
                       {activeRoom.kind !== 'channel' && (
-                        <div className="flex justify-center pb-2">
+                        <div className="flex flex-col items-center gap-1.5 pb-2">
                           <button
                             type="button"
                             onClick={() => setShowSecurityModal(true)}
-                            className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] bg-li-accent/12 text-[#5c564e] dark:text-white/70 hover:bg-li-accent/18 cursor-pointer transition-colors"
+                            className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[11px] bg-[#f7efd9] text-[#5c4f33] dark:bg-[#231d10] dark:text-[#e6cf9c] hover:opacity-90 cursor-pointer transition-opacity"
                           >
                             <Lock className="w-3 h-3 text-[#16a34a] dark:text-[#4ade80] shrink-0" />
-                            <span>End-to-end encrypted · Only members can read messages</span>
+                            <span>
+                              Messages are end-to-end encrypted like WhatsApp. Tap to verify.
+                            </span>
                           </button>
+                          {filteredRoomMessages.some(
+                            (m) => decryptedByMsgId[m.id]?.decrypted === false
+                          ) && (
+                            <button
+                              type="button"
+                              onClick={handleSyncActiveRoomKeys}
+                              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-[11px] font-medium bg-black/[0.06] dark:bg-white/[0.08] text-[#111111] dark:text-white/85 hover:bg-black/[0.1] cursor-pointer"
+                            >
+                              <RefreshCw className="w-3 h-3" />
+                              <span>Sync group keys</span>
+                            </button>
+                          )}
                         </div>
                       )}
 
@@ -3732,10 +4151,10 @@ export function CommunityPage() {
                                         prev === msg.id ? null : msg.id
                                       );
                                     }}
-                                    className={`group relative rounded-2xl px-3.5 py-2 space-y-1 transition-all cursor-pointer ${
+                                    className={`group relative rounded-2xl px-3.5 py-2 space-y-1 shadow-[0_1px_1px_rgba(0,0,0,0.06)] transition-all cursor-pointer ${
                                       isMine
-                                        ? 'rounded-tr-sm bg-[#f5ebd8] text-[#111111] dark:bg-[#2a2214] dark:text-[#f7f3eb]'
-                                        : 'rounded-tl-sm bg-[#F2F3F5] text-[#111111] dark:bg-[#1f1f1f] dark:text-white'
+                                        ? 'rounded-tr-sm bg-[#f4e6ca] text-[#111111] dark:bg-[#2a2214] dark:text-[#f7f3eb]'
+                                        : 'rounded-tl-sm bg-white text-[#111111] dark:bg-[#1e1e1e] dark:text-white'
                                     } ${
                                       highlightMsgId === msg.id
                                         ? 'ring-2 ring-li-accent'
@@ -3798,13 +4217,20 @@ export function CommunityPage() {
                                       </button>
                                     )}
 
-                                    <p className="text-sm leading-relaxed whitespace-pre-wrap break-words pr-3">
-                                      <EmojiText
-                                        text={resolveDisplayContent(msg)}
-                                        emojiSize={18}
-                                        jumboSingleEmoji
-                                      />
-                                    </p>
+                                    {decryptedByMsgId[msg.id]?.decrypted === false ? (
+                                      <p className="text-xs italic opacity-70 flex items-center gap-1.5 pr-3">
+                                        <Lock className="w-3 h-3 shrink-0" />
+                                        <span>{resolveDisplayContent(msg)}</span>
+                                      </p>
+                                    ) : (
+                                      <p className="text-sm leading-relaxed whitespace-pre-wrap break-words pr-3">
+                                        <EmojiText
+                                          text={resolveDisplayContent(msg)}
+                                          emojiSize={18}
+                                          jumboSingleEmoji
+                                        />
+                                      </p>
+                                    )}
 
                                     <div className="flex items-center justify-end gap-1.5 text-[10px] opacity-65">
                                       {msg.is_pinned && <Pin className="w-2.5 h-2.5 shrink-0" />}
