@@ -103,8 +103,46 @@ export function getEmailProviderStatus() {
     gmailUserValid: gmailUser ? EMAIL_REGEX.test(gmailUser) : false,
     gmailPassLength: gmailPass.length,
     emailFromSet: Boolean(rawFrom),
+    emailFromMatchesGmail:
+      !rawFrom || (Boolean(gmailUser) && rawFrom.toLowerCase().includes(gmailUser.toLowerCase())),
     supabaseServiceRoleConfigured: serviceRole
   };
+}
+
+function buildSafeSenderAddress(provider: string, gmailUser: string, rawEmailFrom: string): string {
+  if (provider === 'gmail') {
+    if (rawEmailFrom && gmailUser && rawEmailFrom.toLowerCase().includes(gmailUser.toLowerCase())) {
+      return rawEmailFrom;
+    }
+    const nameMatch = rawEmailFrom.match(/^([^<]+)</);
+    const displayName = nameMatch?.[1]?.trim().replace(/["\r\n]/g, '') || 'Luminous Ink';
+    return `${displayName} <${gmailUser}>`;
+  }
+  if (rawEmailFrom && rawEmailFrom.includes('@')) {
+    return rawEmailFrom;
+  }
+  return 'Luminous Ink <onboarding@resend.dev>';
+}
+
+function mapEmailError(err: unknown): { friendly: string; code?: string; responseCode?: number } {
+  const e = err as { code?: string; responseCode?: number; message?: string };
+  const code = e?.code || '';
+  const respCode = e?.responseCode;
+  console.error('[notification-email] send failed', { code, responseCode: respCode });
+
+  let friendly = 'Failed to send email via Gmail SMTP.';
+  if (code === 'EAUTH' || respCode === 535 || respCode === 534) {
+    friendly =
+      'Gmail rejected the login (535). Verify GMAIL_USER and generate a fresh 16-character Google App Password (with 2-Step Verification ON).';
+  } else if (code === 'ETIMEDOUT' || code === 'ECONNECTION' || code === 'ESOCKET') {
+    friendly = 'Could not reach smtp.gmail.com (network/port 465 blocked or timed out).';
+  } else if (code === 'EAI_AGAIN' || code === 'ENOTFOUND') {
+    friendly = 'DNS lookup failed for smtp.gmail.com.';
+  } else if (e?.message) {
+    friendly = `Gmail SMTP error: ${e.message.slice(0, 140)}`;
+  }
+
+  return { friendly, code: code || undefined, responseCode: respCode };
 }
 
 async function fetchCallerProfileRole(userId: string, email: string): Promise<string> {
@@ -424,12 +462,7 @@ export async function handleNotificationEmail(input: {
   const gmailPass = (process.env.GMAIL_APP_PASSWORD || '').replace(/\s+/g, '');
   const resendKey = (process.env.RESEND_API_KEY || '').trim();
   const rawEmailFrom = (process.env.EMAIL_FROM || '').trim();
-  const safeFrom =
-    rawEmailFrom && rawEmailFrom.includes('@')
-      ? rawEmailFrom
-      : gmailUser
-        ? `Luminous Ink <${gmailUser}>`
-        : 'Luminous Ink <onboarding@resend.dev>';
+  const safeFrom = buildSafeSenderAddress(providerStatus.provider, gmailUser, rawEmailFrom);
 
   try {
     if (providerStatus.provider === 'gmail') {
@@ -501,28 +534,166 @@ export async function handleNotificationEmail(input: {
       };
     }
   } catch (err) {
-    const e = err as { code?: string; responseCode?: number; message?: string };
-    const code = e?.code || '';
-    const respCode = e?.responseCode;
-    console.error('[notification-email] send failed', { code, responseCode: respCode });
-
-    let friendly = 'Failed to send email via Gmail SMTP.';
-    if (code === 'EAUTH' || respCode === 535 || respCode === 534) {
-      friendly =
-        'Gmail rejected the login. Verify GMAIL_USER and generate a fresh 16-character Google App Password (with 2-Step Verification ON).';
-    } else if (code === 'ETIMEDOUT' || code === 'ECONNECTION' || code === 'ESOCKET') {
-      friendly = 'Could not reach smtp.gmail.com (network/port 465 blocked or timed out).';
-    } else if (code === 'EAI_AGAIN' || code === 'ENOTFOUND') {
-      friendly = 'DNS lookup failed for smtp.gmail.com.';
-    }
-
+    const mapped = mapEmailError(err);
     return {
       status: 502,
       payload: {
         sent: false,
         configured: true,
-        error: friendly,
-        code: code || undefined
+        error: mapped.friendly,
+        code: mapped.code
+      }
+    };
+  }
+
+  return { status: 200, payload: { sent: false, configured: false } };
+}
+
+export async function handleNotificationTestEmail(input: {
+  authHeader?: string;
+  originHeader?: string;
+  refererHeader?: string;
+  hostHeader?: string;
+}): Promise<NotificationEmailResult> {
+  const caller = await verifySupabaseBearer(input.authHeader);
+  if (!caller) {
+    return {
+      status: 401,
+      payload: { sent: false, configured: false, error: 'Authentication required. Please sign in again.' }
+    };
+  }
+
+  const callerRole = await fetchCallerProfileRole(caller.id, caller.email);
+  if (callerRole !== 'super_admin') {
+    return {
+      status: 403,
+      payload: { sent: false, configured: false, error: 'Only the Super Admin can run email diagnostics.' }
+    };
+  }
+
+  const providerStatus = getEmailProviderStatus();
+  if (!providerStatus.configured) {
+    return {
+      status: 200,
+      payload: {
+        sent: false,
+        configured: false,
+        status: providerStatus,
+        error: 'No email provider configured on the server.'
+      }
+    };
+  }
+
+  const gmailUser = (process.env.GMAIL_USER || '').trim();
+  const gmailPass = (process.env.GMAIL_APP_PASSWORD || '').replace(/\s+/g, '');
+  const resendKey = (process.env.RESEND_API_KEY || '').trim();
+  const rawEmailFrom = (process.env.EMAIL_FROM || '').trim();
+  const safeFrom = buildSafeSenderAddress(providerStatus.provider, gmailUser, rawEmailFrom);
+  const siteBase = resolveSiteBaseUrl(input.originHeader, input.refererHeader, input.hostHeader);
+
+  const title = 'Email Delivery Test';
+  const body = `Your ${providerStatus.provider.toUpperCase()} email configuration on Luminous Ink is working correctly. Role assignment alerts and notifications can now be delivered.`;
+  const html = buildEmailHtml({
+    recipientName: 'Super Admin',
+    title,
+    body,
+    badgeLabel: 'System Diagnostics',
+    actionUrl: `${siteBase}/admin`,
+    actionLabel: 'Open Admin Dashboard'
+  });
+  const text = `${title}\n\n${body}\n\nOpen Admin Dashboard: ${siteBase}/admin`;
+
+  try {
+    if (providerStatus.provider === 'gmail') {
+      if (!EMAIL_REGEX.test(gmailUser)) {
+        return {
+          status: 500,
+          payload: {
+            sent: false,
+            configured: true,
+            status: providerStatus,
+            error: 'GMAIL_USER must be a valid Gmail address.'
+          }
+        };
+      }
+      const transporter = nodemailer.createTransport({
+        host: 'smtp.gmail.com',
+        port: 465,
+        secure: true,
+        connectionTimeout: 10000,
+        greetingTimeout: 10000,
+        socketTimeout: 15000,
+        auth: {
+          user: gmailUser,
+          pass: gmailPass
+        }
+      });
+      await transporter.verify();
+      await transporter.sendMail({
+        from: safeFrom,
+        to: caller.email,
+        subject: '[Luminous Ink] Test Email Delivery',
+        text,
+        html
+      });
+      return {
+        status: 200,
+        payload: {
+          sent: true,
+          configured: true,
+          provider: 'gmail',
+          recipient: caller.email,
+          message: `Test email sent via Gmail SMTP to ${caller.email}.`
+        }
+      };
+    }
+
+    if (providerStatus.provider === 'resend') {
+      const res = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${resendKey}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          from: safeFrom,
+          to: [caller.email],
+          subject: '[Luminous Ink] Test Email Delivery',
+          text,
+          html
+        })
+      });
+      if (!res.ok) {
+        const resendErr = await res.text().catch(() => '');
+        return {
+          status: 502,
+          payload: {
+            sent: false,
+            configured: true,
+            error: `Resend rejected the test email (${res.status}): ${resendErr.slice(0, 140)}`
+          }
+        };
+      }
+      return {
+        status: 200,
+        payload: {
+          sent: true,
+          configured: true,
+          provider: 'resend',
+          recipient: caller.email,
+          message: `Test email sent via Resend to ${caller.email}.`
+        }
+      };
+    }
+  } catch (err) {
+    const mapped = mapEmailError(err);
+    return {
+      status: 502,
+      payload: {
+        sent: false,
+        configured: true,
+        error: mapped.friendly,
+        code: mapped.code
       }
     };
   }

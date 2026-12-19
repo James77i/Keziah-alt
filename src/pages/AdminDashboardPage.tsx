@@ -13,6 +13,7 @@ import {
   Layers,
   LifeBuoy,
   Lock,
+  Mail,
   RefreshCw,
   Search,
   Send,
@@ -30,7 +31,10 @@ import { LensStudio } from '../components/LensStudio';
 import {
   NOTIFICATIONS_SQL_SETUP,
   createInAppNotification,
-  sendEmailNotification
+  fetchEmailProviderStatus,
+  sendEmailNotification,
+  sendTestEmailNotification,
+  type EmailProviderStatus
 } from '../lib/notifications';
 import { POETRY_SQL_SETUP } from '../lib/poetry';
 import { LENS_SQL_SETUP } from '../lib/lens';
@@ -473,7 +477,16 @@ export function AdminDashboardPage() {
   } | null>(null);
   const [readerSearch, setReaderSearch] = useState('');
   const [busyRoleUserId, setBusyRoleUserId] = useState<string | null>(null);
+  const [roleFeedbackByUser, setRoleFeedbackByUser] = useState<
+    Record<string, { text: string; isError: boolean }>
+  >({});
   const [expandedPermsUserId, setExpandedPermsUserId] = useState<string | null>(null);
+  const [emailStatus, setEmailStatus] = useState<EmailProviderStatus | null>(null);
+  const [testingEmail, setTestingEmail] = useState(false);
+  const [testEmailResult, setTestEmailResult] = useState<{
+    text: string;
+    isError: boolean;
+  } | null>(null);
 
   const [dataLoading, setDataLoading] = useState(false);
   const [statusBanner, setStatusBanner] = useState<{ text: string; isError: boolean } | null>(null);
@@ -603,6 +616,14 @@ export function AdminDashboardPage() {
         // ignore if server endpoint unreachable
       });
 
+    fetchEmailProviderStatus()
+      .then((status) => {
+        if (status) setEmailStatus(status);
+      })
+      .catch(() => {
+        // ignore if server endpoint unreachable
+      });
+
     if (errors.length > 0) {
       setStatusBanner({ text: errors.join(' · '), isError: true });
     }
@@ -641,6 +662,10 @@ export function AdminDashboardPage() {
     if (!isSuperAdmin) return;
     setBusyRoleUserId(profile.id);
     setStatusBanner(null);
+    setRoleFeedbackByUser((prev) => ({
+      ...prev,
+      [profile.id]: { text: 'Saving role & sending notification email…', isError: false }
+    }));
 
     const { error: rpcErr } = await supabase.rpc('assign_user_role', {
       target_user_id: profile.id,
@@ -675,7 +700,10 @@ export function AdminDashboardPage() {
           ? `The Super Admin assigned you the ${assignedAppRole.label} role (${allowed}/${ADMIN_PERMISSION_META.length} capabilities active). ${assignedAppRole.summary}`
           : 'Your account has been set to Subscriber (standard Reader access) on Luminous Ink.';
 
-      const [, emailRes] = await Promise.all([
+      const { data: freshSession } = await supabase.auth.getSession();
+      const accessToken = freshSession?.session?.access_token || session?.access_token;
+
+      const [inAppRes, emailRes] = await Promise.all([
         createInAppNotification({
           targetUserId: profile.id,
           type: 'admin_role',
@@ -684,7 +712,7 @@ export function AdminDashboardPage() {
           link: nextRole === 'admin' ? '/admin' : '/account'
         }),
         sendEmailNotification({
-          accessToken: session?.access_token,
+          accessToken,
           targetUserId: profile.id,
           recipientEmail: profile.email || undefined,
           recipientName: targetName,
@@ -697,18 +725,25 @@ export function AdminDashboardPage() {
         })
       ]);
 
+      const inAppNote = inAppRes.ok ? 'In-app alert sent' : `In-app alert failed (${inAppRes.error || 'run SQL setup'})`;
       const emailNote = emailRes.sent
-        ? ' In-app alert & email sent.'
+        ? 'Email sent.'
         : emailRes.configured
-          ? ` In-app alert sent (${emailRes.message || 'email unavailable'}).`
-          : ' In-app alert sent (set GMAIL_USER & GMAIL_APP_PASSWORD on server for Gmail delivery).';
+          ? `Email failed: ${emailRes.message || 'unknown SMTP error'}`
+          : `Email not sent: ${emailRes.message || 'set GMAIL_USER & GMAIL_APP_PASSWORD on server.'}`;
 
+      const fullText =
+        (nextRole === 'admin'
+          ? `Assigned ${targetName} as ${assignedAppRole.label} (${allowed}/${ADMIN_PERMISSION_META.length} caps). `
+          : `Updated ${targetName} to Subscriber. `) + `${inAppNote} · ${emailNote}`;
+
+      setRoleFeedbackByUser((prev) => ({
+        ...prev,
+        [profile.id]: { text: fullText, isError: !emailRes.sent }
+      }));
       setStatusBanner({
-        text:
-          (nextRole === 'admin'
-            ? `Assigned ${targetName} as ${assignedAppRole.label} (${allowed}/${ADMIN_PERMISSION_META.length} capabilities active).`
-            : `Updated ${targetName} to Subscriber.`) + emailNote,
-        isError: false
+        text: fullText,
+        isError: !emailRes.sent
       });
       setBusyRoleUserId(null);
       return;
@@ -724,11 +759,14 @@ export function AdminDashboardPage() {
         .eq('id', profile.id);
 
       if (updateErr) {
-        setStatusBanner({
-          text: `${updateErr.message} Copy & run the updated SQL Fix below in Supabase SQL Editor first.`,
-          isError: true
-        });
+        const msg = `${updateErr.message} Copy & run the updated SQL Fix below in Supabase SQL Editor first.`;
+        setRoleFeedbackByUser((prev) => ({
+          ...prev,
+          [profile.id]: { text: msg, isError: true }
+        }));
+        setStatusBanner({ text: msg, isError: true });
       } else {
+        const msg = `Role updated to ${nextRole}. Run the updated SQL block below to persist fine-grained activity restrictions in Supabase.`;
         setProfiles((prev) =>
           prev.map((row) =>
             row.id === profile.id
@@ -736,16 +774,37 @@ export function AdminDashboardPage() {
               : row
           )
         );
-        setStatusBanner({
-          text: `Role updated to ${nextRole}. Run the updated SQL block below to persist fine-grained activity restrictions in Supabase.`,
-          isError: false
-        });
+        setRoleFeedbackByUser((prev) => ({
+          ...prev,
+          [profile.id]: { text: msg, isError: false }
+        }));
+        setStatusBanner({ text: msg, isError: false });
       }
     } else {
+      setRoleFeedbackByUser((prev) => ({
+        ...prev,
+        [profile.id]: { text: rpcErr.message, isError: true }
+      }));
       setStatusBanner({ text: rpcErr.message, isError: true });
     }
 
     setBusyRoleUserId(null);
+  }
+
+  async function handleRunEmailTest() {
+    if (!isSuperAdmin || testingEmail) return;
+    setTestingEmail(true);
+    setTestEmailResult({ text: 'Testing SMTP connection & sending test email…', isError: false });
+    const { data: freshSession } = await supabase.auth.getSession();
+    const accessToken = freshSession?.session?.access_token || session?.access_token;
+    const res = await sendTestEmailNotification(accessToken);
+    setTestEmailResult({
+      text:
+        res.message ||
+        (res.sent ? 'Test email sent successfully.' : 'Test email failed. Check server env variables.'),
+      isError: !res.sent
+    });
+    setTestingEmail(false);
   }
 
   async function handleTogglePermission(
@@ -1285,6 +1344,19 @@ export function AdminDashboardPage() {
                         </div>
                       </div>
 
+                      {roleFeedbackByUser[profile.id] && (
+                        <div
+                          role="status"
+                          className={`rounded-lg px-3.5 py-2 text-xs font-medium ${
+                            roleFeedbackByUser[profile.id].isError
+                              ? 'bg-red-500/12 text-[#9b3d35] dark:text-[#f0c1b9]'
+                              : 'bg-emerald-500/12 text-emerald-800 dark:text-emerald-300'
+                          }`}
+                        >
+                          {roleFeedbackByUser[profile.id].text}
+                        </div>
+                      )}
+
                       {isSuperAdmin && normalizedRole === 'admin' && !isTargetSuper && isExpanded && (
                         <div className="rounded-xl bg-black/[0.03] dark:bg-white/[0.045] p-4 space-y-3">
                           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1356,6 +1428,70 @@ export function AdminDashboardPage() {
               </div>
             )}
           </section>
+
+          {/* Email Delivery & Diagnostics */}
+          {isSuperAdmin && (
+            <section className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-8 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <div className="inline-flex items-center gap-2 text-xs font-medium text-li-accent-strong">
+                    <Mail className="w-4 h-4" />
+                    <span>Email Notifications &amp; Gmail SMTP Diagnostics</span>
+                  </div>
+                  <h3 className="mt-1 font-serif text-2xl font-medium text-[#111111] dark:text-white">
+                    Test Role Assignment Emails
+                  </h3>
+                  <p className="mt-1 text-xs text-[#6f6a62] dark:text-white/55">
+                    Verifies your server email settings and sends a live test message directly to your Super Admin inbox.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={testingEmail}
+                  onClick={() => void handleRunEmailTest()}
+                  className="inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-all cursor-pointer disabled:opacity-60 shrink-0"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>{testingEmail ? 'Sending Test…' : 'Send Test Email'}</span>
+                </button>
+              </div>
+
+              {emailStatus && (
+                <div className="rounded-lg bg-black/[0.035] dark:bg-white/[0.05] p-4 text-xs space-y-1.5">
+                  <p className="font-medium text-[#111111] dark:text-white">
+                    Provider:{' '}
+                    <span className="text-li-accent-strong uppercase">
+                      {emailStatus.provider === 'none' ? 'Not Configured' : emailStatus.provider}
+                    </span>
+                  </p>
+                  <p className="text-[#6f6a62] dark:text-white/60">
+                    GMAIL_USER: {emailStatus.gmailUserValid ? 'Valid' : 'Missing / Invalid'} ·{' '}
+                    GMAIL_APP_PASSWORD: {emailStatus.gmailPassLength ? `${emailStatus.gmailPassLength} chars` : 'Missing'} ·{' '}
+                    SUPABASE_SERVICE_ROLE_KEY: {emailStatus.supabaseServiceRoleConfigured ? 'Configured' : 'Missing'}
+                  </p>
+                  {emailStatus.provider === 'gmail' && emailStatus.emailFromSet && !emailStatus.emailFromMatchesGmail && (
+                    <p className="text-li-accent-strong">
+                      Note: EMAIL_FROM did not match GMAIL_USER, so Gmail sends automatically from your GMAIL_USER address.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {testEmailResult && (
+                <div
+                  role="status"
+                  className={`rounded-lg px-4 py-3 text-xs font-medium ${
+                    testEmailResult.isError
+                      ? 'bg-red-500/12 text-[#9b3d35] dark:text-[#f0c1b9]'
+                      : 'bg-emerald-500/12 text-emerald-800 dark:text-emerald-300'
+                  }`}
+                >
+                  {testEmailResult.text}
+                </div>
+              )}
+            </section>
+          )}
 
           {/* Paystack Payments & Unlocks */}
           <section className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-8 space-y-4">

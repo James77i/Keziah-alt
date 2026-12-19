@@ -126,6 +126,13 @@ export async function sendEmailNotification(input: {
         grantedPermissions: input.grantedPermissions
       })
     });
+    if (!res.ok && res.headers.get('content-type')?.includes('application/json') !== true) {
+      return {
+        sent: false,
+        configured: false,
+        message: `Email endpoint returned HTTP ${res.status}.`
+      };
+    }
     const data = (await res.json()) as {
       sent?: boolean;
       configured?: boolean;
@@ -135,10 +142,78 @@ export async function sendEmailNotification(input: {
     return {
       sent: Boolean(data.sent),
       configured: Boolean(data.configured),
-      message: data.message || data.error
+      message: data.message || data.error || (!res.ok ? `HTTP ${res.status}` : undefined)
     };
+  } catch (err) {
+    return {
+      sent: false,
+      configured: false,
+      message:
+        err instanceof Error
+          ? `Email dispatch error: ${err.message}`
+          : 'Email dispatch service unreachable.'
+    };
+  }
+}
+
+export interface EmailProviderStatus {
+  configured: boolean;
+  provider: string;
+  gmailUserValid?: boolean;
+  gmailPassLength?: number;
+  emailFromSet?: boolean;
+  emailFromMatchesGmail?: boolean;
+  supabaseServiceRoleConfigured?: boolean;
+}
+
+export async function fetchEmailProviderStatus(): Promise<EmailProviderStatus | null> {
+  try {
+    const res = await fetch('/api/notifications/status');
+    if (!res.ok) return null;
+    return (await res.json()) as EmailProviderStatus;
   } catch {
-    return { sent: false, configured: false, message: 'Email dispatch service unreachable.' };
+    return null;
+  }
+}
+
+export async function sendTestEmailNotification(
+  accessToken?: string
+): Promise<{ sent: boolean; configured: boolean; message?: string }> {
+  if (!accessToken) {
+    return { sent: false, configured: false, message: 'Sign-in session required. Please sign in again.' };
+  }
+  try {
+    const res = await fetch('/api/notifications/test', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${accessToken}`
+      }
+    });
+    if (!res.ok && res.headers.get('content-type')?.includes('application/json') !== true) {
+      return {
+        sent: false,
+        configured: false,
+        message: `Test email endpoint returned HTTP ${res.status}.`
+      };
+    }
+    const data = (await res.json()) as {
+      sent?: boolean;
+      configured?: boolean;
+      message?: string;
+      error?: string;
+    };
+    return {
+      sent: Boolean(data.sent),
+      configured: Boolean(data.configured),
+      message: data.message || data.error || (!res.ok ? `HTTP ${res.status}` : undefined)
+    };
+  } catch (err) {
+    return {
+      sent: false,
+      configured: false,
+      message: err instanceof Error ? err.message : 'Email diagnostic endpoint unreachable.'
+    };
   }
 }
 
