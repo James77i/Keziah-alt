@@ -24,6 +24,7 @@ import {
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { BOOKS } from '../data/catalog';
+import { EmojiText } from './WhatsAppEmoji';
 
 const BRAND_NAME = 'Luminous Ink';
 const BRAND_TAGLINE = 'Silence, Put Into Words';
@@ -799,7 +800,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   </span>
                 </div>
                 <p className="mt-0.5 text-xs text-[#5c564e] dark:text-white/70 truncate">
-                  {incomingToast.preview}
+                  <EmojiText text={incomingToast.preview} emojiSize={14} />
                 </p>
               </div>
             </Link>

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowDown,
@@ -39,6 +39,7 @@ import { supabase } from '../lib/supabase';
 import { SelectMenu } from '../components/SelectMenu';
 import { E2eeKeyModal } from '../components/E2eeKeyModal';
 import { GroupInfoDrawer } from '../components/GroupInfoDrawer';
+import { EmojiText, WhatsAppEmoji } from '../components/WhatsAppEmoji';
 import {
   decryptDmMessage,
   decryptGroupMessage,
@@ -53,7 +54,6 @@ import {
 } from '../lib/e2ee';
 import { createInAppNotification, sendEmailNotification } from '../lib/notifications';
 import {
-  CHAT_COMPOSER_EMOJIS,
   CHAT_QUICK_REACTIONS,
   COMMUNITY_SQL_SETUP,
   FEED_REACTION_EMOJIS,
@@ -78,6 +78,12 @@ import {
   type CommunityRoomMember,
   type DiscoverableGroup
 } from '../lib/community';
+
+const WhatsAppEmojiPicker = lazy(() =>
+  import('../components/WhatsAppEmojiPicker').then((mod) => ({
+    default: mod.WhatsAppEmojiPicker
+  }))
+);
 
 type CommunityMode = 'feed' | 'chats' | 'channels';
 
@@ -2597,7 +2603,7 @@ export function CommunityPage() {
                       </div>
 
                       <p className="text-sm leading-relaxed text-[#22201d] dark:text-white/85 whitespace-pre-wrap break-words">
-                        {post.content}
+                        <EmojiText text={post.content} emojiSize={18} />
                       </p>
 
                       {/* Poll Block */}
@@ -2606,7 +2612,7 @@ export function CommunityPage() {
                         post.poll_options.length >= 2 && (
                           <div className="rounded-lg bg-li-canvas/55 p-4 space-y-2.5">
                             <p className="text-xs font-semibold text-[#111111] dark:text-white">
-                              {post.poll_question}
+                              <EmojiText text={post.poll_question} emojiSize={16} />
                             </p>
                             <div className="space-y-2">
                               {post.poll_options.map((optionText, idx) => {
@@ -2636,7 +2642,9 @@ export function CommunityPage() {
                                       />
                                     )}
                                     <span className="relative flex items-center justify-between gap-3">
-                                      <span className="truncate">{optionText}</span>
+                                      <span className="truncate">
+                                        <EmojiText text={optionText} emojiSize={15} />
+                                      </span>
                                       {myVote && (
                                         <span className="font-mono tabular-nums text-[11px] shrink-0">
                                           {pct}%
@@ -2678,7 +2686,7 @@ export function CommunityPage() {
                                     : 'bg-black/[0.04] dark:bg-white/[0.06] text-[#5c564e] dark:text-white/70 hover:bg-black/[0.08] dark:hover:bg-white/[0.12]'
                                 }`}
                               >
-                                <span>{item.emoji}</span>
+                                <WhatsAppEmoji emoji={item.emoji} size={16} />
                                 {count > 0 && <span className="tabular-nums">{count}</span>}
                               </button>
                             );
@@ -2727,7 +2735,7 @@ export function CommunityPage() {
                                         </span>
                                       </p>
                                       <p className="mt-0.5 text-xs leading-relaxed text-[#3a3632] dark:text-white/80 break-words">
-                                        {comment.content}
+                                        <EmojiText text={comment.content} emojiSize={15} />
                                       </p>
                                     </div>
                                   </div>
@@ -3211,7 +3219,7 @@ export function CommunityPage() {
                                   : lastMsg.author_id === user.id && room.kind !== 'channel'
                                     ? 'You: '
                                     : ''}
-                                {resolveDisplayContent(lastMsg)}
+                                <EmojiText text={resolveDisplayContent(lastMsg)} emojiSize={14} />
                               </span>
                             </>
                           ) : (
@@ -3472,7 +3480,7 @@ export function CommunityPage() {
                             Pinned message:
                           </span>
                           <span className="text-[#111111] dark:text-white/85 truncate">
-                            {resolveDisplayContent(pinnedRoomMessage)}
+                            <EmojiText text={resolveDisplayContent(pinnedRoomMessage)} emojiSize={15} />
                           </span>
                         </div>
                       </button>
@@ -3538,7 +3546,7 @@ export function CommunityPage() {
                                 )}
                                 <div className="flex justify-center py-1">
                                   <span className="rounded-full px-3 py-1 text-[11px] bg-black/[0.05] dark:bg-white/[0.08] text-[#5c564e] dark:text-white/65">
-                                    {msg.content}
+                                    <EmojiText text={msg.content} emojiSize={14} />
                                   </span>
                                 </div>
                               </React.Fragment>
@@ -3644,7 +3652,11 @@ export function CommunityPage() {
                                   </div>
 
                                   <p className="text-sm leading-relaxed text-[#111111] dark:text-white/90 whitespace-pre-wrap break-words">
-                                    {resolveDisplayContent(msg)}
+                                    <EmojiText
+                                      text={resolveDisplayContent(msg)}
+                                      emojiSize={18}
+                                      jumboSingleEmoji
+                                    />
                                   </p>
 
                                   <div className="flex flex-wrap items-center gap-1.5">
@@ -3668,7 +3680,7 @@ export function CommunityPage() {
                                               : 'bg-white dark:bg-[#161616] text-[#5c564e] dark:text-white/75'
                                           }`}
                                         >
-                                          <span>{item.emoji}</span>
+                                          <WhatsAppEmoji emoji={item.emoji} size={16} />
                                           {count > 0 && <span className="tabular-nums">{count}</span>}
                                         </button>
                                       );
@@ -3780,14 +3792,18 @@ export function CommunityPage() {
                                             {replied.author_name}
                                           </span>
                                           <span className="block opacity-75 line-clamp-1">
-                                            {resolveDisplayContent(replied)}
+                                            <EmojiText text={resolveDisplayContent(replied)} emojiSize={14} />
                                           </span>
                                         </span>
                                       </button>
                                     )}
 
                                     <p className="text-sm leading-relaxed whitespace-pre-wrap break-words pr-3">
-                                      {resolveDisplayContent(msg)}
+                                      <EmojiText
+                                        text={resolveDisplayContent(msg)}
+                                        emojiSize={18}
+                                        jumboSingleEmoji
+                                      />
                                     </p>
 
                                     <div className="flex items-center justify-end gap-1.5 text-[10px] opacity-65">
@@ -3816,7 +3832,7 @@ export function CommunityPage() {
                                               : 'bg-[#F2F3F5] dark:bg-[#1b1b1b] text-[#111111] dark:text-white/80'
                                           }`}
                                         >
-                                          <span>{emoji}</span>
+                                          <WhatsAppEmoji emoji={emoji} size={15} />
                                           {info.count > 1 && (
                                             <span className="tabular-nums">{info.count}</span>
                                           )}
@@ -3842,9 +3858,9 @@ export function CommunityPage() {
                                               void handleToggleReaction('message', msg.id, emoji);
                                               setOpenMenuMsgId(null);
                                             }}
-                                            className="w-8 h-8 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.1] inline-flex items-center justify-center text-base transition-transform hover:scale-110 cursor-pointer"
+                                            className="w-8 h-8 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.1] inline-flex items-center justify-center transition-transform hover:scale-110 cursor-pointer"
                                           >
-                                            {emoji}
+                                            <WhatsAppEmoji emoji={emoji} size={20} />
                                           </button>
                                         ))}
                                       </div>
@@ -3976,9 +3992,14 @@ export function CommunityPage() {
                                 : `Replying to ${replyTarget?.author_name}`}
                             </span>
                             <span className="block text-[#5c564e] dark:text-white/65 truncate">
-                              {(editingTarget || replyTarget)
-                                ? resolveDisplayContent((editingTarget || replyTarget)!)
-                                : ''}
+                              {(editingTarget || replyTarget) ? (
+                                <EmojiText
+                                  text={resolveDisplayContent((editingTarget || replyTarget)!)}
+                                  emojiSize={14}
+                                />
+                              ) : (
+                                ''
+                              )}
                             </span>
                           </div>
                         </div>
@@ -3999,19 +4020,22 @@ export function CommunityPage() {
                       </div>
                     )}
 
-                    {/* Emoji Picker Popover */}
+                    {/* Apple / WhatsApp-Style Emoji Picker */}
                     {showEmojiPicker && (
-                      <div className="px-4 sm:px-6 py-2.5 bg-li-canvas/70 flex flex-wrap items-center gap-1.5">
-                        {CHAT_COMPOSER_EMOJIS.map((emoji) => (
-                          <button
-                            key={emoji}
-                            type="button"
-                            onClick={() => setMessageDraft((prev) => `${prev}${emoji}`)}
-                            className="w-8 h-8 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.1] inline-flex items-center justify-center text-base cursor-pointer"
-                          >
-                            {emoji}
-                          </button>
-                        ))}
+                      <div className="px-3 sm:px-5 py-2.5 bg-li-canvas/80">
+                        <Suspense
+                          fallback={
+                            <div className="h-[340px] flex items-center justify-center text-xs text-[#6f6a62] dark:text-white/55">
+                              Loading emojis…
+                            </div>
+                          }
+                        >
+                          <WhatsAppEmojiPicker
+                            onSelectEmoji={(emoji) =>
+                              setMessageDraft((prev) => `${prev}${emoji}`.slice(0, 1500))
+                            }
+                          />
+                        </Suspense>
                       </div>
                     )}
 
@@ -4112,7 +4136,7 @@ export function CommunityPage() {
               </button>
             </div>
             <p className="rounded-lg bg-li-canvas/55 px-3 py-2 text-xs text-[#5c564e] dark:text-white/70 line-clamp-2">
-              {resolveDisplayContent(forwardTarget)}
+              <EmojiText text={resolveDisplayContent(forwardTarget)} emojiSize={15} />
             </p>
             <div className="max-h-60 overflow-y-auto space-y-1.5">
               {[...chatRooms, ...(isAdmin ? broadcastChannels : [])].map((r) => {
