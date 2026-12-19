@@ -80,13 +80,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!notifOpen) return;
-    const handleOutside = (e: MouseEvent) => {
+    const handleOutside = (e: PointerEvent) => {
       if (notifContainerRef.current && !notifContainerRef.current.contains(e.target as Node)) {
         setNotifOpen(false);
       }
     };
-    document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
+    document.addEventListener('pointerdown', handleOutside);
+    return () => document.removeEventListener('pointerdown', handleOutside);
   }, [notifOpen]);
 
   useEffect(() => {
@@ -247,7 +247,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 </button>
 
                 {notifOpen && (
-                  <div className="animate-enter absolute right-0 mt-2 w-[320px] sm:w-[360px] rounded-lg bg-white dark:bg-[#161616] shadow-[0_14px_38px_rgba(0,0,0,0.2)] dark:shadow-[0_16px_44px_rgba(0,0,0,0.75)] overflow-hidden z-50">
+                  <div className="animate-enter fixed inset-x-3 top-[68px] sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:mt-2 sm:w-[360px] rounded-xl sm:rounded-lg bg-white dark:bg-[#161616] shadow-[0_14px_38px_rgba(0,0,0,0.22)] dark:shadow-[0_16px_44px_rgba(0,0,0,0.75)] overflow-hidden z-50">
                     <div className="px-4 py-3 bg-black/[0.025] dark:bg-white/[0.03] flex items-center justify-between gap-2">
                       <div>
                         <p className="text-xs font-semibold text-[#111111] dark:text-white">
@@ -259,19 +259,29 @@ export function Layout({ children }: { children: React.ReactNode }) {
                             : 'All caught up'}
                         </p>
                       </div>
-                      {unreadNotificationCount > 0 && (
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {unreadNotificationCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => void markAllNotificationsRead()}
+                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-li-accent-strong hover:bg-li-accent/12 cursor-pointer"
+                          >
+                            <CheckCheck className="w-3.5 h-3.5" />
+                            <span>Mark all</span>
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={() => void markAllNotificationsRead()}
-                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-li-accent-strong hover:bg-li-accent/12 cursor-pointer"
+                          onClick={() => setNotifOpen(false)}
+                          aria-label="Close notifications"
+                          className="sm:hidden p-1 rounded-lg text-[#6f6a62] hover:bg-black/[0.06] dark:text-white/55 dark:hover:bg-white/[0.08] cursor-pointer"
                         >
-                          <CheckCheck className="w-3.5 h-3.5" />
-                          <span>Mark all</span>
+                          <X className="w-4 h-4" />
                         </button>
-                      )}
+                      </div>
                     </div>
 
-                    <div className="max-h-[360px] overflow-y-auto divide-y divide-black/[0.04] dark:divide-white/[0.05]">
+                    <div className="max-h-[calc(100dvh-13rem)] sm:max-h-[360px] overflow-y-auto divide-y divide-black/[0.04] dark:divide-white/[0.05]">
                       {unreadMessageCount > 0 && (
                         <Link
                           to="/community"
