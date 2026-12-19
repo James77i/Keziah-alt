@@ -1,5 +1,21 @@
 import { supabase } from './supabase';
-import { sanitizeCmsHref } from './cms';
+
+function sanitizeSafeLink(raw?: string): string | null {
+  const val = (raw || '').trim();
+  if (!val) return null;
+  if (val.startsWith('/') && !val.startsWith('//')) {
+    return val.slice(0, 240);
+  }
+  try {
+    const parsed = new URL(val);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString().slice(0, 500);
+    }
+  } catch {
+    // ignore malformed URL
+  }
+  return null;
+}
 
 export type NotificationType = 'admin_role' | 'message' | 'order' | 'support' | 'system';
 
@@ -56,7 +72,7 @@ export async function createInAppNotification(input: {
   link?: string;
 }): Promise<{ ok: boolean; error?: string }> {
   try {
-    const safeLink = input.link ? sanitizeCmsHref(input.link) : null;
+    const safeLink = input.link ? sanitizeSafeLink(input.link) : null;
     const { error } = await supabase.rpc('notify_user_event', {
       p_target_user_id: input.targetUserId,
       p_type: input.type,
@@ -114,11 +130,12 @@ export async function sendEmailNotification(input: {
       sent?: boolean;
       configured?: boolean;
       message?: string;
+      error?: string;
     };
     return {
       sent: Boolean(data.sent),
       configured: Boolean(data.configured),
-      message: data.message
+      message: data.message || data.error
     };
   } catch {
     return { sent: false, configured: false, message: 'Email dispatch service unreachable.' };

@@ -241,7 +241,7 @@ function escapeSql(value: string): string {
   return value.replace(/'/g, "''");
 }
 
-export const POETRY_SQL_SETUP = `-- Poetry Room CMS Table
+export const POETRY_SQL_SETUP = `-- Poetry Room Table
 create table if not exists public.poems (
   id text primary key,
   number text not null default '01',

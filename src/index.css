@@ -111,46 +111,6 @@ html.reduce-motion *::after {
   transition-duration: 0.001ms !important;
 }
 
-@keyframes cmsFadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes cmsScaleIn {
-  from { opacity: 0; transform: scale(0.95); }
-  to { opacity: 1; transform: scale(1); }
-}
-
-@keyframes cmsSlideLeft {
-  from { opacity: 0; transform: translateX(18px); }
-  to { opacity: 1; transform: translateX(0); }
-}
-
-@keyframes cmsSlideRight {
-  from { opacity: 0; transform: translateX(-18px); }
-  to { opacity: 1; transform: translateX(0); }
-}
-
-.cms-anim-fade_up {
-  animation: fadeUpIn 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.cms-anim-fade_in {
-  animation: cmsFadeIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.cms-anim-scale_in {
-  animation: cmsScaleIn 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.cms-anim-slide_left {
-  animation: cmsSlideLeft 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.cms-anim-slide_right {
-  animation: cmsSlideRight 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -158,12 +118,7 @@ html.reduce-motion *::after {
   .animate-enter,
   .animate-enter-1,
   .animate-enter-2,
-  .animate-enter-3,
-  .cms-anim-fade_up,
-  .cms-anim-fade_in,
-  .cms-anim-scale_in,
-  .cms-anim-slide_left,
-  .cms-anim-slide_right {
+  .animate-enter-3 {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;

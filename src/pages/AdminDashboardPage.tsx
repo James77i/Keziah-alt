@@ -11,7 +11,6 @@ import {
   Crown,
   Feather,
   Layers,
-  LayoutTemplate,
   LifeBuoy,
   Lock,
   RefreshCw,
@@ -25,12 +24,9 @@ import { BOOKS, PHOTO_ALBUMS, POEMS, getBookBySlug } from '../data/catalog';
 import { supabase, type RemoteChapterRow } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { SelectMenu } from '../components/SelectMenu';
-import { CmsDragBuilder } from '../components/CmsDragBuilder';
 import { AuthorStudio, type StudioRemoteBookRow } from '../components/AuthorStudio';
 import { PoetryStudio } from '../components/PoetryStudio';
 import { LensStudio } from '../components/LensStudio';
-import { CMS_SQL_SETUP } from '../lib/cms';
-import { SITE_MENU_SQL_SETUP } from '../lib/siteMenu';
 import {
   NOTIFICATIONS_SQL_SETUP,
   createInAppNotification,
@@ -74,7 +70,7 @@ interface ReaderProfileRow {
   created_at?: string | null;
 }
 
-type AdminTab = 'overview' | 'cms' | 'author' | 'poetry' | 'lens' | 'readers' | 'support';
+type AdminTab = 'overview' | 'author' | 'poetry' | 'lens' | 'readers' | 'support';
 
 const DEFAULT_ADMIN_PERMISSIONS_JSON = JSON.stringify(FULL_ADMIN_PERMISSIONS);
 
@@ -310,11 +306,9 @@ begin
   end if;
 
   v_perms := case
-    when new_role = 'reader' then '{"app_role":"subscriber","manage_pages":false,"manage_menu":false,"manage_books":false,"manage_chapters":false,"manage_poetry":false,"manage_lens":false,"manage_community":false,"manage_support":false,"view_readers":false}'::jsonb
+    when new_role = 'reader' then '{"app_role":"subscriber","manage_books":false,"manage_chapters":false,"manage_poetry":false,"manage_lens":false,"manage_community":false,"manage_support":false,"view_readers":false}'::jsonb
     when new_permissions is not null and jsonb_typeof(new_permissions) = 'object' then jsonb_build_object(
       'app_role', coalesce(nullif(new_permissions->>'app_role', ''), 'administrator'),
-      'manage_pages', coalesce((new_permissions->>'manage_pages')::boolean, false),
-      'manage_menu', coalesce((new_permissions->>'manage_menu')::boolean, false),
       'manage_books', coalesce((new_permissions->>'manage_books')::boolean, false),
       'manage_chapters', coalesce((new_permissions->>'manage_chapters')::boolean, false),
       'manage_poetry', coalesce((new_permissions->>'manage_poetry')::boolean, false),
@@ -447,10 +441,6 @@ create policy "support_tickets_admin_update_policy" on public.support_tickets
   using (public.has_admin_permission('manage_support'))
   with check (public.has_admin_permission('manage_support'));
 
-${CMS_SQL_SETUP}
-
-${SITE_MENU_SQL_SETUP}
-
 ${NOTIFICATIONS_SQL_SETUP}
 
 ${POETRY_SQL_SETUP}
@@ -496,8 +486,6 @@ export function AdminDashboardPage() {
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [busyTicketId, setBusyTicketId] = useState<string | null>(null);
 
-  const canManagePages = hasPermission('manage_pages');
-  const canManageMenu = hasPermission('manage_menu');
   const canManageBooks = hasPermission('manage_books');
   const canManageChapters = hasPermission('manage_chapters');
   const canManagePoetry = hasPermission('manage_poetry');
@@ -777,12 +765,6 @@ export function AdminDashboardPage() {
       [
         { id: 'overview' as const, label: 'Overview', icon: Layers, allowed: true },
         {
-          id: 'cms' as const,
-          label: 'Page Builder',
-          icon: LayoutTemplate,
-          allowed: canManagePages || canManageMenu
-        },
-        {
           id: 'author' as const,
           label: 'Author Studio',
           icon: Feather,
@@ -797,8 +779,6 @@ export function AdminDashboardPage() {
       canManageBooks,
       canManageChapters,
       canManageLens,
-      canManageMenu,
-      canManagePages,
       canManagePoetry,
       canManageSupport,
       canViewReaders
@@ -867,11 +847,11 @@ export function AdminDashboardPage() {
             <span>{isSuperAdmin ? 'Super Admin Control Center' : 'Admin Studio'}</span>
           </div>
           <h1 className="mt-2 font-serif text-4xl sm:text-5xl font-medium text-[#111111] dark:text-white">
-            {isSuperAdmin ? 'Super Admin CMS & Studio' : 'Website Admin Dashboard'}
+            {isSuperAdmin ? 'Super Admin Control Center' : 'Website Admin Dashboard'}
           </h1>
           <p className="mt-1.5 text-sm text-[#5c564e] dark:text-white/65">
             {isSuperAdmin
-              ? 'Drag-and-drop page builder, Book Author Studio, Paystack unlocks, and granular admin activity restrictions.'
+              ? 'Book Author Studio, Poetry Room, Through My Lens, Paystack unlocks, and granular admin activity restrictions.'
               : `Active access: ${grantedCount} of ${ADMIN_PERMISSION_META.length} studio permissions granted by the Super Admin.`}
           </p>
         </div>
@@ -1010,37 +990,6 @@ export function AdminDashboardPage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {(canManagePages || canManageMenu) && (
-              <div className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-7 flex flex-col justify-between gap-4">
-                <div>
-                  <div className="w-10 h-10 rounded-lg bg-li-accent/15 text-li-accent-strong flex items-center justify-center mb-3">
-                    <LayoutTemplate className="w-5 h-5" />
-                  </div>
-                  <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
-                    Full-Width Page &amp; Menu Builder
-                  </h2>
-                  <p className="mt-1 text-sm text-[#5c564e] dark:text-white/65">
-                    Full-width visual studio to drag, style, and publish live pages and edit your website navigation menu directly on canvas.
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Link
-                    to="/admin/builder"
-                    className="rounded-full px-5 py-2.5 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover"
-                  >
-                    Open Full-Width Editor
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('cms')}
-                    className="rounded-full px-4 py-2.5 text-xs font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white hover:bg-black/[0.09] dark:hover:bg-white/[0.14] cursor-pointer"
-                  >
-                    Inline Preview
-                  </button>
-                </div>
-              </div>
-            )}
-
             {(canManageChapters || canManageBooks) && (
               <div className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-7 flex flex-col justify-between gap-4">
                 <div>
@@ -1135,16 +1084,6 @@ export function AdminDashboardPage() {
             )}
           </div>
         </div>
-      )}
-
-      {/* Drag & Drop Website Page CMS */}
-      {effectiveTab === 'cms' && (canManagePages || canManageMenu) && (
-        <CmsDragBuilder
-          userId={user.id}
-          canEdit={canManagePages}
-          canManageMenu={canManageMenu}
-          onStatusBanner={setStatusBanner}
-        />
       )}
 
       {/* Visual Book Author Studio */}
@@ -1459,8 +1398,7 @@ export function AdminDashboardPage() {
             {paystackNeedsSql ? (
               <p className="text-xs text-[#5c564e] dark:text-white/70">
                 Run the SQL Setup block below in Supabase Dashboard → SQL Editor to create{' '}
-                <span className="font-mono">book_purchases</span>,{' '}
-                <span className="font-mono">cms_pages</span>, and admin permissions.
+                <span className="font-mono">book_purchases</span> and admin permissions.
               </p>
             ) : purchases.length === 0 ? (
               <p className="text-sm text-[#6f6a62] dark:text-white/60">
@@ -1498,12 +1436,12 @@ export function AdminDashboardPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h3 className="font-serif text-xl font-medium text-[#111111] dark:text-white">
-                    Database SQL Setup (CMS, Admin Restrictions &amp; Paystack)
+                    Database SQL Setup (Studios, Admin Restrictions &amp; Paystack)
                   </h3>
                   <p className="mt-1 text-xs leading-relaxed text-[#5c564e] dark:text-white/65">
                     Adds <span className="font-mono">admin_permissions</span>,{' '}
-                    <span className="font-mono">has_admin_permission()</span> RLS enforcement,{' '}
-                    <span className="font-mono">cms_pages</span> storage, signup trigger protection, and Paystack{' '}
+                    <span className="font-mono">has_admin_permission()</span> RLS enforcement,
+                    signup trigger protection, notifications, studios, and Paystack{' '}
                     <span className="font-mono">book_purchases</span>. Copy and run once in{' '}
                     <span className="font-semibold text-[#111111] dark:text-white">
                       Supabase Dashboard → SQL Editor

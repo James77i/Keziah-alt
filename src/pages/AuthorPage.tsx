@@ -3,11 +3,9 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, BookOpen, Camera, Feather, Heart, Sparkles } from 'lucide-react';
 import { BOOKS, PHOTO_ALBUMS, POEMS } from '../data/catalog';
 import { fetchBookPriceMap, formatNairaFromKobo, getBookPriceKobo } from '../lib/payments';
-import { useCmsPage } from '../components/CmsPageRenderer';
 import { ImageWithFallback } from '../components/ImageWithFallback';
 
 export function AuthorPage() {
-  const aboutDoc = useCmsPage('about');
   const [priceMap, setPriceMap] = useState<Record<string, number>>({});
 
   useEffect(() => {
@@ -20,8 +18,6 @@ export function AuthorPage() {
     };
   }, []);
 
-  const quoteBlock = aboutDoc.blocks.find((b) => b.type === 'quote');
-  const featureBlock = aboutDoc.blocks.find((b) => b.type === 'split_feature');
   const totalPreviewChapters = BOOKS.reduce((sum, b) => sum + b.chapters.length, 0);
 
   return (
@@ -52,13 +48,10 @@ export function AuthorPage() {
             M.L.
           </h1>
           <p className="font-serif italic text-xl sm:text-2xl leading-relaxed text-li-accent-strong">
-            {quoteBlock?.quote
-              ? `“${quoteBlock.quote}”`
-              : 'Every story begins somewhere. Some begin with a thought that refuses to remain silent.'}
+            “Silence, Put Into Words.”
           </p>
           <p className="text-[15px] leading-[1.85] text-[#44403c] dark:text-white/75 max-w-2xl">
-            {featureBlock?.body?.split(/\n{2,}/)[1] ||
-              'M.L. is the creator and storyteller behind Luminous Ink — crafting mysteries, emotional fiction, verse, and quiet visual moments shaped by curiosity and imagination.'}
+            Created by M.L., Luminous Ink brings together stories shaped by curiosity, emotion, mystery and the endless possibilities of imagination.
           </p>
 
           <div className="pt-2 flex flex-wrap items-center gap-6 text-xs text-[#6f6a62] dark:text-white/60">

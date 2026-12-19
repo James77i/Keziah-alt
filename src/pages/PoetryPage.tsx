@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { Lock } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
-import { CmsBlockRenderer, useCmsPage } from '../components/CmsPageRenderer';
 import {
   POETRY_UPDATED_EVENT,
   fetchPoems,
@@ -52,7 +51,6 @@ const ACCENT_COLOR: Record<PoetryCanvas, string> = {
 export function PoetryPage() {
   const { theme } = useTheme();
   const { user } = useAuth();
-  const cmsDoc = useCmsPage('poetry');
   const [canvasOverride, setCanvasOverride] = useState<{
     theme: string;
     value: PoetryCanvas;
@@ -116,34 +114,20 @@ export function PoetryPage() {
       ? [previewPoem]
       : [];
 
-  const heroBlock = cmsDoc.blocks.find((b) => b.id === 'poetry-hero');
-  const extraBlocks = cmsDoc.blocks.filter(
-    (b) => b.visible && b.id !== 'poetry-hero' && b.type !== 'builtin_module'
-  );
-
   return (
     <div className={`min-h-screen transition-colors duration-300 ${CANVAS_SURFACE[canvas]}`}>
       <div className="max-w-[1040px] mx-auto px-5 sm:px-8 lg:px-12 py-7 sm:py-10">
         <div className="animate-enter text-center max-w-xl mx-auto">
           <p className={`text-xs font-medium tracking-[0.2em] uppercase ${ACCENT_COLOR[canvas]}`}>
-            {heroBlock?.eyebrow || 'Selected Verse'}
+            Selected Verse
           </p>
           <h1 className="mt-3 font-serif text-4xl sm:text-6xl font-medium tracking-tight">
-            {heroBlock?.title || 'The Poetry Room'}
+            The Poetry Room
           </h1>
           <p className={`mt-4 font-serif italic text-xl leading-relaxed ${ACCENT_COLOR[canvas]}`}>
-            {heroBlock?.subtitle ||
-              'Some thoughts become stories. Others find their way into verse.'}
+            Some thoughts become stories. Others find their way into verse.
           </p>
         </div>
-
-        {extraBlocks.length > 0 && (
-          <div className="mt-6 space-y-4">
-            {extraBlocks.map((block) => (
-              <CmsBlockRenderer key={block.id} block={block} />
-            ))}
-          </div>
-        )}
 
         {/* Rounded Filter & Paper Controls */}
         <section

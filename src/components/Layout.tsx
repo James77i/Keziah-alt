@@ -6,9 +6,7 @@ import {
   BookOpen,
   Camera,
   CheckCheck,
-  Compass,
   Feather,
-  Globe,
   Heart,
   HelpCircle,
   Home,
@@ -19,7 +17,6 @@ import {
   MoreHorizontal,
   Search,
   Shield,
-  Sparkles,
   Sun,
   User,
   X
@@ -27,45 +24,28 @@ import {
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { BOOKS } from '../data/catalog';
-import {
-  fetchSiteMenu,
-  getCachedSiteMenu,
-  SITE_MENU_UPDATED_EVENT,
-  type SiteMenuConfig,
-  type SiteNavIconKey
-} from '../lib/siteMenu';
 
-function resolveNavIcon(icon: SiteNavIconKey) {
-  switch (icon) {
-    case 'home':
-      return Home;
-    case 'library':
-      return BookMarked;
-    case 'poetry':
-      return Feather;
-    case 'camera':
-      return Camera;
-    case 'community':
-      return MessageSquare;
-    case 'info':
-      return Info;
-    case 'author':
-      return Feather;
-    case 'heart':
-      return Heart;
-    case 'help':
-      return HelpCircle;
-    case 'user':
-      return User;
-    case 'sparkles':
-      return Sparkles;
-    case 'compass':
-      return Compass;
-    case 'globe':
-    default:
-      return Globe;
-  }
-}
+const BRAND_NAME = 'Luminous Ink';
+const BRAND_TAGLINE = 'Silence, Put Into Words';
+const SIDEBAR_TITLE = 'Explore';
+
+const NAV_ITEMS: Array<{
+  id: string;
+  label: string;
+  to: string;
+  icon: typeof Home;
+  requiresAuth?: boolean;
+}> = [
+  { id: 'home', label: 'Today', to: '/', icon: Home },
+  { id: 'library', label: 'Library', to: '/library', icon: BookMarked },
+  { id: 'poetry', label: 'Poetry Room', to: '/poetry', icon: Feather },
+  { id: 'lens', label: 'Through My Lens', to: '/lens', icon: Camera },
+  { id: 'community', label: 'Community', to: '/community', icon: MessageSquare },
+  { id: 'about', label: 'About', to: '/about', icon: Info },
+  { id: 'author', label: 'Meet the Author', to: '/author', icon: Feather },
+  { id: 'dedication', label: 'Dedication', to: '/dedication', icon: Heart },
+  { id: 'support', label: 'Help & FAQs', to: '/support', icon: HelpCircle, requiresAuth: true }
+];
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { theme, toggleTheme } = useTheme();
@@ -93,27 +73,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const [featuredBookIndex, setFeaturedBookIndex] = useState(0);
-  const [siteMenu, setSiteMenu] = useState<SiteMenuConfig>(() => getCachedSiteMenu());
   const notifContainerRef = useRef<HTMLDivElement | null>(null);
 
   const isReadingRoom = pathname.startsWith('/read/');
-  const isFullWidthStudio = pathname.startsWith('/admin/builder');
-
-  useEffect(() => {
-    let active = true;
-    fetchSiteMenu().then((loaded) => {
-      if (active) setSiteMenu(loaded);
-    });
-    const onMenuUpdated = (e: Event) => {
-      const detail = (e as CustomEvent<SiteMenuConfig>).detail;
-      if (detail) setSiteMenu(detail);
-    };
-    window.addEventListener(SITE_MENU_UPDATED_EVENT, onMenuUpdated);
-    return () => {
-      active = false;
-      window.removeEventListener(SITE_MENU_UPDATED_EVENT, onMenuUpdated);
-    };
-  }, []);
 
   useEffect(() => {
     if (!notifOpen) return;
@@ -159,8 +121,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
     setMoreOpen(false);
   }
 
-  // Full-width bare viewport for Reading Room & full-width Page Builder
-  if (isReadingRoom || isFullWidthStudio) {
+  // Full-width bare viewport for Reading Room
+  if (isReadingRoom) {
     return (
       <div className="min-h-screen w-full overflow-x-clip bg-li-canvas text-[#111111] dark:text-white">
         <main className="w-full min-h-screen">{children}</main>
@@ -169,9 +131,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   }
 
   const userInitial = (displayName || user?.email || 'R').trim().charAt(0).toUpperCase();
-  const visibleDynamicNav = siteMenu.items.filter(
-    (item) => item.visible && (!item.requiresAuth || Boolean(user))
-  );
+  const visibleNavItems = NAV_ITEMS.filter((item) => !item.requiresAuth || Boolean(user));
 
   return (
     <div className="min-h-screen flex flex-col overflow-x-clip bg-li-canvas text-[#111111] dark:text-white transition-colors duration-300">
@@ -191,11 +151,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
           >
             <img
               src="/logo.png"
-              alt={siteMenu.brandName}
+              alt={BRAND_NAME}
               className="w-7 h-7 sm:w-8 sm:h-8 object-contain shrink-0"
             />
             <span className="font-serif text-[19px] sm:text-[21px] font-semibold tracking-[0.03em] text-[#8a642f] dark:text-[#dfb777] whitespace-nowrap truncate">
-              {siteMenu.brandName}
+              {BRAND_NAME}
             </span>
           </Link>
 
@@ -479,27 +439,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <div className="h-full rounded-xl bg-li-sidebar shadow-xs dark:shadow-none px-3.5 py-5 flex flex-col justify-between overflow-y-auto">
             <div>
               <p className="px-3 text-[11px] font-medium uppercase tracking-[0.16em] text-li-accent-strong">
-                {siteMenu.sidebarTitle}
+                {SIDEBAR_TITLE}
               </p>
 
               <nav aria-label="Sidebar navigation" className="mt-3 space-y-1">
-                {visibleDynamicNav.map((item) => {
-                  const Icon = resolveNavIcon(item.icon);
-                  const isExternal = /^https?:\/\//i.test(item.to);
-                  if (isExternal) {
-                    return (
-                      <a
-                        key={item.id}
-                        href={item.to}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[14px] font-medium transition-all duration-200 text-[#5c564e] hover:bg-black/[0.04] hover:text-[#111111] dark:text-white/65 dark:hover:bg-white/[0.07] dark:hover:text-li-accent-strong"
-                      >
-                        <Icon className="w-[17px] h-[17px] shrink-0" />
-                        <span className="truncate flex-1">{item.label}</span>
-                      </a>
-                    );
-                  }
+                {visibleNavItems.map((item) => {
+                  const Icon = item.icon;
                   return (
                     <NavLink
                       key={item.id}
@@ -604,32 +549,20 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <p className="text-xs text-[#6f6a62] dark:text-white/50">
                 © {new Date().getFullYear()}{' '}
                 <span className="font-medium text-[#8a642f] dark:text-[#dfb777]">
-                  {siteMenu.brandName} by M.L.
+                  {BRAND_NAME} by M.L.
                 </span>{' '}
-                · {siteMenu.tagline}
+                · {BRAND_TAGLINE}
               </p>
               <div className="flex flex-wrap items-center gap-5 text-xs text-[#5c564e] dark:text-white/60">
-                {visibleDynamicNav.slice(0, 5).map((item) =>
-                  /^https?:\/\//i.test(item.to) ? (
-                    <a
-                      key={item.id}
-                      href={item.to}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="hover:text-li-accent-strong transition-colors"
-                    >
-                      {item.label}
-                    </a>
-                  ) : (
-                    <Link
-                      key={item.id}
-                      to={item.to}
-                      className="hover:text-li-accent-strong transition-colors"
-                    >
-                      {item.label}
-                    </Link>
-                  )
-                )}
+                {visibleNavItems.slice(0, 5).map((item) => (
+                  <Link
+                    key={item.id}
+                    to={item.to}
+                    className="hover:text-li-accent-strong transition-colors"
+                  >
+                    {item.label}
+                  </Link>
+                ))}
                 <Link to="/privacy" className="hover:text-li-accent-strong transition-colors">
                   Privacy Policy
                 </Link>
@@ -731,7 +664,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           >
             <div className="flex items-center justify-between px-2 pb-2">
               <span className="text-xs font-medium uppercase tracking-[0.16em] text-li-accent-strong">
-                Explore {siteMenu.brandName}
+                Explore {BRAND_NAME}
               </span>
               <button
                 type="button"
@@ -743,11 +676,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </button>
             </div>
 
-            {visibleDynamicNav.map((item) => {
-              const Icon = resolveNavIcon(item.icon);
-              const isExternal = /^https?:\/\//i.test(item.to);
-              const content = (
-                <>
+            {visibleNavItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.id}
+                  to={item.to}
+                  onClick={() => setMoreOpen(false)}
+                  className="flex items-center gap-3.5 p-3 rounded-lg bg-li-canvas/60 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-all"
+                >
                   <div className="w-10 h-10 rounded-full bg-li-accent/15 text-li-accent-strong inline-flex items-center justify-center shrink-0">
                     <Icon className="w-4 h-4" />
                   </div>
@@ -764,27 +701,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
                       {unreadMessageCount > 99 ? '99+' : unreadMessageCount}
                     </span>
                   )}
-                </>
-              );
-              return isExternal ? (
-                <a
-                  key={item.id}
-                  href={item.to}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => setMoreOpen(false)}
-                  className="flex items-center gap-3.5 p-3 rounded-lg bg-li-canvas/60 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-all"
-                >
-                  {content}
-                </a>
-              ) : (
-                <Link
-                  key={item.id}
-                  to={item.to}
-                  onClick={() => setMoreOpen(false)}
-                  className="flex items-center gap-3.5 p-3 rounded-lg bg-li-canvas/60 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-all"
-                >
-                  {content}
                 </Link>
               );
             })}
@@ -821,7 +737,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     Website Admin Dashboard
                   </span>
                   <span className="block text-xs text-[#6f6a62] dark:text-white/55">
-                    Manage books, chapters, pages &amp; readers
+                    Manage books, chapters, studios &amp; readers
                   </span>
                 </div>
               </Link>

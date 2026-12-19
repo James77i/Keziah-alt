@@ -1,6 +1,4 @@
 export interface AdminPermissions {
-  manage_pages: boolean;
-  manage_menu: boolean;
   manage_books: boolean;
   manage_chapters: boolean;
   manage_poetry: boolean;
@@ -23,8 +21,6 @@ export type AppRoleKey =
   | 'subscriber';
 
 export const FULL_ADMIN_PERMISSIONS: AdminPermissions = {
-  manage_pages: true,
-  manage_menu: true,
   manage_books: true,
   manage_chapters: true,
   manage_poetry: true,
@@ -35,8 +31,6 @@ export const FULL_ADMIN_PERMISSIONS: AdminPermissions = {
 };
 
 export const READER_NO_PERMISSIONS: AdminPermissions = {
-  manage_pages: false,
-  manage_menu: false,
   manage_books: false,
   manage_chapters: false,
   manage_poetry: false,
@@ -63,7 +57,7 @@ export const APP_ROLE_META: Array<{
     functions: [
       'Assign or revoke all user roles',
       'Customize individual capability restrictions',
-      'Full control over pages, menus, books, users & payments'
+      'Full control over books, studios, users & payments'
     ],
     permissions: { ...FULL_ADMIN_PERMISSIONS, app_role: 'super_admin' },
     assignable: false
@@ -72,11 +66,11 @@ export const APP_ROLE_META: Array<{
     key: 'administrator',
     label: 'Administrator',
     dbRole: 'admin',
-    summary: 'Full site administration across content, layout, menus, support, and reader records.',
+    summary: 'Full site administration across content studios, community, support, and reader records.',
     functions: [
-      'Build & publish full-width pages and site menus',
       'Manage books, chapters, poetry, lens & community',
-      'Handle support tickets & view readers/sales'
+      'Handle support tickets & moderate broadcasts',
+      'View registered reader accounts & Paystack sales'
     ],
     permissions: { ...FULL_ADMIN_PERMISSIONS, app_role: 'administrator' },
     assignable: true
@@ -85,15 +79,13 @@ export const APP_ROLE_META: Array<{
     key: 'editor',
     label: 'Editor',
     dbRole: 'admin',
-    summary: 'Publishes and manages all website pages, books, chapters, poetry, photography & channels.',
+    summary: 'Publishes and manages books, chapters, poetry, photography & community channels.',
     functions: [
-      'Edit & publish pages in Page Builder',
-      'Manage books, chapters, poems & photography',
-      'Post official community broadcasts (no menu or sales access)'
+      'Manage books, pricing & chapters in Author Studio',
+      'Upload & publish poems and photography albums',
+      'Post official community broadcasts (no sales or support access)'
     ],
     permissions: {
-      manage_pages: true,
-      manage_menu: false,
       manage_books: true,
       manage_chapters: true,
       manage_poetry: true,
@@ -116,8 +108,6 @@ export const APP_ROLE_META: Array<{
       'Upload photos & albums in Through My Lens'
     ],
     permissions: {
-      manage_pages: false,
-      manage_menu: false,
       manage_books: false,
       manage_chapters: true,
       manage_poetry: true,
@@ -133,15 +123,13 @@ export const APP_ROLE_META: Array<{
     key: 'contributor',
     label: 'Contributor',
     dbRole: 'admin',
-    summary: 'Writes and edits chapter & poem drafts for review without changing site layout or sales.',
+    summary: 'Writes and edits chapter & poem drafts for review without changing pricing or sales.',
     functions: [
       'Draft content in Author Studio & Poetry Room',
-      'Cannot modify pages, menus, pricing, or users',
+      'Cannot modify pricing, albums, or user roles',
       'Cannot access customer tickets or reader records'
     ],
     permissions: {
-      manage_pages: false,
-      manage_menu: false,
       manage_books: false,
       manage_chapters: true,
       manage_poetry: true,
@@ -175,16 +163,6 @@ export const ADMIN_PERMISSION_META: Array<{
   label: string;
   description: string;
 }> = [
-  {
-    key: 'manage_pages',
-    label: 'Page Builder CMS',
-    description: 'Design, drag, reorder, and publish full-width sections on live website pages'
-  },
-  {
-    key: 'manage_menu',
-    label: 'Site Menu & Branding',
-    description: 'Edit website navigation links, labels, order, visibility, and header wordmark'
-  },
   {
     key: 'manage_books',
     label: 'Books & Pricing',
@@ -248,22 +226,6 @@ export const ADMIN_PERMISSION_PRESETS: Array<{
     permissions: APP_ROLE_META.find((r) => r.key === 'contributor')!.permissions
   },
   {
-    id: 'designer',
-    label: 'Site Designer',
-    permissions: {
-      manage_pages: true,
-      manage_menu: true,
-      manage_books: false,
-      manage_chapters: false,
-      manage_poetry: false,
-      manage_lens: true,
-      manage_community: false,
-      manage_support: false,
-      view_readers: false,
-      app_role: 'editor'
-    }
-  },
-  {
     id: 'restricted',
     label: 'Restrict All',
     permissions: { ...READER_NO_PERMISSIONS, app_role: 'contributor' }
@@ -280,8 +242,6 @@ export function sanitizeAdminPermissions(raw: unknown): AdminPermissions {
     ? (rawRole as AppRoleKey)
     : undefined;
   return {
-    manage_pages: obj.manage_pages !== false,
-    manage_menu: obj.manage_menu !== false,
     manage_books: obj.manage_books !== false,
     manage_chapters: obj.manage_chapters !== false,
     manage_poetry: obj.manage_poetry !== false,
@@ -313,8 +273,8 @@ export function resolveAppRole(
     return perms.app_role;
   }
   const count = countGrantedPermissions(perms);
-  if (count >= 8) return 'administrator';
-  if (perms.manage_pages && perms.manage_books) return 'editor';
+  if (count >= 6) return 'administrator';
+  if (perms.manage_books && perms.manage_community) return 'editor';
   if (perms.manage_chapters && perms.manage_poetry && perms.manage_lens) return 'author';
   if (perms.manage_chapters || perms.manage_poetry) return 'contributor';
   return 'administrator';

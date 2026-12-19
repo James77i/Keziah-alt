@@ -10,8 +10,6 @@ import {
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { ImageWithFallback } from '../components/ImageWithFallback';
-import { CmsBlockRenderer, useCmsPage } from '../components/CmsPageRenderer';
-import { sanitizeCmsHref } from '../lib/cms';
 
 const WEEK_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const;
 
@@ -24,7 +22,6 @@ function getGreeting(now: Date): string {
 
 export function HomePage() {
   const { user } = useAuth();
-  const cmsDoc = useCmsPage('home');
   const [remoteProgress, setRemoteProgress] = useState<{
     bookSlug: string;
     chapterSlug: string;
@@ -122,53 +119,27 @@ export function HomePage() {
   const samplePhotos = [PHOTOS[0], PHOTOS[3], PHOTOS[6]];
   const guestCoverPreviews = PHOTO_ALBUMS.slice(0, 2);
 
-  const heroIntroBlock = cmsDoc.blocks.find((b) => b.id === 'home-hero-intro');
-  const readingModuleBlock = cmsDoc.blocks.find((b) => b.moduleKey === 'hero_reading');
-  const shelfModuleBlock = cmsDoc.blocks.find((b) => b.moduleKey === 'shelf_books');
-
-  const todayTitle = heroIntroBlock?.title || 'Today';
-  const todaySubtitle =
-    heroIntroBlock?.subtitle || 'Silence, Put Into Words · Luminous Ink by M.L.';
-  const quoteText =
-    readingModuleBlock?.quote ||
-    'Your memory lives on in the words I write, the dreams I pursue and the stories I bring to life.';
-  const quoteAttribution = readingModuleBlock?.attribution || 'M.L. · Dedication';
-  const quoteCtaLabel = readingModuleBlock?.ctaLabel || 'Read dedication →';
-  const quoteCtaHref = sanitizeCmsHref(readingModuleBlock?.ctaHref || '/dedication');
-  const shelfHeading = shelfModuleBlock?.title || 'Also on the shelf';
-  const shelfCtaLabel = shelfModuleBlock?.ctaLabel || 'View All →';
-  const shelfCtaHref = sanitizeCmsHref(shelfModuleBlock?.ctaHref || '/library');
-
-  const visibleBlocks = cmsDoc.blocks.filter((b) => b.visible);
-
   return (
     <div className="max-w-[1260px] mx-auto px-5 sm:px-8 lg:px-12 py-7 sm:py-10 space-y-5">
-      {visibleBlocks.map((block) => {
-        if (block.id === 'home-hero-intro' && block.type === 'hero') {
-          return (
-            <header key={block.id} className="animate-enter flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <h1 className="font-sans text-3xl sm:text-4xl font-bold tracking-[0.04em] uppercase text-[#111111] dark:text-white">
-                  {todayTitle}
-                </h1>
-                <p className="mt-1 text-sm text-[#6f6a62] dark:text-white/55">
-                  {todaySubtitle}
-                </p>
-              </div>
+      <header className="animate-enter flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-sans text-3xl sm:text-4xl font-bold tracking-[0.04em] uppercase text-[#111111] dark:text-white">
+            Today
+          </h1>
+          <p className="mt-1 text-sm text-[#6f6a62] dark:text-white/55">
+            Silence, Put Into Words · Luminous Ink by M.L.
+          </p>
+        </div>
 
-              <div className="text-left sm:text-right">
-                <p className="text-xs font-medium text-li-accent-strong">
-                  {getGreeting(now)}
-                </p>
-                <p className="text-sm font-medium text-[#111111] dark:text-white">{formattedDate}</p>
-              </div>
-            </header>
-          );
-        }
+        <div className="text-left sm:text-right">
+          <p className="text-xs font-medium text-li-accent-strong">
+            {getGreeting(now)}
+          </p>
+          <p className="text-sm font-medium text-[#111111] dark:text-white">{formattedDate}</p>
+        </div>
+      </header>
 
-        if (block.type === 'builtin_module' && block.moduleKey === 'hero_reading') {
-          return (
-            <section key={block.id} className="animate-enter-1 grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+      <section className="animate-enter-1 grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
         {/* Hero Card: Reading Progress for Signed-in Users OR Rotating Featured Book for Guests */}
         <div className="lg:col-span-7 min-w-0 flex flex-col">
           <div className="flex items-center justify-between gap-2 mb-2">
@@ -391,36 +362,32 @@ export function HomePage() {
                 <span>Today&apos;s quote</span>
               </div>
               <blockquote className="mt-3 font-serif italic text-xl sm:text-2xl leading-snug text-[#111111] dark:text-white">
-                “{quoteText}”
+                “Your memory lives on in the words I write, the dreams I pursue and the stories I bring to life.”
               </blockquote>
             </div>
 
             <div className="mt-5 pt-3 flex items-center justify-between text-xs">
-              <span className="text-[#6f6a62] dark:text-white/55">{quoteAttribution}</span>
+              <span className="text-[#6f6a62] dark:text-white/55">M.L. · Dedication</span>
               <Link
-                to={quoteCtaHref}
+                to="/dedication"
                 className="font-medium text-li-accent-strong hover:underline"
               >
-                {quoteCtaLabel}
+                Read dedication →
               </Link>
             </div>
           </div>
         </div>
       </section>
-          );
-        }
 
-        if (block.type === 'builtin_module' && block.moduleKey === 'shelf_books') {
-          return (
-            <section key={block.id} className="animate-enter-2">
-              <div className="flex items-center justify-between gap-4 mb-2.5">
-                <h2 className="font-sans text-base font-semibold text-[#111111] dark:text-white">
-                  {shelfHeading}
-                </h2>
-                <Link to={shelfCtaHref} className="text-xs font-medium text-li-accent-strong hover:underline">
-                  {shelfCtaLabel}
-                </Link>
-              </div>
+      <section className="animate-enter-2">
+        <div className="flex items-center justify-between gap-4 mb-2.5">
+          <h2 className="font-sans text-base font-semibold text-[#111111] dark:text-white">
+            Also on the shelf
+          </h2>
+          <Link to="/library" className="text-xs font-medium text-li-accent-strong hover:underline">
+            View All →
+          </Link>
+        </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {BOOKS.map((book) => {
@@ -479,12 +446,8 @@ export function HomePage() {
           })}
         </div>
       </section>
-          );
-        }
 
-        if (block.type === 'builtin_module' && block.moduleKey === 'poetry_lens') {
-          return (
-            <section key={block.id} className="animate-enter-3 grid grid-cols-1 md:grid-cols-2 gap-3">
+      <section className="animate-enter-3 grid grid-cols-1 md:grid-cols-2 gap-3">
         <Link
           to="/poetry"
           className="group rounded-xl bg-li-surface backdrop-blur-xl p-6 sm:p-8 shadow-xs hover:-translate-y-1 hover:shadow-md transition-all duration-300 flex flex-col justify-between"
@@ -558,15 +521,6 @@ export function HomePage() {
           </span>
         </Link>
       </section>
-          );
-        }
-
-        return (
-          <div key={block.id} className="animate-enter-2">
-            <CmsBlockRenderer block={block} />
-          </div>
-        );
-      })}
     </div>
   );
 }

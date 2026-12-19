@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ChevronLeft, ChevronRight, Lock, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { ImageWithFallback } from '../components/ImageWithFallback';
-import { CmsBlockRenderer, useCmsPage } from '../components/CmsPageRenderer';
 import {
   LENS_UPDATED_EVENT,
   fetchLensLibrary,
@@ -15,7 +14,6 @@ type AlbumFilter = string;
 
 export function LensPage() {
   const { user } = useAuth();
-  const cmsDoc = useCmsPage('lens');
   const navigate = useNavigate();
   const [library, setLibrary] = useState<LensLibraryData>(() => getCachedLensLibrary());
   const [view, setView] = useState<AlbumFilter>('albums');
@@ -87,33 +85,19 @@ export function LensPage() {
       ? visiblePhotos[lightboxIndex]
       : null;
 
-  const heroBlock = cmsDoc.blocks.find((b) => b.id === 'lens-hero');
-  const extraBlocks = cmsDoc.blocks.filter(
-    (b) => b.visible && b.id !== 'lens-hero' && b.type !== 'builtin_module'
-  );
-
   return (
     <div className="max-w-[1220px] mx-auto px-5 sm:px-8 lg:px-12 py-7 sm:py-10">
       <div className="animate-enter text-center max-w-2xl mx-auto">
         <p className="text-xs font-medium tracking-[0.2em] uppercase text-li-accent-strong">
-          {heroBlock?.eyebrow || 'Visual Fragments · The World, As I See It'}
+          Visual Fragments · The World, As I See It
         </p>
         <h1 className="mt-3 font-serif italic text-4xl sm:text-6xl font-medium text-[#111111] dark:text-white">
-          {heroBlock?.title || 'Through My Lens'}
+          Through My Lens
         </h1>
         <p className="mt-4 font-serif italic text-lg leading-relaxed text-[#6E675F] dark:text-white/60">
-          {heroBlock?.subtitle ||
-            'Fragments of beauty captured along the way. Little moments of the world, just as I found them.'}
+          Fragments of beauty captured along the way. Little moments of the world, just as I found them.
         </p>
       </div>
-
-      {extraBlocks.length > 0 && (
-        <div className="mt-6 space-y-4">
-          {extraBlocks.map((block) => (
-            <CmsBlockRenderer key={block.id} block={block} />
-          ))}
-        </div>
-      )}
 
       {/* Rounded Album Filter Bar */}
       {user ? (
