@@ -109,7 +109,7 @@ function resolveSiteBaseUrl(
     const isLocal = hostHeader.startsWith('localhost') || hostHeader.startsWith('127.0.0.1');
     return `${isLocal ? 'http' : 'https'}://${hostHeader}`;
   }
-  return 'https://luminous-ink.vercel.app';
+  return 'https://keziah-alt.vercel.app';
 }
 
 export function getEmailProviderStatus() {
@@ -257,24 +257,21 @@ function buildEmailHtml(params: {
   actionLabel: string;
   grantedPermissions?: string[];
 }): string {
-  const safeName = escapeHtml(params.recipientName || 'Reader');
+  const safeName = escapeHtml(params.recipientName || 'there');
   const safeTitle = escapeHtml(params.title);
   const safeBody = escapeHtml(params.body);
-  const safeBadge = escapeHtml(params.badgeLabel);
   const safeActionUrl = escapeHtml(params.actionUrl);
   const safeActionLabel = escapeHtml(params.actionLabel);
 
   const permsHtml =
     params.grantedPermissions && params.grantedPermissions.length > 0
       ? `
-        <div style="margin:20px 0;padding:16px 18px;border-radius:12px;background:#faf6ef;">
-          <p style="margin:0 0 10px;font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#8a642f;">
-            Active Responsibilities
-          </p>
-          <ul style="margin:0;padding-left:18px;color:#2c2823;font-size:13px;line-height:1.65;">
-            ${params.grantedPermissions.map((p) => `<li>${escapeHtml(p)}</li>`).join('')}
-          </ul>
-        </div>
+        <p style="margin:18px 0 6px;font-size:14px;font-weight:600;color:#1f1d1a;">
+          What you can access:
+        </p>
+        <ul style="margin:0 0 18px;padding-left:20px;color:#33302b;font-size:14px;line-height:1.6;">
+          ${params.grantedPermissions.map((p) => `<li>${escapeHtml(p)}</li>`).join('')}
+        </ul>
       `
       : '';
 
@@ -285,32 +282,32 @@ function buildEmailHtml(params: {
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>${safeTitle}</title>
 </head>
-<body style="margin:0;padding:24px;background:#f4f1ea;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#111111;">
-  <div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:18px;overflow:hidden;box-shadow:0 12px 36px rgba(0,0,0,0.08);">
-    <div style="background:#141210;padding:24px 28px;text-align:left;">
-      <p style="margin:0;font-family:Georgia,serif;font-size:20px;font-weight:600;color:#dfb777;letter-spacing:0.03em;">
-        Luminous Ink by M.L.
-      </p>
-      <p style="margin:4px 0 0;font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:#a89f92;">
-        ${safeBadge}
-      </p>
-    </div>
-    <div style="padding:28px;">
-      <p style="margin:0 0 6px;font-size:13px;color:#6f6a62;">Hello ${safeName},</p>
-      <h1 style="margin:0 0 14px;font-family:Georgia,serif;font-size:24px;font-weight:600;line-height:1.25;color:#111111;">
-        ${safeTitle}
-      </h1>
-      <p style="margin:0 0 20px;font-size:14px;line-height:1.65;color:#4a443c;">
-        ${safeBody}
-      </p>
-      ${permsHtml}
-      <a href="${safeActionUrl}" style="display:inline-block;padding:12px 24px;border-radius:999px;background:#111111;color:#dfb777;text-decoration:none;font-size:13px;font-weight:600;letter-spacing:0.02em;">
+<body style="margin:0;padding:20px 16px;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1f1d1a;line-height:1.6;">
+  <div style="max-width:540px;margin:0 auto;">
+    <p style="margin:0 0 20px;font-family:Georgia,serif;font-size:19px;font-weight:600;color:#8a642f;">
+      Luminous Ink by M.L.
+    </p>
+    <p style="margin:0 0 14px;font-size:15px;color:#1f1d1a;">Hi ${safeName},</p>
+    <p style="margin:0 0 14px;font-size:15px;font-weight:600;color:#111111;">
+      ${safeTitle}
+    </p>
+    <p style="margin:0 0 16px;font-size:15px;color:#33302b;">
+      ${safeBody}
+    </p>
+    ${permsHtml}
+    <p style="margin:20px 0 24px;">
+      <a href="${safeActionUrl}" style="display:inline-block;padding:10px 18px;border-radius:6px;background:#8a642f;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;">
         ${safeActionLabel}
       </a>
-      <p style="margin:26px 0 0;font-size:11px;line-height:1.5;color:#8c857a;">
-        Silence, Put Into Words. You received this notification because of activity on your Luminous Ink account. Private end-to-end encrypted messages are never included in emails.
-      </p>
-    </div>
+    </p>
+    <p style="margin:0 0 20px;font-size:13px;color:#5c564e;">
+      Or visit: <a href="${safeActionUrl}" style="color:#8a642f;text-decoration:underline;">${safeActionUrl}</a>
+    </p>
+    <p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #ece8e0;font-size:13px;color:#6f6a62;">
+      Warmly,<br />
+      Luminous Ink by M.L.<br />
+      <span style="color:#8c857a;">Silence, Put Into Words.</span>
+    </p>
   </div>
 </body>
 </html>`;
@@ -475,11 +472,11 @@ export async function handleNotificationEmail(input: {
     grantedPermissions
   });
 
-  const text = `${title}\n\nHello ${recipientName},\n\n${body}${
+  const text = `Hi ${recipientName},\n\n${title}\n\n${body}${
     grantedPermissions && grantedPermissions.length > 0
-      ? `\n\nActive Responsibilities:\n${grantedPermissions.map((p) => `- ${p}`).join('\n')}`
+      ? `\n\nWhat you can access:\n${grantedPermissions.map((p) => `- ${p}`).join('\n')}`
       : ''
-  }\n\n${actionLabel}: ${actionUrl}\n\nLuminous Ink by M.L. — Silence, Put Into Words.`;
+  }\n\n${actionLabel}: ${actionUrl}\n\nWarmly,\nLuminous Ink by M.L.\nSilence, Put Into Words.`;
 
   const gmailUser = (process.env.GMAIL_USER || '').trim();
   const gmailPass = (process.env.GMAIL_APP_PASSWORD || '').replace(/\s+/g, '');
@@ -502,8 +499,9 @@ export async function handleNotificationEmail(input: {
       const transporter = createSmtpTransport(gmailUser, gmailPass);
       await transporter.sendMail({
         from: safeFrom,
+        replyTo: gmailUser,
         to: recipientEmail,
-        subject: `[Luminous Ink] ${title}`,
+        subject: `${title} — Luminous Ink`,
         text,
         html
       });
@@ -523,7 +521,7 @@ export async function handleNotificationEmail(input: {
         body: JSON.stringify({
           from: safeFrom,
           to: [recipientEmail],
-          subject: `[Luminous Ink] ${title}`,
+          subject: `${title} — Luminous Ink`,
           text,
           html
         })
@@ -603,17 +601,17 @@ export async function handleNotificationTestEmail(input: {
   const safeFrom = buildSafeSenderAddress(providerStatus.provider, gmailUser, rawEmailFrom);
   const siteBase = resolveSiteBaseUrl(input.originHeader, input.refererHeader, input.hostHeader);
 
-  const title = 'Email Delivery Test';
-  const body = `Your ${providerStatus.provider.toUpperCase()} email configuration on Luminous Ink is working correctly. Role assignment alerts and notifications can now be delivered.`;
+  const title = 'Your email delivery is working';
+  const body = `This is a quick note to confirm that your ${providerStatus.provider.toUpperCase()} email settings on Luminous Ink are connected and ready to send role updates and reader notifications.`;
   const html = buildEmailHtml({
-    recipientName: 'Super Admin',
+    recipientName: 'there',
     title,
     body,
-    badgeLabel: 'System Diagnostics',
+    badgeLabel: 'Email Check',
     actionUrl: `${siteBase}/admin`,
     actionLabel: 'Open Admin Dashboard'
   });
-  const text = `${title}\n\n${body}\n\nOpen Admin Dashboard: ${siteBase}/admin`;
+  const text = `Hi there,\n\n${title}\n\n${body}\n\nOpen Admin Dashboard: ${siteBase}/admin\n\nWarmly,\nLuminous Ink by M.L.`;
 
   try {
     if (providerStatus.provider === 'gmail') {
@@ -632,8 +630,9 @@ export async function handleNotificationTestEmail(input: {
       await transporter.verify();
       await transporter.sendMail({
         from: safeFrom,
+        replyTo: gmailUser,
         to: caller.email,
-        subject: '[Luminous Ink] Test Email Delivery',
+        subject: 'Email Delivery Test — Luminous Ink',
         text,
         html
       });
@@ -659,7 +658,7 @@ export async function handleNotificationTestEmail(input: {
         body: JSON.stringify({
           from: safeFrom,
           to: [caller.email],
-          subject: '[Luminous Ink] Test Email Delivery',
+          subject: 'Email Delivery Test — Luminous Ink',
           text,
           html
         })
