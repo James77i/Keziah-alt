@@ -1,10 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
+  Bell,
   BookMarked,
   BookOpen,
   Camera,
+  CheckCheck,
+  Compass,
   Feather,
+  Globe,
   Heart,
   HelpCircle,
   Home,
@@ -15,6 +19,7 @@ import {
   MoreHorizontal,
   Search,
   Shield,
+  Sparkles,
   Sun,
   User,
   X
@@ -22,20 +27,104 @@ import {
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { BOOKS } from '../data/catalog';
+import {
+  fetchSiteMenu,
+  getCachedSiteMenu,
+  SITE_MENU_UPDATED_EVENT,
+  type SiteMenuConfig,
+  type SiteNavIconKey
+} from '../lib/siteMenu';
+
+function resolveNavIcon(icon: SiteNavIconKey) {
+  switch (icon) {
+    case 'home':
+      return Home;
+    case 'library':
+      return BookMarked;
+    case 'poetry':
+      return Feather;
+    case 'camera':
+      return Camera;
+    case 'community':
+      return MessageSquare;
+    case 'info':
+      return Info;
+    case 'author':
+      return Feather;
+    case 'heart':
+      return Heart;
+    case 'help':
+      return HelpCircle;
+    case 'user':
+      return User;
+    case 'sparkles':
+      return Sparkles;
+    case 'compass':
+      return Compass;
+    case 'globe':
+    default:
+      return Globe;
+  }
+}
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { theme, toggleTheme } = useTheme();
-  const { user, displayName, avatarUrl, isAdmin, unreadMessageCount, incomingToast, dismissIncomingToast } = useAuth();
+  const {
+    user,
+    displayName,
+    avatarUrl,
+    isAdmin,
+    unreadMessageCount,
+    incomingToast,
+    dismissIncomingToast,
+    notifications,
+    unreadNotificationCount,
+    alertToast,
+    dismissAlertToast,
+    markNotificationRead,
+    markAllNotificationsRead
+  } = useAuth();
   const { pathname } = useLocation();
   const navigate = useNavigate();
 
   const [searchValue, setSearchValue] = useState('');
   const [moreOpen, setMoreOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const [featuredBookIndex, setFeaturedBookIndex] = useState(0);
+  const [siteMenu, setSiteMenu] = useState<SiteMenuConfig>(() => getCachedSiteMenu());
+  const notifContainerRef = useRef<HTMLDivElement | null>(null);
 
   const isReadingRoom = pathname.startsWith('/read/');
+  const isFullWidthStudio = pathname.startsWith('/admin/builder');
+
+  useEffect(() => {
+    let active = true;
+    fetchSiteMenu().then((loaded) => {
+      if (active) setSiteMenu(loaded);
+    });
+    const onMenuUpdated = (e: Event) => {
+      const detail = (e as CustomEvent<SiteMenuConfig>).detail;
+      if (detail) setSiteMenu(detail);
+    };
+    window.addEventListener(SITE_MENU_UPDATED_EVENT, onMenuUpdated);
+    return () => {
+      active = false;
+      window.removeEventListener(SITE_MENU_UPDATED_EVENT, onMenuUpdated);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!notifOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (notifContainerRef.current && !notifContainerRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [notifOpen]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -70,15 +159,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
     setMoreOpen(false);
   }
 
-  if (isReadingRoom) {
+  // Full-width bare viewport for Reading Room & WordPress-style Page Builder
+  if (isReadingRoom || isFullWidthStudio) {
     return (
-      <div className="min-h-screen overflow-x-clip bg-li-canvas text-[#111111] dark:text-white">
-        <main>{children}</main>
+      <div className="min-h-screen w-full overflow-x-clip bg-li-canvas text-[#111111] dark:text-white">
+        <main className="w-full min-h-screen">{children}</main>
       </div>
     );
   }
 
   const userInitial = (displayName || user?.email || 'R').trim().charAt(0).toUpperCase();
+  const visibleDynamicNav = siteMenu.items.filter(
+    (item) => item.visible && (!item.requiresAuth || Boolean(user))
+  );
 
   return (
     <div className="min-h-screen flex flex-col overflow-x-clip bg-li-canvas text-[#111111] dark:text-white transition-colors duration-300">
@@ -98,11 +191,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
           >
             <img
               src="/logo.png"
-              alt="Luminous Ink"
+              alt={siteMenu.brandName}
               className="w-7 h-7 sm:w-8 sm:h-8 object-contain shrink-0"
             />
             <span className="font-serif text-[19px] sm:text-[21px] font-semibold tracking-[0.03em] text-[#8a642f] dark:text-[#dfb777] whitespace-nowrap truncate">
-              Luminous Ink
+              {siteMenu.brandName}
             </span>
           </Link>
 
@@ -198,6 +291,128 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </Link>
             )}
 
+            {/* In-App Notifications Bell */}
+            {user && (
+              <div ref={notifContainerRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setNotifOpen((prev) => !prev)}
+                  aria-label="Notifications"
+                  aria-expanded={notifOpen}
+                  title="Notifications"
+                  className={`relative w-9 h-9 sm:w-10 sm:h-10 rounded-full inline-flex items-center justify-center text-[#5c564e] hover:text-[#111111] dark:text-white/80 dark:hover:text-white transition-all duration-200 active:scale-95 cursor-pointer shrink-0 ${
+                    isScrolled
+                      ? 'bg-black/[0.07] hover:bg-black/[0.12] dark:bg-white/[0.09] dark:hover:bg-white/[0.15] backdrop-blur-md'
+                      : 'bg-black/[0.05] hover:bg-black/[0.09] dark:bg-[#1a1a1a] dark:hover:bg-[#242424]'
+                  }`}
+                >
+                  <Bell className="w-4 h-4" />
+                  {unreadNotificationCount + unreadMessageCount > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-li-accent text-li-accent-fg text-[10px] font-bold inline-flex items-center justify-center tabular-nums shadow-sm">
+                      {unreadNotificationCount + unreadMessageCount > 99
+                        ? '99+'
+                        : unreadNotificationCount + unreadMessageCount}
+                    </span>
+                  )}
+                </button>
+
+                {notifOpen && (
+                  <div className="animate-enter absolute right-0 mt-2 w-[320px] sm:w-[360px] rounded-2xl bg-white dark:bg-[#161616] shadow-[0_18px_48px_rgba(0,0,0,0.22)] dark:shadow-[0_18px_52px_rgba(0,0,0,0.8)] overflow-hidden z-50">
+                    <div className="px-4 py-3 bg-black/[0.025] dark:bg-white/[0.03] flex items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-semibold text-[#111111] dark:text-white">
+                          Notifications
+                        </p>
+                        <p className="text-[11px] text-[#6f6a62] dark:text-white/55">
+                          {unreadNotificationCount > 0
+                            ? `${unreadNotificationCount} unread alert${unreadNotificationCount === 1 ? '' : 's'}`
+                            : 'All caught up'}
+                        </p>
+                      </div>
+                      {unreadNotificationCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => void markAllNotificationsRead()}
+                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-li-accent-strong hover:bg-li-accent/12 cursor-pointer"
+                        >
+                          <CheckCheck className="w-3.5 h-3.5" />
+                          <span>Mark all</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="max-h-[360px] overflow-y-auto divide-y divide-black/[0.04] dark:divide-white/[0.05]">
+                      {unreadMessageCount > 0 && (
+                        <Link
+                          to="/community"
+                          onClick={() => setNotifOpen(false)}
+                          className="flex items-start gap-3 px-4 py-3 bg-emerald-500/8 hover:bg-emerald-500/14 transition-colors"
+                        >
+                          <span className="w-8 h-8 rounded-full bg-[#22c55e] text-white dark:text-black inline-flex items-center justify-center shrink-0 mt-0.5">
+                            <MessageSquare className="w-4 h-4" />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-semibold text-[#111111] dark:text-white">
+                              {unreadMessageCount} unread encrypted message
+                              {unreadMessageCount === 1 ? '' : 's'}
+                            </p>
+                            <p className="text-[11px] text-[#5c564e] dark:text-white/65">
+                              Open Community inbox to decrypt and reply
+                            </p>
+                          </div>
+                        </Link>
+                      )}
+
+                      {notifications.length === 0 ? (
+                        <div className="px-4 py-10 text-center text-xs text-[#6f6a62] dark:text-white/55">
+                          Role assignments, order updates, and messages will appear here.
+                        </div>
+                      ) : (
+                        notifications.map((n) => (
+                          <button
+                            key={n.id}
+                            type="button"
+                            onClick={() => {
+                              if (!n.read) void markNotificationRead(n.id);
+                              setNotifOpen(false);
+                              if (n.link && n.link.startsWith('/')) {
+                                navigate(n.link);
+                              }
+                            }}
+                            className={`w-full text-left flex items-start gap-3 px-4 py-3 hover:bg-black/[0.03] dark:hover:bg-white/[0.05] transition-colors cursor-pointer ${
+                              n.read ? 'opacity-75' : 'bg-li-accent/[0.07]'
+                            }`}
+                          >
+                            <span
+                              className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${
+                                n.read ? 'bg-transparent' : 'bg-li-accent'
+                              }`}
+                            />
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <p className="text-xs font-semibold text-[#111111] dark:text-white truncate">
+                                  {n.title}
+                                </p>
+                                <span className="text-[10px] text-[#8c857a] shrink-0">
+                                  {new Date(n.created_at).toLocaleDateString(undefined, {
+                                    month: 'short',
+                                    day: 'numeric'
+                                  })}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-[#5c564e] dark:text-white/65 leading-snug line-clamp-2">
+                                {n.body}
+                              </p>
+                            </div>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             <button
               type="button"
               onClick={toggleTheme}
@@ -264,38 +479,32 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <div className="h-full rounded-xl bg-li-sidebar shadow-xs dark:shadow-none px-3.5 py-5 flex flex-col justify-between overflow-y-auto">
             <div>
               <p className="px-3 text-[11px] font-medium uppercase tracking-[0.16em] text-li-accent-strong">
-                Your Reading World
+                {siteMenu.sidebarTitle}
               </p>
 
               <nav aria-label="Sidebar navigation" className="mt-3 space-y-1">
-                {[
-                  { to: '/', label: 'Today', icon: Home, end: true },
-                  { to: '/library', label: 'Library', icon: BookMarked, end: false },
-                  { to: '/poetry', label: 'Poetry', icon: Feather, end: false },
-                  { to: '/lens', label: 'Through My Lens', icon: Camera, end: false },
-                  { to: '/community', label: 'Community', icon: MessageSquare, end: false },
-                  { to: '/about', label: 'About', icon: Info, end: false },
-                  { to: '/author', label: 'Meet the Author', icon: Feather, end: false },
-                  { to: '/dedication', label: 'Dedication', icon: Heart, end: false },
-                  ...(user
-                    ? [{ to: '/support', label: 'Help & FAQs', icon: HelpCircle, end: false }]
-                    : []),
-                  {
-                    to: '/account',
-                    label: user ? 'User Dashboard' : 'Reader Account',
-                    icon: User,
-                    end: false
-                  },
-                  ...(isAdmin
-                    ? [{ to: '/admin', label: 'Admin Dashboard', icon: Shield, end: false }]
-                    : [])
-                ].map((item) => {
-                  const Icon = item.icon;
+                {visibleDynamicNav.map((item) => {
+                  const Icon = resolveNavIcon(item.icon);
+                  const isExternal = /^https?:\/\//i.test(item.to);
+                  if (isExternal) {
+                    return (
+                      <a
+                        key={item.id}
+                        href={item.to}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[14px] font-medium transition-all duration-200 text-[#5c564e] hover:bg-black/[0.04] hover:text-[#111111] dark:text-white/65 dark:hover:bg-white/[0.07] dark:hover:text-li-accent-strong"
+                      >
+                        <Icon className="w-[17px] h-[17px] shrink-0" />
+                        <span className="truncate flex-1">{item.label}</span>
+                      </a>
+                    );
+                  }
                   return (
                     <NavLink
-                      key={item.to}
+                      key={item.id}
                       to={item.to}
-                      end={item.end}
+                      end={item.to === '/'}
                       className={({ isActive }) =>
                         `flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[14px] font-medium transition-all duration-200 active:scale-[0.98] ${
                           isActive
@@ -314,6 +523,39 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     </NavLink>
                   );
                 })}
+
+                {/* Always keep Account & Admin pinned so owners never lose access */}
+                <NavLink
+                  to="/account"
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[14px] font-medium transition-all duration-200 active:scale-[0.98] ${
+                      isActive
+                        ? 'bg-li-accent text-li-accent-fg shadow-sm'
+                        : 'text-[#5c564e] hover:bg-black/[0.04] hover:text-[#111111] dark:text-white/65 dark:hover:bg-white/[0.07] dark:hover:text-li-accent-strong'
+                    }`
+                  }
+                >
+                  <User className="w-[17px] h-[17px] shrink-0" />
+                  <span className="truncate flex-1">
+                    {user ? 'User Dashboard' : 'Reader Account'}
+                  </span>
+                </NavLink>
+
+                {isAdmin && (
+                  <NavLink
+                    to="/admin"
+                    className={({ isActive }) =>
+                      `flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[14px] font-medium transition-all duration-200 active:scale-[0.98] ${
+                        isActive
+                          ? 'bg-li-accent text-li-accent-fg shadow-sm'
+                          : 'text-[#5c564e] hover:bg-black/[0.04] hover:text-[#111111] dark:text-white/65 dark:hover:bg-white/[0.07] dark:hover:text-li-accent-strong'
+                      }`
+                    }
+                  >
+                    <Shield className="w-[17px] h-[17px] shrink-0" />
+                    <span className="truncate flex-1">Admin Dashboard</span>
+                  </NavLink>
+                )}
               </nav>
             </div>
 
@@ -362,30 +604,31 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <p className="text-xs text-[#6f6a62] dark:text-white/50">
                 © {new Date().getFullYear()}{' '}
                 <span className="font-medium text-[#8a642f] dark:text-[#dfb777]">
-                  Luminous Ink by M.L.
+                  {siteMenu.brandName} by M.L.
                 </span>{' '}
-                · Silence, Put Into Words.
+                · {siteMenu.tagline}
               </p>
               <div className="flex flex-wrap items-center gap-5 text-xs text-[#5c564e] dark:text-white/60">
-                <Link to="/about" className="hover:text-li-accent-strong transition-colors">
-                  About
-                </Link>
-                <Link to="/author" className="hover:text-li-accent-strong transition-colors">
-                  Author
-                </Link>
-                <Link to="/dedication" className="hover:text-li-accent-strong transition-colors">
-                  Dedication
-                </Link>
-                <Link to="/community" className="hover:text-li-accent-strong transition-colors">
-                  Community
-                </Link>
-                <Link to="/library" className="hover:text-li-accent-strong transition-colors">
-                  Library
-                </Link>
-                {user && (
-                  <Link to="/support" className="hover:text-li-accent-strong transition-colors">
-                    Help &amp; FAQs
-                  </Link>
+                {visibleDynamicNav.slice(0, 5).map((item) =>
+                  /^https?:\/\//i.test(item.to) ? (
+                    <a
+                      key={item.id}
+                      href={item.to}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:text-li-accent-strong transition-colors"
+                    >
+                      {item.label}
+                    </a>
+                  ) : (
+                    <Link
+                      key={item.id}
+                      to={item.to}
+                      className="hover:text-li-accent-strong transition-colors"
+                    >
+                      {item.label}
+                    </Link>
+                  )
                 )}
                 <Link to="/privacy" className="hover:text-li-accent-strong transition-colors">
                   Privacy Policy
@@ -431,7 +674,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <span>Library</span>
         </NavLink>
 
-        {/* Center Raised Reader Action Button */}
         <Link
           to={featuredBookHref}
           onClick={() => setMoreOpen(false)}
@@ -465,9 +707,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
         >
           <span className="relative inline-flex">
             <MoreHorizontal className="w-[18px] h-[18px]" />
-            {unreadMessageCount > 0 && (
+            {unreadMessageCount + unreadNotificationCount > 0 && (
               <span className="absolute -top-1 -right-2 min-w-[15px] h-[15px] px-1 rounded-full bg-[#22c55e] text-white dark:text-black text-[9px] font-bold inline-flex items-center justify-center tabular-nums">
-                {unreadMessageCount > 9 ? '9+' : unreadMessageCount}
+                {unreadMessageCount + unreadNotificationCount > 9
+                  ? '9+'
+                  : unreadMessageCount + unreadNotificationCount}
               </span>
             )}
           </span>
@@ -482,12 +726,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
           onClick={() => setMoreOpen(false)}
         >
           <div
-            className="animate-enter w-full max-w-md rounded-xl bg-white/95 dark:bg-[#141414]/95 backdrop-blur-2xl p-5 shadow-2xl space-y-2"
+            className="animate-enter w-full max-w-md rounded-xl bg-white/95 dark:bg-[#141414]/95 backdrop-blur-2xl p-5 shadow-2xl space-y-2 max-h-[82vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between px-2 pb-2">
               <span className="text-xs font-medium uppercase tracking-[0.16em] text-li-accent-strong">
-                Explore Luminous Ink
+                Explore {siteMenu.brandName}
               </span>
               <button
                 type="button"
@@ -499,61 +743,20 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </button>
             </div>
 
-            {[
-              {
-                to: '/community',
-                label: 'Community',
-                sub: 'Reader feed, live chats & author channels',
-                icon: MessageSquare
-              },
-              { to: '/lens', label: 'Through My Lens', sub: 'Curated photography albums', icon: Camera },
-              { to: '/about', label: 'About M.L.', sub: 'The world behind the words', icon: Info },
-              { to: '/author', label: 'Meet the Author', sub: 'M.L. bibliography & creative rooms', icon: Feather },
-              { to: '/dedication', label: 'Dedication', sub: 'In loving memory of Maxwell', icon: Heart },
-              ...(user
-                ? [
-                    {
-                      to: '/support',
-                      label: 'Help & FAQs',
-                      sub: 'Customer service desk & common questions',
-                      icon: HelpCircle
-                    }
-                  ]
-                : []),
-              {
-                to: '/account',
-                label: user ? 'User Dashboard' : 'Reader Account',
-                sub: user ? `${displayName} · Saved shelf & bookmarks` : 'Sign in to unlock books',
-                icon: User
-              },
-              ...(isAdmin
-                ? [
-                    {
-                      to: '/admin',
-                      label: 'Website Admin Dashboard',
-                      sub: 'Manage books, chapters & readers',
-                      icon: Shield
-                    }
-                  ]
-                : [])
-            ].map((item) => {
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  onClick={() => setMoreOpen(false)}
-                  className="flex items-center gap-3.5 p-3.5 rounded-lg bg-li-canvas/60 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-all active:scale-[0.98]"
-                >
+            {visibleDynamicNav.map((item) => {
+              const Icon = resolveNavIcon(item.icon);
+              const isExternal = /^https?:\/\//i.test(item.to);
+              const content = (
+                <>
                   <div className="w-10 h-10 rounded-full bg-li-accent/15 text-li-accent-strong inline-flex items-center justify-center shrink-0">
                     <Icon className="w-4 h-4" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium text-[#111111] dark:text-white">
+                    <span className="block text-sm font-medium text-[#111111] dark:text-white truncate">
                       {item.label}
                     </span>
-                    <span className="block text-xs text-[#6f6a62] dark:text-white/55">
-                      {item.sub}
+                    <span className="block text-xs text-[#6f6a62] dark:text-white/55 truncate">
+                      {item.to}
                     </span>
                   </div>
                   {item.to === '/community' && unreadMessageCount > 0 && (
@@ -561,9 +764,68 @@ export function Layout({ children }: { children: React.ReactNode }) {
                       {unreadMessageCount > 99 ? '99+' : unreadMessageCount}
                     </span>
                   )}
+                </>
+              );
+              return isExternal ? (
+                <a
+                  key={item.id}
+                  href={item.to}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setMoreOpen(false)}
+                  className="flex items-center gap-3.5 p-3 rounded-lg bg-li-canvas/60 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-all"
+                >
+                  {content}
+                </a>
+              ) : (
+                <Link
+                  key={item.id}
+                  to={item.to}
+                  onClick={() => setMoreOpen(false)}
+                  className="flex items-center gap-3.5 p-3 rounded-lg bg-li-canvas/60 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-all"
+                >
+                  {content}
                 </Link>
               );
             })}
+
+            <Link
+              to="/account"
+              onClick={() => setMoreOpen(false)}
+              className="flex items-center gap-3.5 p-3 rounded-lg bg-li-canvas/60 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-all"
+            >
+              <div className="w-10 h-10 rounded-full bg-li-accent/15 text-li-accent-strong inline-flex items-center justify-center shrink-0">
+                <User className="w-4 h-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <span className="block text-sm font-medium text-[#111111] dark:text-white">
+                  {user ? 'User Dashboard' : 'Reader Account'}
+                </span>
+                <span className="block text-xs text-[#6f6a62] dark:text-white/55">
+                  {user ? `${displayName} · Saved shelf & bookmarks` : 'Sign in to unlock books'}
+                </span>
+              </div>
+            </Link>
+
+            {isAdmin && (
+              <Link
+                to="/admin"
+                onClick={() => setMoreOpen(false)}
+                className="flex items-center gap-3.5 p-3 rounded-lg bg-li-canvas/60 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-all"
+              >
+                <div className="w-10 h-10 rounded-full bg-li-accent/15 text-li-accent-strong inline-flex items-center justify-center shrink-0">
+                  <Shield className="w-4 h-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium text-[#111111] dark:text-white">
+                    Website Admin Dashboard
+                  </span>
+                  <span className="block text-xs text-[#6f6a62] dark:text-white/55">
+                    Manage books, chapters, pages &amp; readers
+                  </span>
+                </div>
+              </Link>
+            )}
 
             <div className="pt-2 flex items-center justify-center gap-4 text-xs text-[#6f6a62] dark:text-white/55">
               <Link
@@ -586,8 +848,50 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
+      {/* Floating Role / System / Alert Notification Toast */}
+      {user && alertToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-20 right-4 sm:right-6 z-50 w-[calc(100%-2rem)] max-w-sm animate-enter"
+        >
+          <div className="rounded-xl bg-[#141210] text-white shadow-[0_16px_44px_rgba(0,0,0,0.45)] p-3.5 flex items-start gap-3">
+            <span className="w-9 h-9 rounded-full bg-li-accent text-li-accent-fg inline-flex items-center justify-center shrink-0">
+              {alertToast.type === 'admin_role' ? (
+                <Shield className="w-4 h-4" />
+              ) : (
+                <Bell className="w-4 h-4" />
+              )}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                void markNotificationRead(alertToast.id);
+                const link = alertToast.link;
+                dismissAlertToast();
+                if (link && link.startsWith('/')) navigate(link);
+              }}
+              className="min-w-0 flex-1 text-left cursor-pointer"
+            >
+              <p className="text-xs font-semibold text-[#dfb777] truncate">{alertToast.title}</p>
+              <p className="mt-0.5 text-xs text-white/80 line-clamp-2 leading-snug">
+                {alertToast.body}
+              </p>
+            </button>
+            <button
+              type="button"
+              onClick={dismissAlertToast}
+              aria-label="Dismiss notification"
+              className="p-1 rounded-full text-white/60 hover:bg-white/10 cursor-pointer shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Floating WhatsApp/Telegram-style Incoming Message Notification Bubble */}
-      {user && incomingToast && (
+      {user && incomingToast && !alertToast && (
         <div
           role="status"
           aria-live="polite"

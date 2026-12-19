@@ -7,6 +7,10 @@ import {
   handlePaystackVerify,
   handlePaystackWebhook
 } from './server/paystackHandlers.ts';
+import {
+  getEmailProviderStatus,
+  handleNotificationEmail
+} from './server/notificationHandlers.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -58,6 +62,21 @@ async function startServer() {
     const result = await handlePaystackVerify({
       authHeader: req.header('authorization'),
       body: req.body
+    });
+    res.status(result.status).json(result.payload);
+  });
+
+  app.get('/api/notifications/status', (_req, res) => {
+    res.json(getEmailProviderStatus());
+  });
+
+  app.post('/api/notifications/email', async (req, res) => {
+    const result = await handleNotificationEmail({
+      authHeader: req.header('authorization'),
+      body: req.body,
+      originHeader: req.header('origin'),
+      refererHeader: req.header('referer'),
+      hostHeader: req.header('x-forwarded-host') || req.header('host')
     });
     res.status(result.status).json(result.payload);
   });

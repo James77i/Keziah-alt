@@ -41,6 +41,9 @@ const SupportPage = lazy(() =>
 const AdminDashboardPage = lazy(() =>
   import('./pages/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage }))
 );
+const AdminBuilderPage = lazy(() =>
+  import('./pages/AdminBuilderPage').then((m) => ({ default: m.AdminBuilderPage }))
+);
 const PrivacyPage = lazy(() =>
   import('./pages/PrivacyPage').then((m) => ({ default: m.PrivacyPage }))
 );
@@ -93,6 +96,7 @@ export function App() {
                 <Route path="/settings" element={<Navigate to="/account?tab=settings" replace />} />
                 <Route path="/account" element={<AccountPage />} />
                 <Route path="/admin" element={<AdminDashboardPage />} />
+                <Route path="/admin/builder" element={<AdminBuilderPage />} />
                 {/* Legacy HTML route redirects for bookmarks/links */}
                 <Route path="/index.html" element={<Navigate to="/" replace />} />
                 <Route path="/library.html" element={<Navigate to="/library" replace />} />

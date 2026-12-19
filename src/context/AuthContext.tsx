@@ -12,6 +12,12 @@ import {
   type AdminPermissions
 } from '../lib/permissions';
 import { getSafeNotificationPreview } from '../lib/e2ee';
+import {
+  fetchMyNotifications,
+  markAllNotificationsRead as markAllNotificationsReadApi,
+  markNotificationRead as markNotificationReadApi,
+  type UserNotification
+} from '../lib/notifications';
 
 export type UserRole = 'super_admin' | 'admin' | 'reader';
 
@@ -38,6 +44,13 @@ interface AuthContextValue {
   unreadMessageCount: number;
   incomingToast: IncomingChatToast | null;
   dismissIncomingToast: () => void;
+  notifications: UserNotification[];
+  unreadNotificationCount: number;
+  alertToast: UserNotification | null;
+  dismissAlertToast: () => void;
+  refreshNotifications: () => Promise<void>;
+  markNotificationRead: (id: string) => Promise<void>;
+  markAllNotificationsRead: () => Promise<void>;
   setActiveChatRoomId: (roomId: string | null) => void;
   refreshUnreadCount: () => Promise<void>;
   isPasswordRecovery: boolean;
@@ -63,6 +76,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [onlineUserIds, setOnlineUserIds] = useState<string[]>([]);
   const [unreadMessageCount, setUnreadMessageCount] = useState<number>(0);
   const [incomingToast, setIncomingToast] = useState<IncomingChatToast | null>(null);
+  const [notifications, setNotifications] = useState<UserNotification[]>([]);
+  const [alertToast, setAlertToast] = useState<UserNotification | null>(null);
   const [activeChatRoomId, setActiveChatRoomIdState] = useState<string | null>(null);
   const activeChatRoomIdRef = React.useRef<string | null>(null);
   const [isPasswordRecovery, setIsPasswordRecovery] = useState<boolean>(false);
@@ -75,6 +90,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const dismissIncomingToast = useCallback(() => {
     setIncomingToast(null);
   }, []);
+
+  const dismissAlertToast = useCallback(() => {
+    setAlertToast(null);
+  }, []);
+
+  const refreshNotifications = useCallback(async () => {
+    if (!user) {
+      setNotifications([]);
+      return;
+    }
+    const list = await fetchMyNotifications(40);
+    setNotifications(list);
+  }, [user]);
+
+  const markNotificationRead = useCallback(async (id: string) => {
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+    await markNotificationReadApi(id);
+  }, []);
+
+  const markAllNotificationsRead = useCallback(async () => {
+    if (!user) return;
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    await markAllNotificationsReadApi(user.id);
+  }, [user]);
 
   const refreshUnreadCount = useCallback(async () => {
     if (!user) {
@@ -261,6 +300,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setOnlineUserIds([]);
         setUnreadMessageCount(0);
         setIncomingToast(null);
+        setNotifications([]);
+        setAlertToast(null);
       }
       setSession(nextSession);
       const nextUser = nextSession?.user ?? null;
@@ -279,7 +320,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!user) return;
 
     const runInitial = async () => {
-      await refreshUnreadCount();
+      await Promise.all([refreshUnreadCount(), refreshNotifications()]);
       try {
         await supabase.from('community_presence').upsert(
           { user_id: user.id, last_seen_at: new Date().toISOString(), is_online: true },
@@ -353,6 +394,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       )
       .subscribe();
 
+    const userAlertsChannel = supabase
+      .channel(`luminous-user-alerts-${user.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'user_notifications',
+          filter: `user_id=eq.${user.id}`
+        },
+        (payload) => {
+          const row = payload.new as UserNotification;
+          if (!row?.id || !row.title) return;
+          setNotifications((prev) => {
+            if (prev.some((n) => n.id === row.id)) return prev;
+            return [row, ...prev].slice(0, 40);
+          });
+          setAlertToast(row);
+          if (row.type === 'admin_role') {
+            void loadProfile(user);
+          }
+        }
+      )
+      .subscribe();
+
     const handleVisibilityOrUnload = () => {
       try {
         void supabase
@@ -375,8 +441,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       document.removeEventListener('visibilitychange', handleVisibilityOrUnload);
       void supabase.removeChannel(channel);
       void supabase.removeChannel(notifChannel);
+      void supabase.removeChannel(userAlertsChannel);
     };
-  }, [refreshUnreadCount, user]);
+  }, [loadProfile, refreshNotifications, refreshUnreadCount, user]);
 
   // Auto-dismiss incoming toast after 5 seconds
   useEffect(() => {
@@ -386,6 +453,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }, 5000);
     return () => window.clearTimeout(timer);
   }, [incomingToast]);
+
+  // Auto-dismiss alert toast after 7 seconds
+  useEffect(() => {
+    if (!alertToast) return;
+    const timer = window.setTimeout(() => {
+      setAlertToast(null);
+    }, 7000);
+    return () => window.clearTimeout(timer);
+  }, [alertToast]);
 
   const refreshProfile = useCallback(async () => {
     await loadProfile(user);
@@ -410,6 +486,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setOnlineUserIds([]);
       setUnreadMessageCount(0);
       setIncomingToast(null);
+      setNotifications([]);
+      setAlertToast(null);
       clearLocalReadingSnapshot();
     }
     return { error: error ? new Error(error.message) : null };
@@ -447,6 +525,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         unreadMessageCount,
         incomingToast,
         dismissIncomingToast,
+        notifications,
+        unreadNotificationCount: notifications.filter((n) => !n.read).length,
+        alertToast,
+        dismissAlertToast,
+        refreshNotifications,
+        markNotificationRead,
+        markAllNotificationsRead,
         setActiveChatRoomId,
         refreshUnreadCount,
         isPasswordRecovery,

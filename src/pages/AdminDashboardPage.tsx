@@ -32,6 +32,12 @@ import { AuthorStudio, type StudioRemoteBookRow } from '../components/AuthorStud
 import { PoetryStudio } from '../components/PoetryStudio';
 import { LensStudio } from '../components/LensStudio';
 import { CMS_SQL_SETUP } from '../lib/cms';
+import { SITE_MENU_SQL_SETUP } from '../lib/siteMenu';
+import {
+  NOTIFICATIONS_SQL_SETUP,
+  createInAppNotification,
+  sendEmailNotification
+} from '../lib/notifications';
 import { POETRY_SQL_SETUP } from '../lib/poetry';
 import { LENS_SQL_SETUP } from '../lib/lens';
 import {
@@ -302,13 +308,15 @@ begin
   end if;
 
   v_perms := case
-    when new_role = 'reader' then '{"manage_pages":false,"manage_books":false,"manage_chapters":false,"manage_poetry":false,"manage_lens":false,"manage_support":false,"view_readers":false}'::jsonb
+    when new_role = 'reader' then '{"manage_pages":false,"manage_menu":false,"manage_books":false,"manage_chapters":false,"manage_poetry":false,"manage_lens":false,"manage_community":false,"manage_support":false,"view_readers":false}'::jsonb
     when new_permissions is not null and jsonb_typeof(new_permissions) = 'object' then jsonb_build_object(
       'manage_pages', coalesce((new_permissions->>'manage_pages')::boolean, false),
+      'manage_menu', coalesce((new_permissions->>'manage_menu')::boolean, false),
       'manage_books', coalesce((new_permissions->>'manage_books')::boolean, false),
       'manage_chapters', coalesce((new_permissions->>'manage_chapters')::boolean, false),
       'manage_poetry', coalesce((new_permissions->>'manage_poetry')::boolean, false),
       'manage_lens', coalesce((new_permissions->>'manage_lens')::boolean, false),
+      'manage_community', coalesce((new_permissions->>'manage_community')::boolean, false),
       'manage_support', coalesce((new_permissions->>'manage_support')::boolean, false),
       'view_readers', coalesce((new_permissions->>'view_readers')::boolean, false)
     )
@@ -438,6 +446,10 @@ create policy "support_tickets_admin_update_policy" on public.support_tickets
 
 ${CMS_SQL_SETUP}
 
+${SITE_MENU_SQL_SETUP}
+
+${NOTIFICATIONS_SQL_SETUP}
+
 ${POETRY_SQL_SETUP}
 
 ${LENS_SQL_SETUP}
@@ -445,8 +457,15 @@ ${LENS_SQL_SETUP}
 notify pgrst, 'reload schema';`;
 
 export function AdminDashboardPage() {
-  const { user, isAdmin, isSuperAdmin, adminPermissions, hasPermission, loading: authLoading } =
-    useAuth();
+  const {
+    user,
+    session,
+    isAdmin,
+    isSuperAdmin,
+    adminPermissions,
+    hasPermission,
+    loading: authLoading
+  } = useAuth();
 
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [remoteBooks, setRemoteBooks] = useState<StudioRemoteBookRow[]>([]);
@@ -475,6 +494,7 @@ export function AdminDashboardPage() {
   const [busyTicketId, setBusyTicketId] = useState<string | null>(null);
 
   const canManagePages = hasPermission('manage_pages');
+  const canManageMenu = hasPermission('manage_menu');
   const canManageBooks = hasPermission('manage_books');
   const canManageChapters = hasPermission('manage_chapters');
   const canManagePoetry = hasPermission('manage_poetry');
@@ -649,11 +669,52 @@ export function AdminDashboardPage() {
         setExpandedPermsUserId(profile.id);
       }
       const allowed = countGrantedPermissions(nextPermissions);
+      const grantedLabels = ADMIN_PERMISSION_META.filter((m) => nextPermissions[m.key]).map(
+        (m) => m.label
+      );
+      const targetName = profile.display_name || profile.email || 'User';
+      const notifTitle =
+        nextRole === 'admin'
+          ? 'You have been assigned as an Admin'
+          : 'Your Admin access was updated';
+      const notifBody =
+        nextRole === 'admin'
+          ? `The Super Admin granted you ${allowed}/${ADMIN_PERMISSION_META.length} admin capabilities on Luminous Ink.`
+          : 'Your account has been returned to standard Reader access on Luminous Ink.';
+
+      const [, emailRes] = await Promise.all([
+        createInAppNotification({
+          targetUserId: profile.id,
+          type: 'admin_role',
+          title: notifTitle,
+          body: notifBody,
+          link: nextRole === 'admin' ? '/admin' : '/account'
+        }),
+        sendEmailNotification({
+          accessToken: session?.access_token,
+          targetUserId: profile.id,
+          recipientEmail: profile.email || undefined,
+          recipientName: targetName,
+          type: 'admin_role',
+          title: notifTitle,
+          body: notifBody,
+          actionLabel: nextRole === 'admin' ? 'Open Admin Dashboard' : 'Open Account',
+          actionPath: nextRole === 'admin' ? '/admin' : '/account',
+          grantedPermissions: nextRole === 'admin' ? grantedLabels : undefined
+        })
+      ]);
+
+      const emailNote = emailRes.sent
+        ? ' In-app alert & email sent.'
+        : emailRes.configured
+          ? ` In-app alert sent (${emailRes.message || 'email unavailable'}).`
+          : ' In-app alert sent (set GMAIL_USER & GMAIL_APP_PASSWORD on server for Gmail delivery).';
+
       setStatusBanner({
         text:
-          nextRole === 'admin'
-            ? `Updated ${profile.display_name || profile.email || 'User'} as Admin (${allowed}/${ADMIN_PERMISSION_META.length} permissions active).`
-            : `${profile.display_name || profile.email || 'User'} returned to Reader access.`,
+          (nextRole === 'admin'
+            ? `Updated ${targetName} as Admin (${allowed}/${ADMIN_PERMISSION_META.length} permissions active).`
+            : `${targetName} returned to Reader access.`) + emailNote,
         isError: false
       });
       setBusyRoleUserId(null);
@@ -710,7 +771,12 @@ export function AdminDashboardPage() {
     () =>
       [
         { id: 'overview' as const, label: 'Overview', icon: Layers, allowed: true },
-        { id: 'cms' as const, label: 'Page Builder', icon: LayoutTemplate, allowed: canManagePages },
+        {
+          id: 'cms' as const,
+          label: 'Page Builder',
+          icon: LayoutTemplate,
+          allowed: canManagePages || canManageMenu
+        },
         {
           id: 'author' as const,
           label: 'Author Studio',
@@ -726,6 +792,7 @@ export function AdminDashboardPage() {
       canManageBooks,
       canManageChapters,
       canManageLens,
+      canManageMenu,
       canManagePages,
       canManagePoetry,
       canManageSupport,
@@ -938,26 +1005,34 @@ export function AdminDashboardPage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {canManagePages && (
+            {(canManagePages || canManageMenu) && (
               <div className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-7 flex flex-col justify-between gap-4">
                 <div>
                   <div className="w-10 h-10 rounded-lg bg-li-accent/15 text-li-accent-strong flex items-center justify-center mb-3">
                     <LayoutTemplate className="w-5 h-5" />
                   </div>
                   <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
-                    Drag &amp; Drop Page Builder
+                    Full-Width Page &amp; Menu Builder
                   </h2>
                   <p className="mt-1 text-sm text-[#5c564e] dark:text-white/65">
-                    Update headlines, quotes, story cards, banners, and section ordering on Home, About, Dedication, Library, Poetry, and Through My Lens.
+                    WordPress/Elementor-style full-width studio to drag, style, and publish live pages and edit your website navigation menu directly on canvas.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('cms')}
-                  className="self-start rounded-full px-5 py-2.5 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover cursor-pointer"
-                >
-                  Open Page Builder
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Link
+                    to="/admin/builder"
+                    className="rounded-full px-5 py-2.5 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover"
+                  >
+                    Open Full-Width Editor
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('cms')}
+                    className="rounded-full px-4 py-2.5 text-xs font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white hover:bg-black/[0.09] dark:hover:bg-white/[0.14] cursor-pointer"
+                  >
+                    Inline Preview
+                  </button>
+                </div>
               </div>
             )}
 
@@ -1058,10 +1133,11 @@ export function AdminDashboardPage() {
       )}
 
       {/* Drag & Drop Website Page CMS */}
-      {effectiveTab === 'cms' && canManagePages && (
+      {effectiveTab === 'cms' && (canManagePages || canManageMenu) && (
         <CmsDragBuilder
           userId={user.id}
           canEdit={canManagePages}
+          canManageMenu={canManageMenu}
           onStatusBanner={setStatusBanner}
         />
       )}
