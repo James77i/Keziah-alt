@@ -1,150 +1,56 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowDown,
   ArrowUp,
+  ClipboardCopy,
   Copy,
   ExternalLink,
   Eye,
   EyeOff,
-  FileText,
   GripVertical,
+  LayoutGrid,
   LayoutTemplate,
-  MousePointerClick,
+  Layers,
+  Maximize2,
+  Minimize2,
+  Monitor,
   Plus,
-  Quote,
+  Redo2,
   RotateCcw,
   Save,
-  Sparkles,
+  Search,
+  Smartphone,
+  Tablet,
   Trash2,
-  Type
+  Undo2
 } from 'lucide-react';
 import {
-  CMS_IMAGE_PRESETS,
   CMS_PAGE_LIST,
-  CMS_ROUTE_OPTIONS,
   fetchAllCmsPagesAdmin,
   getDefaultCmsPage,
   saveCmsPage,
   type CmsBlock,
-  type CmsBlockType,
+  type CmsBlockStyle,
   type CmsPageDocument,
-  type CmsPageSlug
+  type CmsPageSlug,
+  type CmsSectionTemplate
 } from '../lib/cms';
 import { CmsBlockRenderer } from './CmsPageRenderer';
+import { CmsInspectorPanel } from './cms/CmsInspectorPanel';
+import { CmsNavigatorPanel } from './cms/CmsNavigatorPanel';
+import { CmsTemplatesModal } from './cms/CmsTemplatesModal';
+import {
+  CMS_WIDGET_CATALOG,
+  createBlockFromTemplate,
+  getBlockLabel,
+  type EditableCmsBlockType
+} from './cms/cmsWidgets';
 
-const BLOCK_PALETTE: Array<{
-  type: Exclude<CmsBlockType, 'builtin_module'>;
-  label: string;
-  description: string;
-  icon: React.ComponentType<{ className?: string }>;
-}> = [
-  {
-    type: 'hero',
-    label: 'Page Hero',
-    description: 'Eyebrow, large serif title, italic subtitle, optional CTAs',
-    icon: Type
-  },
-  {
-    type: 'split_feature',
-    label: 'Split Feature',
-    description: 'Book cover or monogram alongside editorial story copy',
-    icon: LayoutTemplate
-  },
-  {
-    type: 'quote',
-    label: 'Editorial Quote',
-    description: 'Highlighted blockquote with attribution and reflection note',
-    icon: Quote
-  },
-  {
-    type: 'story_card',
-    label: 'Story Prose Card',
-    description: 'Clean narrative card supporting multi-paragraph copy',
-    icon: FileText
-  },
-  {
-    type: 'callout_banner',
-    label: 'Announcement Banner',
-    description: 'Gold-tinted banner for launches, events, or promotions',
-    icon: Sparkles
-  },
-  {
-    type: 'cta_row',
-    label: 'Action Buttons',
-    description: 'Centered primary and secondary navigation buttons',
-    icon: MousePointerClick
-  }
-];
+type DeviceMode = 'desktop' | 'tablet' | 'mobile';
+type LeftDockMode = 'widgets' | 'inspector';
 
-function createBlockFromTemplate(type: Exclude<CmsBlockType, 'builtin_module'>): CmsBlock {
-  const id = `${type}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
-  switch (type) {
-    case 'hero':
-      return {
-        id,
-        type,
-        visible: true,
-        align: 'center',
-        eyebrow: 'Featured Collection',
-        title: 'New Heading',
-        subtitle: 'Add a short italic line that sets the tone for this page.'
-      };
-    case 'split_feature':
-      return {
-        id,
-        type,
-        visible: true,
-        eyebrow: 'Spotlight',
-        title: 'Behind the Next Story',
-        imageUrl: '/crimson-trails-cover.png',
-        imageAlt: 'Book cover spotlight',
-        body: 'Share an editorial note, behind-the-scenes reflection, or reading guide here.\n\nSeparate paragraphs with a blank line.',
-        ctaLabel: 'Explore the Book',
-        ctaHref: '/books/crimson-trails'
-      };
-    case 'quote':
-      return {
-        id,
-        type,
-        visible: true,
-        eyebrow: 'Author Reflection',
-        quote: 'Silence holds the stories waiting patiently for ink.',
-        attribution: 'M.L.'
-      };
-    case 'callout_banner':
-      return {
-        id,
-        type,
-        visible: true,
-        eyebrow: 'Announcement',
-        title: 'New Chapter Release',
-        subtitle: 'Sign in with a Reader Account or unlock the full edition with Paystack.',
-        ctaLabel: 'Open Library',
-        ctaHref: '/library'
-      };
-    case 'cta_row':
-      return {
-        id,
-        type,
-        visible: true,
-        ctaLabel: 'Explore the Library',
-        ctaHref: '/library',
-        secondaryLabel: 'Meet the Author',
-        secondaryHref: '/author'
-      };
-    default:
-      return {
-        id,
-        type: 'story_card',
-        visible: true,
-        align: 'center',
-        eyebrow: 'Author Note',
-        title: 'A Note to Readers',
-        body: 'Write paragraphs for this page. Blank lines automatically create clean spacing.'
-      };
-  }
-}
+const WIDGET_CATEGORIES = ['All', 'Basic', 'Editorial', 'Interactive'] as const;
 
 export function CmsDragBuilder({
   userId,
@@ -167,16 +73,28 @@ export function CmsDragBuilder({
   const [needsSql, setNeedsSql] = useState(false);
   const [activeSlug, setActiveSlug] = useState<CmsPageSlug>('home');
   const [selectedBlockId, setSelectedBlockId] = useState<string>('home-hero-intro');
-  const [inspectorMode, setInspectorMode] = useState<'edit' | 'preview'>('edit');
+  const [leftDock, setLeftDock] = useState<LeftDockMode>('widgets');
+  const [widgetSearch, setWidgetSearch] = useState('');
+  const [widgetCategory, setWidgetCategory] = useState<(typeof WIDGET_CATEGORIES)[number]>('All');
+  const [device, setDevice] = useState<DeviceMode>('desktop');
+  const [previewOnly, setPreviewOnly] = useState(false);
+  const [showNavigator, setShowNavigator] = useState(true);
+  const [showTemplates, setShowTemplates] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [dirtySlugs, setDirtySlugs] = useState<Set<CmsPageSlug>>(new Set());
+  const [copiedStyle, setCopiedStyle] = useState<CmsBlockStyle | null>(null);
+
+  // History stacks per page
+  const [undoStack, setUndoStack] = useState<CmsBlock[][]>([]);
+  const [redoStack, setRedoStack] = useState<CmsBlock[][]>([]);
 
   // Drag-and-drop state
   const [dragBlockIndex, setDragBlockIndex] = useState<number | null>(null);
-  const [dragPaletteType, setDragPaletteType] = useState<
-    Exclude<CmsBlockType, 'builtin_module'> | null
-  >(null);
+  const [dragPaletteType, setDragPaletteType] = useState<EditableCmsBlockType | null>(null);
   const [dropTargetIndex, setDropTargetIndex] = useState<number | null>(null);
+
+  const canvasScrollRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -197,112 +115,76 @@ export function CmsDragBuilder({
 
   const activeDoc = pages[activeSlug];
   const activeMeta = CMS_PAGE_LIST.find((p) => p.slug === activeSlug) || CMS_PAGE_LIST[0];
-  const selectedBlock =
-    activeDoc.blocks.find((b) => b.id === selectedBlockId) || activeDoc.blocks[0] || null;
+  const selectedBlock = activeDoc.blocks.find((b) => b.id === selectedBlockId) || null;
 
-  function markDirty(slug: CmsPageSlug) {
+  const filteredWidgets = useMemo(() => {
+    const q = widgetSearch.trim().toLowerCase();
+    return CMS_WIDGET_CATALOG.filter((w) => {
+      if (widgetCategory !== 'All' && w.category !== widgetCategory) return false;
+      if (!q) return true;
+      return (
+        w.label.toLowerCase().includes(q) ||
+        w.description.toLowerCase().includes(q) ||
+        w.category.toLowerCase().includes(q)
+      );
+    });
+  }, [widgetCategory, widgetSearch]);
+
+  const markDirty = useCallback((slug: CmsPageSlug) => {
     setDirtySlugs((prev) => {
       const next = new Set(prev);
       next.add(slug);
       return next;
     });
-  }
+  }, []);
 
-  function updateBlocks(updater: (blocks: CmsBlock[]) => CmsBlock[]) {
-    if (!canEdit) return;
+  const commitBlocks = useCallback(
+    (updater: (blocks: CmsBlock[]) => CmsBlock[]) => {
+      if (!canEdit) return;
+      setPages((prev) => {
+        const current = prev[activeSlug].blocks;
+        const nextBlocks = updater(current);
+        setUndoStack((u) => [...u.slice(-39), current]);
+        setRedoStack([]);
+        return {
+          ...prev,
+          [activeSlug]: {
+            ...prev[activeSlug],
+            blocks: nextBlocks
+          }
+        };
+      });
+      markDirty(activeSlug);
+    },
+    [activeSlug, canEdit, markDirty]
+  );
+
+  const handleUndo = useCallback(() => {
+    if (!canEdit || undoStack.length === 0) return;
+    const prevSnapshot = undoStack[undoStack.length - 1];
+    setUndoStack((u) => u.slice(0, -1));
+    setRedoStack((r) => [...r.slice(-39), activeDoc.blocks]);
     setPages((prev) => ({
       ...prev,
-      [activeSlug]: {
-        ...prev[activeSlug],
-        blocks: updater(prev[activeSlug].blocks)
-      }
+      [activeSlug]: { ...prev[activeSlug], blocks: prevSnapshot }
     }));
     markDirty(activeSlug);
-  }
+  }, [activeDoc.blocks, activeSlug, canEdit, markDirty, undoStack]);
 
-  function handleSelectPage(slug: CmsPageSlug) {
-    setActiveSlug(slug);
-    setSelectedBlockId(pages[slug].blocks[0]?.id || '');
-    setDropTargetIndex(null);
-    setDragBlockIndex(null);
-  }
-
-  function handleUpdateSelectedBlock(patch: Partial<CmsBlock>) {
-    if (!selectedBlock) return;
-    updateBlocks((blocks) =>
-      blocks.map((b) => (b.id === selectedBlock.id ? { ...b, ...patch } : b))
-    );
-  }
-
-  function handleAddBlock(
-    type: Exclude<CmsBlockType, 'builtin_module'>,
-    insertAt?: number
-  ) {
-    if (!canEdit) return;
-    const newBlock = createBlockFromTemplate(type);
-    updateBlocks((blocks) => {
-      const next = [...blocks];
-      if (typeof insertAt === 'number' && insertAt >= 0 && insertAt <= next.length) {
-        next.splice(insertAt, 0, newBlock);
-      } else {
-        next.push(newBlock);
-      }
-      return next;
-    });
-    setSelectedBlockId(newBlock.id);
-    setInspectorMode('edit');
-  }
-
-  function handleMoveBlock(fromIdx: number, toIdx: number) {
-    if (!canEdit || fromIdx === toIdx) return;
-    updateBlocks((blocks) => {
-      if (toIdx < 0 || toIdx >= blocks.length) return blocks;
-      const next = [...blocks];
-      const [moved] = next.splice(fromIdx, 1);
-      next.splice(toIdx, 0, moved);
-      return next;
-    });
-  }
-
-  function handleDuplicateBlock(block: CmsBlock, index: number) {
-    if (!canEdit || block.type === 'builtin_module') return;
-    const copy: CmsBlock = {
-      ...block,
-      id: `${block.type}-${Date.now().toString(36)}`
-    };
-    updateBlocks((blocks) => {
-      const next = [...blocks];
-      next.splice(index + 1, 0, copy);
-      return next;
-    });
-    setSelectedBlockId(copy.id);
-  }
-
-  function handleDeleteBlock(block: CmsBlock) {
-    if (!canEdit || block.type === 'builtin_module') return;
-    updateBlocks((blocks) => {
-      const next = blocks.filter((b) => b.id !== block.id);
-      if (selectedBlockId === block.id) {
-        setSelectedBlockId(next[0]?.id || '');
-      }
-      return next;
-    });
-  }
-
-  function handleResetPageDefault() {
-    if (!canEdit) return;
-    const def = getDefaultCmsPage(activeSlug);
-    setPages((prev) => ({ ...prev, [activeSlug]: def }));
-    setSelectedBlockId(def.blocks[0]?.id || '');
+  const handleRedo = useCallback(() => {
+    if (!canEdit || redoStack.length === 0) return;
+    const nextSnapshot = redoStack[redoStack.length - 1];
+    setRedoStack((r) => r.slice(0, -1));
+    setUndoStack((u) => [...u.slice(-39), activeDoc.blocks]);
+    setPages((prev) => ({
+      ...prev,
+      [activeSlug]: { ...prev[activeSlug], blocks: nextSnapshot }
+    }));
     markDirty(activeSlug);
-    onStatusBanner({
-      text: `Reset "${activeMeta.label}" layout to default draft. Click Save & Publish to apply.`,
-      isError: false
-    });
-  }
+  }, [activeDoc.blocks, activeSlug, canEdit, markDirty, redoStack]);
 
-  async function handleSaveActivePage() {
-    if (!canEdit) return;
+  const handleSaveActivePage = useCallback(async () => {
+    if (!canEdit || saving) return;
     setSaving(true);
     const result = await saveCmsPage(activeDoc, userId);
     setSaving(false);
@@ -321,10 +203,199 @@ export function CmsDragBuilder({
     } else {
       setNeedsSql(true);
       onStatusBanner({
-        text: `Saved "${activeMeta.label}" in browser preview. Run the updated SQL Fix under Readers & Access so all visitors receive CMS updates (${result.error || 'cms_pages table missing'}).`,
+        text: `Saved "${activeMeta.label}" in browser preview. Run the updated SQL script under Readers & Access so all visitors receive CMS updates (${result.error || 'cms_pages table missing'}).`,
         isError: false
       });
     }
+  }, [activeDoc, activeMeta.label, activeSlug, canEdit, onStatusBanner, saving, userId]);
+
+  // Keyboard shortcuts (Undo, Redo, Save, Esc)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isEditingField =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        void handleSaveActivePage();
+        return;
+      }
+      if (isEditingField) return;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && e.shiftKey) {
+        e.preventDefault();
+        handleRedo();
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        handleUndo();
+      } else if (e.key === 'Escape' && showTemplates) {
+        setShowTemplates(false);
+      } else if (e.key === 'Escape' && previewOnly) {
+        setPreviewOnly(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleRedo, handleSaveActivePage, handleUndo, previewOnly, showTemplates]);
+
+  function handleSelectPage(slug: CmsPageSlug) {
+    setActiveSlug(slug);
+    setSelectedBlockId(pages[slug].blocks[0]?.id || '');
+    setUndoStack([]);
+    setRedoStack([]);
+    setDropTargetIndex(null);
+    setDragBlockIndex(null);
+  }
+
+  function selectAndFocusBlock(blockId: string, openInspector = true) {
+    setSelectedBlockId(blockId);
+    if (openInspector) setLeftDock('inspector');
+    const el = document.getElementById(`cms-canvas-block-${blockId}`);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function handleUpdateBlock(blockId: string, patch: Partial<CmsBlock>) {
+    commitBlocks((blocks) =>
+      blocks.map((b) => (b.id === blockId ? { ...b, ...patch } : b))
+    );
+  }
+
+  function handleAddBlock(type: EditableCmsBlockType, insertAt?: number) {
+    if (!canEdit) return;
+    const newBlock = createBlockFromTemplate(type);
+    commitBlocks((blocks) => {
+      const next = [...blocks];
+      if (typeof insertAt === 'number' && insertAt >= 0 && insertAt <= next.length) {
+        next.splice(insertAt, 0, newBlock);
+      } else {
+        next.push(newBlock);
+      }
+      return next;
+    });
+    setSelectedBlockId(newBlock.id);
+    setLeftDock('inspector');
+    window.setTimeout(() => {
+      document.getElementById(`cms-canvas-block-${newBlock.id}`)?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center'
+      });
+    }, 60);
+  }
+
+  function handleInsertTemplate(tpl: CmsSectionTemplate) {
+    if (!canEdit) return;
+    const created: CmsBlock[] = tpl.blocks.map((raw, i) => ({
+      ...raw,
+      id: `${raw.type}-${Date.now().toString(36)}-${i}-${Math.random().toString(36).slice(2, 5)}`,
+      ...(raw.style ? { style: { ...raw.style } } : {}),
+      ...(raw.items
+        ? {
+            items: raw.items.map((it, j) => ({
+              ...it,
+              id: `item-${Date.now().toString(36)}-${i}-${j}`
+            }))
+          }
+        : {})
+    }));
+    commitBlocks((blocks) => [...blocks, ...created]);
+    if (created[0]) {
+      setSelectedBlockId(created[0].id);
+      setLeftDock('inspector');
+      onStatusBanner({
+        text: `Inserted "${tpl.name}" template into ${activeMeta.label}.`,
+        isError: false
+      });
+    }
+  }
+
+  function handleImportBlocks(blocks: CmsBlock[], title?: string) {
+    if (!canEdit) return;
+    commitBlocks(() => blocks);
+    if (title) {
+      setPages((prev) => ({
+        ...prev,
+        [activeSlug]: { ...prev[activeSlug], title, blocks }
+      }));
+    }
+    setSelectedBlockId(blocks[0]?.id || '');
+    onStatusBanner({
+      text: `Imported ${blocks.length} sections into ${activeMeta.label}. Click Save & Publish to go live.`,
+      isError: false
+    });
+  }
+
+  function handleMoveBlock(fromIdx: number, toIdx: number) {
+    if (!canEdit || fromIdx === toIdx) return;
+    commitBlocks((blocks) => {
+      if (toIdx < 0 || toIdx >= blocks.length) return blocks;
+      const next = [...blocks];
+      const [moved] = next.splice(fromIdx, 1);
+      next.splice(toIdx, 0, moved);
+      return next;
+    });
+  }
+
+  function handleDuplicateBlock(block: CmsBlock, index: number) {
+    if (!canEdit || block.type === 'builtin_module') return;
+    const copy: CmsBlock = {
+      ...block,
+      id: `${block.type}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+      ...(block.style ? { style: { ...block.style } } : {}),
+      ...(block.items ? { items: block.items.map((it, i) => ({ ...it, id: `${it.id}-c${i}` })) } : {})
+    };
+    commitBlocks((blocks) => {
+      const next = [...blocks];
+      next.splice(index + 1, 0, copy);
+      return next;
+    });
+    setSelectedBlockId(copy.id);
+  }
+
+  function handleDeleteBlock(block: CmsBlock) {
+    if (!canEdit || block.type === 'builtin_module') return;
+    commitBlocks((blocks) => {
+      const next = blocks.filter((b) => b.id !== block.id);
+      if (selectedBlockId === block.id) {
+        setSelectedBlockId(next[0]?.id || '');
+        if (!next[0]) setLeftDock('widgets');
+      }
+      return next;
+    });
+  }
+
+  function handleCopyStyle(block: CmsBlock) {
+    setCopiedStyle(block.style ? { ...block.style } : {});
+    onStatusBanner({
+      text: `Copied style from "${getBlockLabel(block)}". Select another section and click Paste Style.`,
+      isError: false
+    });
+  }
+
+  function handlePasteStyle(targetBlock: CmsBlock) {
+    if (!canEdit || !copiedStyle) return;
+    handleUpdateBlock(targetBlock.id, { style: { ...copiedStyle } });
+    onStatusBanner({
+      text: `Applied copied style to "${getBlockLabel(targetBlock)}".`,
+      isError: false
+    });
+  }
+
+  function handleResetPageDefault() {
+    if (!canEdit) return;
+    const def = getDefaultCmsPage(activeSlug);
+    setUndoStack((u) => [...u.slice(-39), activeDoc.blocks]);
+    setRedoStack([]);
+    setPages((prev) => ({ ...prev, [activeSlug]: def }));
+    setSelectedBlockId(def.blocks[0]?.id || '');
+    markDirty(activeSlug);
+    onStatusBanner({
+      text: `Reset "${activeMeta.label}" layout to default draft. Click Save & Publish to apply.`,
+      isError: false
+    });
   }
 
   function onDropAtIndex(targetIdx: number) {
@@ -340,649 +411,609 @@ export function CmsDragBuilder({
     setDropTargetIndex(null);
   }
 
-  return (
-    <div className="animate-enter-2 space-y-4">
-      {/* Page Selector & Publish Bar */}
-      <section className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-5 sm:p-6 space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
-            <p className="text-xs font-medium tracking-[0.18em] uppercase text-li-accent-strong">
-              Visual Website CMS
-            </p>
-            <h2 className="mt-1 font-serif text-2xl sm:text-3xl font-medium text-[#111111] dark:text-white">
-              Drag &amp; Drop Page Builder
-            </h2>
-            <p className="mt-1 text-xs text-[#6f6a62] dark:text-white/60">
-              Drag new blocks from the palette or reorder existing sections below, then save to update the live website.
-            </p>
-          </div>
+  const canvasMaxWidth =
+    device === 'mobile' ? 'max-w-[390px]' : device === 'tablet' ? 'max-w-[780px]' : 'max-w-full';
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              to={activeMeta.route}
-              className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white hover:bg-black/[0.09] dark:hover:bg-white/[0.14] transition-colors"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span>Preview Live</span>
-            </Link>
-            <button
-              type="button"
-              disabled={!canEdit}
-              onClick={handleResetPageDefault}
-              className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white hover:bg-black/[0.09] dark:hover:bg-white/[0.14] cursor-pointer disabled:opacity-50"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset Default</span>
-            </button>
-            <button
-              type="button"
-              disabled={!canEdit || saving}
-              onClick={() => void handleSaveActivePage()}
-              className="inline-flex items-center gap-2 rounded-full px-5 py-2 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-all cursor-pointer disabled:opacity-60"
-            >
-              <Save className="w-3.5 h-3.5" />
-              <span>
-                {saving
-                  ? 'Publishing…'
-                  : dirtySlugs.has(activeSlug)
-                    ? 'Save & Publish Changes'
-                    : 'Save & Publish Page'}
-              </span>
-            </button>
-          </div>
+  const shellClass = fullscreen
+    ? 'fixed inset-0 z-50 bg-li-canvas flex flex-col overflow-hidden p-2 sm:p-3 gap-2.5'
+    : 'animate-enter-2 space-y-3';
+
+  return (
+    <div className={shellClass}>
+      {/* ==================== TOP STUDIO BAR ==================== */}
+      <section className="rounded-xl bg-li-surface shadow-xs px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+        {/* Zone 1: Page Selector & Status */}
+        <div className="flex items-center gap-2 min-w-0">
+          <select
+            aria-label="Select page to edit"
+            value={activeSlug}
+            onChange={(e) => handleSelectPage(e.target.value as CmsPageSlug)}
+            className="rounded-lg px-3 py-1.5 text-xs font-semibold bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white focus:outline-none cursor-pointer"
+          >
+            {CMS_PAGE_LIST.map((page) => (
+              <option key={page.slug} value={page.slug} className="bg-white dark:bg-[#1a1a1a]">
+                {page.label} {dirtySlugs.has(page.slug) ? '•' : ''}
+              </option>
+            ))}
+          </select>
+
+          <Link
+            to={activeMeta.route}
+            title={`Open ${activeMeta.route}`}
+            className="hidden sm:inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-medium text-[#5c564e] dark:text-white/65 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] whitespace-nowrap shrink-0"
+          >
+            <ExternalLink className="w-3.5 h-3.5" />
+            <span>View Live</span>
+          </Link>
+
+          {dirtySlugs.has(activeSlug) && (
+            <span className="text-[11px] font-medium text-li-accent-strong whitespace-nowrap shrink-0">
+              Unsaved changes
+            </span>
+          )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Website pages">
-          {CMS_PAGE_LIST.map((page) => {
-            const active = activeSlug === page.slug;
-            const dirty = dirtySlugs.has(page.slug);
+        {/* Zone 2: Responsive Device Switcher */}
+        <div className="inline-flex items-center gap-0.5 p-1 rounded-lg bg-black/[0.05] dark:bg-white/[0.07] shrink-0">
+          {(
+            [
+              { id: 'desktop', icon: Monitor, label: 'Desktop preview' },
+              { id: 'tablet', icon: Tablet, label: 'Tablet preview (768px)' },
+              { id: 'mobile', icon: Smartphone, label: 'Mobile preview (390px)' }
+            ] as const
+          ).map((d) => {
+            const Icon = d.icon;
+            const active = device === d.id;
             return (
               <button
-                key={page.slug}
+                key={d.id}
                 type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => handleSelectPage(page.slug)}
-                className={`inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-medium transition-all cursor-pointer ${
+                onClick={() => setDevice(d.id)}
+                aria-label={d.label}
+                title={d.label}
+                className={`p-1.5 rounded-md cursor-pointer transition-colors ${
                   active
-                    ? 'bg-li-accent text-li-accent-fg shadow-xs'
-                    : 'bg-black/[0.045] dark:bg-white/[0.07] text-[#5c564e] dark:text-white/70 hover:text-[#111111] dark:hover:text-white'
+                    ? 'bg-white dark:bg-[#242424] text-li-accent-strong shadow-xs'
+                    : 'text-[#6f6a62] dark:text-white/60 hover:text-[#111111] dark:hover:text-white'
                 }`}
               >
-                <span>{page.label}</span>
-                {dirty && (
-                  <span
-                    aria-label="Unsaved changes"
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      active ? 'bg-li-accent-fg' : 'bg-li-accent-strong'
-                    }`}
-                  />
-                )}
+                <Icon className="w-3.5 h-3.5" />
               </button>
             );
           })}
         </div>
 
-        {needsSql && (
-          <p className="rounded-lg bg-li-accent/12 px-4 py-2.5 text-xs text-[#44403c] dark:text-white/80">
-            Heads up: <span className="font-mono">cms_pages</span> is not migrated in Supabase yet. Edits work immediately in your browser preview; run the updated SQL block under Readers &amp; Access to sync CMS edits globally for every visitor.
-          </p>
-        )}
+        {/* Zone 3: History, Tools & Publish */}
+        <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+          <button
+            type="button"
+            disabled={!canEdit || undoStack.length === 0}
+            onClick={handleUndo}
+            aria-label="Undo"
+            title="Undo (Ctrl/Cmd+Z)"
+            className="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-black/[0.045] dark:bg-white/[0.07] text-[#111111] dark:text-white hover:bg-black/[0.08] dark:hover:bg-white/[0.12] disabled:opacity-35 cursor-pointer"
+          >
+            <Undo2 className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            disabled={!canEdit || redoStack.length === 0}
+            onClick={handleRedo}
+            aria-label="Redo"
+            title="Redo (Ctrl/Cmd+Shift+Z)"
+            className="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-black/[0.045] dark:bg-white/[0.07] text-[#111111] dark:text-white hover:bg-black/[0.08] dark:hover:bg-white/[0.12] disabled:opacity-35 cursor-pointer"
+          >
+            <Redo2 className="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowTemplates(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium bg-black/[0.045] dark:bg-white/[0.07] text-[#111111] dark:text-white hover:bg-black/[0.09] dark:hover:bg-white/[0.14] cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <LayoutTemplate className="w-3.5 h-3.5 text-li-accent-strong" />
+            <span className="hidden md:inline">Templates</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowNavigator((v) => !v)}
+            aria-label="Toggle Navigator layers"
+            title="Navigator layers"
+            className={`w-8 h-8 rounded-lg inline-flex items-center justify-center cursor-pointer transition-colors ${
+              showNavigator && !previewOnly
+                ? 'bg-li-accent/18 text-li-accent-strong'
+                : 'bg-black/[0.045] dark:bg-white/[0.07] text-[#111111] dark:text-white'
+            }`}
+          >
+            <Layers className="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setPreviewOnly((p) => !p)}
+            aria-label={previewOnly ? 'Exit preview' : 'Preview mode'}
+            title={previewOnly ? 'Exit preview' : 'Preview mode'}
+            className={`w-8 h-8 rounded-lg inline-flex items-center justify-center cursor-pointer transition-colors ${
+              previewOnly
+                ? 'bg-li-accent text-li-accent-fg'
+                : 'bg-black/[0.045] dark:bg-white/[0.07] text-[#111111] dark:text-white'
+            }`}
+          >
+            <Eye className="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setFullscreen((f) => !f)}
+            aria-label={fullscreen ? 'Exit fullscreen' : 'Fullscreen studio'}
+            title={fullscreen ? 'Exit fullscreen' : 'Fullscreen studio'}
+            className="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-black/[0.045] dark:bg-white/[0.07] text-[#111111] dark:text-white hover:bg-black/[0.09] dark:hover:bg-white/[0.14] cursor-pointer"
+          >
+            {fullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+          </button>
+
+          <button
+            type="button"
+            disabled={!canEdit}
+            onClick={handleResetPageDefault}
+            aria-label="Reset page to default"
+            title="Reset page to default"
+            className="w-8 h-8 rounded-lg inline-flex items-center justify-center bg-black/[0.045] dark:bg-white/[0.07] text-[#5c564e] dark:text-white/70 hover:text-[#111111] dark:hover:text-white cursor-pointer disabled:opacity-35"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            type="button"
+            disabled={!canEdit || saving}
+            onClick={() => void handleSaveActivePage()}
+            className="inline-flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-all cursor-pointer disabled:opacity-55 whitespace-nowrap shrink-0"
+          >
+            <Save className="w-3.5 h-3.5" />
+            <span>{saving ? 'Publishing…' : 'Publish'}</span>
+          </button>
+        </div>
       </section>
 
+      {needsSql && (
+        <p className="rounded-lg bg-li-accent/12 px-4 py-2 text-xs text-[#44403c] dark:text-white/80 shrink-0">
+          Edits save immediately in your browser preview. Run the updated SQL block under Readers &amp; Access to publish globally via Supabase <span className="font-mono">cms_pages</span>.
+        </p>
+      )}
+
       {loading ? (
-        <div className="rounded-xl bg-li-surface p-10 text-center text-sm text-[#6f6a62] dark:text-white/60">
-          Loading page blocks…
+        <div className="rounded-xl bg-li-surface p-12 text-center text-sm text-[#6f6a62] dark:text-white/60">
+          Loading visual page studio…
         </div>
       ) : (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-          {/* Left: Drag Block Palette */}
-          <aside className="xl:col-span-3 rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-5 space-y-3">
-            <div>
-              <h3 className="font-serif text-xl font-medium text-[#111111] dark:text-white">
-                Add Section
-              </h3>
-              <p className="mt-0.5 text-[11px] text-[#6f6a62] dark:text-white/55">
-                Drag into the canvas or tap + to append.
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              {BLOCK_PALETTE.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <div
-                    key={item.type}
-                    draggable={canEdit}
-                    onDragStart={(e) => {
-                      setDragPaletteType(item.type);
-                      setDragBlockIndex(null);
-                      e.dataTransfer.effectAllowed = 'copy';
-                      e.dataTransfer.setData('text/plain', item.type);
-                    }}
-                    onDragEnd={() => {
-                      setDragPaletteType(null);
-                      setDropTargetIndex(null);
-                    }}
-                    className="group rounded-lg bg-black/[0.035] dark:bg-white/[0.055] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] p-3 flex items-start gap-2.5 transition-colors cursor-grab active:cursor-grabbing"
+        <div
+          className={`flex flex-col xl:flex-row gap-3 items-stretch ${
+            fullscreen ? 'flex-1 min-h-0 overflow-hidden' : 'min-h-[700px]'
+          }`}
+        >
+          {/* ==================== LEFT DOCK: WIDGETS / INSPECTOR ==================== */}
+          {!previewOnly && (
+            <aside className="w-full xl:w-[320px] shrink-0 rounded-xl bg-li-surface shadow-xs flex flex-col max-h-[calc(100vh-140px)] overflow-hidden">
+              {/* Dock Header */}
+              <div className="px-3.5 py-2.5 bg-black/[0.025] dark:bg-white/[0.03] flex items-center justify-between gap-2 shrink-0">
+                <span className="text-xs font-semibold text-[#111111] dark:text-white truncate">
+                  {leftDock === 'inspector' && selectedBlock
+                    ? `Edit ${getBlockLabel(selectedBlock)}`
+                    : 'Widgets Library'}
+                </span>
+                <div className="inline-flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setLeftDock('widgets')}
+                    aria-label="Open widgets library"
+                    title="Widgets library"
+                    className={`px-2 py-1 rounded-md text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer ${
+                      leftDock === 'widgets'
+                        ? 'bg-li-accent text-li-accent-fg'
+                        : 'bg-black/[0.05] dark:bg-white/[0.08] text-[#5c564e] dark:text-white/70'
+                    }`}
                   >
-                    <div className="w-8 h-8 rounded-md bg-li-accent/15 text-li-accent-strong flex items-center justify-center shrink-0 mt-0.5">
-                      <Icon className="w-4 h-4" />
+                    <LayoutGrid className="w-3 h-3" />
+                    <span>Widgets</span>
+                  </button>
+                  {selectedBlock && leftDock === 'widgets' && (
+                    <button
+                      type="button"
+                      onClick={() => setLeftDock('inspector')}
+                      className="px-2 py-1 rounded-md text-[11px] font-medium bg-black/[0.05] dark:bg-white/[0.08] text-li-accent-strong cursor-pointer"
+                    >
+                      Edit
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Dock Body */}
+              <div className="flex-1 overflow-y-auto p-3.5">
+                {leftDock === 'widgets' ? (
+                  <div className="space-y-3">
+                    <label className="relative block">
+                      <span className="sr-only">Search widgets</span>
+                      <Search className="w-3.5 h-3.5 text-[#8e887f] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="search"
+                        value={widgetSearch}
+                        onChange={(e) => setWidgetSearch(e.target.value)}
+                        placeholder="Search 19 widgets…"
+                        className="w-full pl-8 pr-3 py-2 rounded-lg text-xs bg-black/[0.045] dark:bg-white/[0.07] text-[#111111] dark:text-white placeholder:text-[#8e887f] focus:outline-none"
+                      />
+                    </label>
+
+                    <div className="flex flex-wrap gap-1">
+                      {WIDGET_CATEGORIES.map((cat) => (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => setWidgetCategory(cat)}
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-medium cursor-pointer transition-colors ${
+                            widgetCategory === cat
+                              ? 'bg-li-accent text-li-accent-fg'
+                              : 'bg-black/[0.04] dark:bg-white/[0.06] text-[#6f6a62] dark:text-white/65'
+                          }`}
+                        >
+                          {cat}
+                        </button>
+                      ))}
                     </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-semibold text-[#111111] dark:text-white">
-                        {item.label}
-                      </p>
-                      <p className="text-[11px] leading-snug text-[#6f6a62] dark:text-white/55">
-                        {item.description}
-                      </p>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      {filteredWidgets.map((item) => {
+                        const Icon = item.icon;
+                        return (
+                          <button
+                            key={item.type}
+                            type="button"
+                            draggable={canEdit}
+                            disabled={!canEdit}
+                            onDragStart={(e) => {
+                              setDragPaletteType(item.type);
+                              setDragBlockIndex(null);
+                              e.dataTransfer.effectAllowed = 'copy';
+                              e.dataTransfer.setData('text/plain', item.type);
+                            }}
+                            onDragEnd={() => {
+                              setDragPaletteType(null);
+                              setDropTargetIndex(null);
+                            }}
+                            onClick={() => handleAddBlock(item.type)}
+                            title={`${item.description} — click to append or drag onto canvas`}
+                            className="rounded-xl p-3 bg-black/[0.03] dark:bg-white/[0.05] hover:bg-li-accent/14 hover:text-li-accent-strong flex flex-col items-center justify-center gap-1.5 text-center transition-colors cursor-grab active:cursor-grabbing disabled:opacity-45"
+                          >
+                            <Icon className="w-4 h-4 text-li-accent-strong" />
+                            <span className="text-[11px] font-medium text-[#111111] dark:text-white leading-tight">
+                              {item.label}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowTemplates(true)}
+                      className="w-full rounded-xl p-3 bg-li-accent/12 hover:bg-li-accent/20 text-li-accent-strong text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                    >
+                      <LayoutTemplate className="w-3.5 h-3.5" />
+                      <span>Browse Pre-Built Templates</span>
+                    </button>
+                  </div>
+                ) : selectedBlock ? (
+                  <CmsInspectorPanel
+                    block={selectedBlock}
+                    canEdit={canEdit}
+                    copiedStyle={copiedStyle}
+                    onUpdate={(patch) => handleUpdateBlock(selectedBlock.id, patch)}
+                    onCopyStyle={() => handleCopyStyle(selectedBlock)}
+                    onPasteStyle={() => handlePasteStyle(selectedBlock)}
+                    onUploadStatus={onStatusBanner}
+                  />
+                ) : (
+                  <p className="text-xs text-center text-[#6f6a62] dark:text-white/55 py-10">
+                    Click any section on the live canvas to edit its Content, Style, and Advanced settings.
+                  </p>
+                )}
+              </div>
+            </aside>
+          )}
+
+          {/* ==================== CENTER: LIVE WYSIWYG CANVAS ==================== */}
+          <main
+            ref={canvasScrollRef}
+            className="flex-1 min-w-0 rounded-xl bg-black/[0.035] dark:bg-[#090909] p-3 sm:p-6 overflow-y-auto max-h-[calc(100vh-140px)] flex flex-col items-center"
+          >
+            <div
+              className={`w-full ${canvasMaxWidth} transition-all duration-200 rounded-2xl bg-li-canvas shadow-lg p-4 sm:p-8 space-y-5 min-h-[540px]`}
+            >
+              {/* Subtle Device Frame Header */}
+              <div className="flex items-center justify-between text-[11px] text-[#6f6a62] dark:text-white/45 pb-1">
+                <span>
+                  {activeMeta.label} ·{' '}
+                  <span className="font-mono">{activeMeta.route}</span>
+                </span>
+                <span className="capitalize">
+                  {device} view
+                  {!previewOnly ? ' · Double-click text to edit inline' : ''}
+                </span>
+              </div>
+
+              {activeDoc.blocks.length === 0 ? (
+                <div className="rounded-2xl bg-li-surface p-12 text-center space-y-4">
+                  <p className="font-serif text-2xl text-[#111111] dark:text-white">
+                    Start building {activeMeta.label}
+                  </p>
+                  <p className="text-xs text-[#6f6a62] dark:text-white/60 max-w-sm mx-auto">
+                    Drag widgets from the left panel or insert a ready-made Luminous Ink section template.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={!canEdit}
+                    onClick={() => setShowTemplates(true)}
+                    className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold bg-li-accent text-li-accent-fg cursor-pointer"
+                  >
+                    <LayoutTemplate className="w-3.5 h-3.5" />
+                    <span>Open Templates</span>
+                  </button>
+                </div>
+              ) : (
+                activeDoc.blocks.map((block, index) => {
+                  const isSelected = !previewOnly && selectedBlock?.id === block.id;
+                  const isBuiltin = block.type === 'builtin_module';
+                  const showDropBefore = !previewOnly && dropTargetIndex === index;
+                  const hiddenOnDevice =
+                    (device === 'desktop' && block.style?.hideDesktop) ||
+                    (device === 'tablet' && block.style?.hideTablet) ||
+                    (device === 'mobile' && block.style?.hideMobile);
+
+                  if (previewOnly && (!block.visible || hiddenOnDevice)) {
+                    return null;
+                  }
+
+                  return (
+                    <div key={block.id} id={`cms-canvas-block-${block.id}`}>
+                      {showDropBefore && (
+                        <div className="h-1.5 rounded-full bg-li-accent mb-3 transition-all" />
+                      )}
+
+                      <div
+                        draggable={canEdit && !previewOnly}
+                        onDragStart={(e) => {
+                          if (previewOnly) return;
+                          setDragBlockIndex(index);
+                          setDragPaletteType(null);
+                          e.dataTransfer.effectAllowed = 'move';
+                          e.dataTransfer.setData('text/plain', block.id);
+                        }}
+                        onDragOver={(e) => {
+                          if (previewOnly) return;
+                          e.preventDefault();
+                          setDropTargetIndex(index);
+                        }}
+                        onDrop={(e) => {
+                          if (previewOnly) return;
+                          e.preventDefault();
+                          onDropAtIndex(index);
+                        }}
+                        onDragEnd={() => {
+                          setDragBlockIndex(null);
+                          setDropTargetIndex(null);
+                        }}
+                        onClick={() => {
+                          if (!previewOnly) selectAndFocusBlock(block.id, true);
+                        }}
+                        className={`group relative rounded-2xl transition-all ${
+                          previewOnly
+                            ? ''
+                            : isSelected
+                              ? 'ring-2 ring-li-accent ring-offset-2 ring-offset-li-canvas'
+                              : 'hover:ring-2 hover:ring-li-accent/45 hover:ring-offset-2 hover:ring-offset-li-canvas cursor-pointer'
+                        } ${!block.visible || hiddenOnDevice ? 'opacity-45' : ''}`}
+                      >
+                        {/* Elementor Floating Handle Toolbar */}
+                        {!previewOnly && (
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            className={`absolute -top-3.5 left-3 z-20 inline-flex items-center gap-0.5 rounded-lg px-1.5 py-1 bg-[#111111] text-white shadow-lg transition-opacity ${
+                              isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                            }`}
+                          >
+                            <span className="p-0.5 text-[#dfb777] cursor-grab" aria-hidden="true">
+                              <GripVertical className="w-3 h-3" />
+                            </span>
+                            <span className="text-[10px] font-medium px-1 whitespace-nowrap">
+                              {getBlockLabel(block)}
+                              {hiddenOnDevice ? ` (hidden ${device})` : !block.visible ? ' (hidden)' : ''}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={!canEdit || index === 0}
+                              onClick={() => handleMoveBlock(index, index - 1)}
+                              aria-label="Move up"
+                              className="p-1 rounded hover:bg-white/15 disabled:opacity-30 cursor-pointer"
+                            >
+                              <ArrowUp className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={!canEdit || index === activeDoc.blocks.length - 1}
+                              onClick={() => handleMoveBlock(index, index + 1)}
+                              aria-label="Move down"
+                              className="p-1 rounded hover:bg-white/15 disabled:opacity-30 cursor-pointer"
+                            >
+                              <ArrowDown className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleCopyStyle(block)}
+                              aria-label="Copy style"
+                              title="Copy style"
+                              className="p-1 rounded hover:bg-white/15 cursor-pointer"
+                            >
+                              <ClipboardCopy className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={!canEdit}
+                              onClick={() =>
+                                handleUpdateBlock(block.id, { visible: !block.visible })
+                              }
+                              aria-label={block.visible ? 'Hide section' : 'Show section'}
+                              className="p-1 rounded hover:bg-white/15 cursor-pointer"
+                            >
+                              {block.visible ? (
+                                <Eye className="w-3 h-3" />
+                              ) : (
+                                <EyeOff className="w-3 h-3" />
+                              )}
+                            </button>
+                            {!isBuiltin && (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={!canEdit}
+                                  onClick={() => handleDuplicateBlock(block, index)}
+                                  aria-label="Duplicate section"
+                                  className="p-1 rounded hover:bg-white/15 cursor-pointer"
+                                >
+                                  <Copy className="w-3 h-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={!canEdit}
+                                  onClick={() => handleDeleteBlock(block)}
+                                  aria-label="Delete section"
+                                  className="p-1 rounded text-[#fca5a5] hover:bg-red-500/25 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Live Block Output */}
+                        {isBuiltin ? (
+                          <div className="rounded-xl bg-li-surface p-6 text-center space-y-1.5 shadow-xs">
+                            <p className="text-[10px] font-semibold tracking-[0.16em] uppercase text-li-accent-strong">
+                              Live Interactive Site Module
+                            </p>
+                            <p className="font-serif text-xl sm:text-2xl font-medium text-[#111111] dark:text-white">
+                              {block.title}
+                            </p>
+                            {block.quote && (
+                              <p className="font-serif italic text-sm text-[#5c564e] dark:text-white/70 max-w-lg mx-auto">
+                                “{block.quote}”
+                              </p>
+                            )}
+                            {block.subtitle && (
+                              <p className="text-xs text-[#6f6a62] dark:text-white/55">
+                                {block.subtitle}
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <CmsBlockRenderer
+                            block={previewOnly ? block : { ...block, visible: true }}
+                            editorMode={!previewOnly}
+                            compact={device === 'mobile'}
+                            onInlineChange={(patch) => handleUpdateBlock(block.id, patch)}
+                          />
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+
+              {/* Bottom Drop Zone & Quick Add Strip */}
+              {!previewOnly && (
+                <div
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDropTargetIndex(activeDoc.blocks.length);
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    onDropAtIndex(activeDoc.blocks.length);
+                  }}
+                  className={`rounded-2xl p-5 text-center space-y-3 transition-all ${
+                    dropTargetIndex === activeDoc.blocks.length
+                      ? 'bg-li-accent/18 ring-2 ring-li-accent'
+                      : 'bg-black/[0.03] dark:bg-white/[0.04]'
+                  }`}
+                >
+                  <p className="text-xs text-[#6f6a62] dark:text-white/55">
+                    Drop any widget here or click to add a new section to {activeMeta.label}
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    {(
+                      [
+                        { type: 'heading', label: '+ Heading' },
+                        { type: 'columns', label: '+ 2-Col Grid' },
+                        { type: 'split_feature', label: '+ Split Feature' },
+                        { type: 'accordion', label: '+ FAQ' }
+                      ] as const
+                    ).map((q) => (
+                      <button
+                        key={q.type}
+                        type="button"
+                        disabled={!canEdit}
+                        onClick={() => handleAddBlock(q.type)}
+                        className="rounded-lg px-3 py-1.5 text-xs font-medium bg-li-surface text-[#111111] dark:text-white hover:text-li-accent-strong shadow-xs cursor-pointer disabled:opacity-40"
+                      >
+                        {q.label}
+                      </button>
+                    ))}
                     <button
                       type="button"
                       disabled={!canEdit}
-                      onClick={() => handleAddBlock(item.type)}
-                      aria-label={`Add ${item.label}`}
-                      className="w-7 h-7 rounded-full inline-flex items-center justify-center bg-li-accent/15 text-li-accent-strong hover:bg-li-accent hover:text-li-accent-fg cursor-pointer shrink-0 transition-colors"
+                      onClick={() => setShowTemplates(true)}
+                      className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold bg-li-accent text-li-accent-fg cursor-pointer disabled:opacity-40"
                     >
                       <Plus className="w-3.5 h-3.5" />
+                      <span>Templates</span>
                     </button>
                   </div>
-                );
-              })}
-            </div>
-          </aside>
-
-          {/* Center: Sortable Page Canvas */}
-          <section className="xl:col-span-5 rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-5 space-y-3 min-w-0">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h3 className="font-serif text-xl font-medium text-[#111111] dark:text-white">
-                  {activeMeta.label} Layout
-                </h3>
-                <p className="text-[11px] text-[#6f6a62] dark:text-white/55">
-                  {activeDoc.blocks.length} sections · Route{' '}
-                  <span className="font-mono">{activeMeta.route}</span>
-                </p>
-              </div>
-              <span className="text-[11px] font-medium text-li-accent-strong">
-                Drag to reorder
-              </span>
-            </div>
-
-            <div className="space-y-2">
-              {activeDoc.blocks.map((block, index) => {
-                const isSelected = selectedBlock?.id === block.id;
-                const isBuiltin = block.type === 'builtin_module';
-                const showDropBefore = dropTargetIndex === index;
-
-                return (
-                  <div key={block.id}>
-                    {showDropBefore && (
-                      <div className="h-1.5 rounded-full bg-li-accent mb-2 transition-all" />
-                    )}
-                    <div
-                      draggable={canEdit}
-                      onDragStart={(e) => {
-                        setDragBlockIndex(index);
-                        setDragPaletteType(null);
-                        e.dataTransfer.effectAllowed = 'move';
-                        e.dataTransfer.setData('text/plain', block.id);
-                      }}
-                      onDragOver={(e) => {
-                        e.preventDefault();
-                        setDropTargetIndex(index);
-                      }}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        onDropAtIndex(index);
-                      }}
-                      onDragEnd={() => {
-                        setDragBlockIndex(null);
-                        setDropTargetIndex(null);
-                      }}
-                      onClick={() => setSelectedBlockId(block.id)}
-                      className={`rounded-xl p-3.5 transition-all cursor-pointer ${
-                        isSelected
-                          ? 'bg-li-accent/14 ring-2 ring-li-accent/60'
-                          : 'bg-black/[0.035] dark:bg-white/[0.05] hover:bg-black/[0.06] dark:hover:bg-white/[0.08]'
-                      } ${!block.visible ? 'opacity-55' : ''}`}
-                    >
-                      <div className="flex items-start gap-2.5">
-                        <span
-                          aria-hidden="true"
-                          className="mt-1 text-[#8e887f] dark:text-white/40 cursor-grab active:cursor-grabbing shrink-0"
-                        >
-                          <GripVertical className="w-4 h-4" />
-                        </span>
-
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-li-accent-strong">
-                            <span>
-                              {block.type === 'builtin_module'
-                                ? 'Live Module'
-                                : block.type.replace('_', ' ')}
-                            </span>
-                            {!block.visible && <span>· Hidden</span>}
-                          </div>
-                          <p className="mt-0.5 text-sm font-medium text-[#111111] dark:text-white truncate">
-                            {block.title || block.quote || block.ctaLabel || 'Untitled section'}
-                          </p>
-                          {(block.subtitle || block.eyebrow || block.body) && (
-                            <p className="text-[11px] text-[#6f6a62] dark:text-white/55 truncate">
-                              {block.subtitle || block.body || block.eyebrow}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-
-                      <div
-                        className="mt-2.5 pt-2 flex items-center justify-end gap-1"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <button
-                          type="button"
-                          disabled={!canEdit || index === 0}
-                          onClick={() => handleMoveBlock(index, index - 1)}
-                          aria-label="Move section up"
-                          className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[#5c564e] dark:text-white/65 hover:bg-black/[0.08] dark:hover:bg-white/[0.12] disabled:opacity-30 cursor-pointer"
-                        >
-                          <ArrowUp className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={!canEdit || index === activeDoc.blocks.length - 1}
-                          onClick={() => handleMoveBlock(index, index + 1)}
-                          aria-label="Move section down"
-                          className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[#5c564e] dark:text-white/65 hover:bg-black/[0.08] dark:hover:bg-white/[0.12] disabled:opacity-30 cursor-pointer"
-                        >
-                          <ArrowDown className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={!canEdit}
-                          onClick={() =>
-                            updateBlocks((blocks) =>
-                              blocks.map((b) =>
-                                b.id === block.id ? { ...b, visible: !b.visible } : b
-                              )
-                            )
-                          }
-                          aria-label={block.visible ? 'Hide section' : 'Show section'}
-                          title={block.visible ? 'Hide section' : 'Show section'}
-                          className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[#5c564e] dark:text-white/65 hover:bg-black/[0.08] dark:hover:bg-white/[0.12] cursor-pointer"
-                        >
-                          {block.visible ? (
-                            <Eye className="w-3.5 h-3.5" />
-                          ) : (
-                            <EyeOff className="w-3.5 h-3.5" />
-                          )}
-                        </button>
-                        {!isBuiltin && (
-                          <>
-                            <button
-                              type="button"
-                              disabled={!canEdit}
-                              onClick={() => handleDuplicateBlock(block, index)}
-                              aria-label="Duplicate section"
-                              className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[#5c564e] dark:text-white/65 hover:bg-black/[0.08] dark:hover:bg-white/[0.12] cursor-pointer"
-                            >
-                              <Copy className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={!canEdit}
-                              onClick={() => handleDeleteBlock(block)}
-                              aria-label="Remove section"
-                              className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[#9b3d35] dark:text-[#f0c1b9] hover:bg-red-500/12 cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-
-              {/* Bottom Drop Zone */}
-              <div
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setDropTargetIndex(activeDoc.blocks.length);
-                }}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  onDropAtIndex(activeDoc.blocks.length);
-                }}
-                className={`rounded-xl px-4 py-5 text-center text-xs transition-all ${
-                  dropTargetIndex === activeDoc.blocks.length
-                    ? 'bg-li-accent/18 text-li-accent-strong font-semibold'
-                    : 'bg-black/[0.025] dark:bg-white/[0.03] text-[#8e887f] dark:text-white/45'
-                }`}
-              >
-                Drop a block here to place at the bottom of {activeMeta.label}
-              </div>
-            </div>
-          </section>
-
-          {/* Right: Property Inspector / Live Visual Preview */}
-          <aside className="xl:col-span-4 rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-5 space-y-4 min-w-0">
-            <div className="flex items-center justify-between gap-2">
-              <div className="inline-flex items-center p-1 rounded-full bg-black/[0.05] dark:bg-white/[0.08]">
-                <button
-                  type="button"
-                  onClick={() => setInspectorMode('edit')}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-medium cursor-pointer transition-all ${
-                    inspectorMode === 'edit'
-                      ? 'bg-li-accent text-li-accent-fg shadow-xs'
-                      : 'text-[#6f6a62] dark:text-white/65'
-                  }`}
-                >
-                  Edit Properties
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setInspectorMode('preview')}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-medium cursor-pointer transition-all ${
-                    inspectorMode === 'preview'
-                      ? 'bg-li-accent text-li-accent-fg shadow-xs'
-                      : 'text-[#6f6a62] dark:text-white/65'
-                  }`}
-                >
-                  Live Preview
-                </button>
-              </div>
-            </div>
-
-            {inspectorMode === 'preview' ? (
-              <div className="rounded-xl bg-li-canvas/85 p-4 space-y-4 max-h-[640px] overflow-y-auto">
-                {activeDoc.blocks
-                  .filter((b) => b.visible)
-                  .map((b) =>
-                    b.type === 'builtin_module' ? (
-                      <div
-                        key={b.id}
-                        className="rounded-lg bg-li-surface p-4 text-center space-y-1"
-                      >
-                        <p className="text-[10px] font-semibold tracking-[0.16em] uppercase text-li-accent-strong">
-                          Live Interactive Module
-                        </p>
-                        <p className="font-serif text-lg text-[#111111] dark:text-white">
-                          {b.title}
-                        </p>
-                        {b.quote && (
-                          <p className="font-serif italic text-xs text-[#5c564e] dark:text-white/70">
-                            “{b.quote}”
-                          </p>
-                        )}
-                      </div>
-                    ) : (
-                      <CmsBlockRenderer key={b.id} block={b} compact />
-                    )
-                  )}
-              </div>
-            ) : !selectedBlock ? (
-              <p className="text-sm text-[#6f6a62] dark:text-white/60 py-8 text-center">
-                Select any section on the canvas to edit its text, links, or image.
-              </p>
-            ) : (
-              <div className="space-y-3.5">
-                {selectedBlock.type === 'builtin_module' && (
-                  <p className="rounded-lg bg-li-accent/12 px-3.5 py-2.5 text-xs text-[#44403c] dark:text-white/80">
-                    This is an interactive built-in module. You can drag to reposition it, hide it, or customize its text overrides below.
-                  </p>
-                )}
-
-                {selectedBlock.type !== 'builtin_module' && selectedBlock.type !== 'cta_row' && (
-                  <>
-                    <div>
-                      <label className="block text-[11px] font-medium text-[#5c564e] dark:text-white/70 mb-1">
-                        Eyebrow / Small Label
-                      </label>
-                      <input
-                        type="text"
-                        disabled={!canEdit}
-                        value={selectedBlock.eyebrow || ''}
-                        onChange={(e) => handleUpdateSelectedBlock({ eyebrow: e.target.value })}
-                        className="w-full rounded-lg px-3 py-2 text-xs bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none focus:ring-2 focus:ring-li-accent/40"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-medium text-[#5c564e] dark:text-white/70 mb-1">
-                        Heading / Title
-                      </label>
-                      <input
-                        type="text"
-                        disabled={!canEdit}
-                        value={selectedBlock.title || ''}
-                        onChange={(e) => handleUpdateSelectedBlock({ title: e.target.value })}
-                        className="w-full rounded-lg px-3 py-2 text-xs bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none focus:ring-2 focus:ring-li-accent/40"
-                      />
-                    </div>
-                  </>
-                )}
-
-                {selectedBlock.type === 'builtin_module' &&
-                  selectedBlock.moduleKey === 'shelf_books' && (
-                    <div>
-                      <label className="block text-[11px] font-medium text-[#5c564e] dark:text-white/70 mb-1">
-                        Section Heading
-                      </label>
-                      <input
-                        type="text"
-                        disabled={!canEdit}
-                        value={selectedBlock.title || ''}
-                        onChange={(e) => handleUpdateSelectedBlock({ title: e.target.value })}
-                        className="w-full rounded-lg px-3 py-2 text-xs bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none focus:ring-2 focus:ring-li-accent/40"
-                      />
-                    </div>
-                  )}
-
-                {(selectedBlock.type === 'hero' ||
-                  selectedBlock.type === 'split_feature' ||
-                  selectedBlock.type === 'story_card' ||
-                  selectedBlock.type === 'callout_banner') && (
-                  <div>
-                    <label className="block text-[11px] font-medium text-[#5c564e] dark:text-white/70 mb-1">
-                      Subtitle / Tagline
-                    </label>
-                    <input
-                      type="text"
-                      disabled={!canEdit}
-                      value={selectedBlock.subtitle || ''}
-                      onChange={(e) => handleUpdateSelectedBlock({ subtitle: e.target.value })}
-                      className="w-full rounded-lg px-3 py-2 text-xs bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none focus:ring-2 focus:ring-li-accent/40"
-                    />
-                  </div>
-                )}
-
-                {(selectedBlock.type === 'quote' ||
-                  (selectedBlock.type === 'builtin_module' &&
-                    selectedBlock.moduleKey === 'hero_reading')) && (
-                  <>
-                    <div>
-                      <label className="block text-[11px] font-medium text-[#5c564e] dark:text-white/70 mb-1">
-                        Quote Text
-                      </label>
-                      <textarea
-                        rows={3}
-                        disabled={!canEdit}
-                        value={selectedBlock.quote || ''}
-                        onChange={(e) => handleUpdateSelectedBlock({ quote: e.target.value })}
-                        className="w-full rounded-lg px-3 py-2 text-xs bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none focus:ring-2 focus:ring-li-accent/40 resize-y"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-medium text-[#5c564e] dark:text-white/70 mb-1">
-                        Attribution
-                      </label>
-                      <input
-                        type="text"
-                        disabled={!canEdit}
-                        value={selectedBlock.attribution || ''}
-                        onChange={(e) =>
-                          handleUpdateSelectedBlock({ attribution: e.target.value })
-                        }
-                        className="w-full rounded-lg px-3 py-2 text-xs bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none focus:ring-2 focus:ring-li-accent/40"
-                      />
-                    </div>
-                  </>
-                )}
-
-                {(selectedBlock.type === 'split_feature' ||
-                  selectedBlock.type === 'story_card' ||
-                  selectedBlock.type === 'quote') && (
-                  <div>
-                    <label className="block text-[11px] font-medium text-[#5c564e] dark:text-white/70 mb-1">
-                      Body Copy (blank line = new paragraph)
-                    </label>
-                    <textarea
-                      rows={5}
-                      disabled={!canEdit}
-                      value={selectedBlock.body || ''}
-                      onChange={(e) => handleUpdateSelectedBlock({ body: e.target.value })}
-                      className="w-full rounded-lg px-3 py-2 text-xs bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none focus:ring-2 focus:ring-li-accent/40 resize-y"
-                    />
-                  </div>
-                )}
-
-                {selectedBlock.type === 'split_feature' && (
-                  <div className="space-y-2">
-                    <label className="block text-[11px] font-medium text-[#5c564e] dark:text-white/70">
-                      Featured Image
-                    </label>
-                    <div className="flex flex-wrap gap-1.5">
-                      {CMS_IMAGE_PRESETS.map((img) => (
-                        <button
-                          key={img.url}
-                          type="button"
-                          disabled={!canEdit}
-                          onClick={() =>
-                            handleUpdateSelectedBlock({ imageUrl: img.url, imageAlt: img.label })
-                          }
-                          className={`rounded-full px-2.5 py-1 text-[11px] cursor-pointer transition-colors ${
-                            selectedBlock.imageUrl === img.url
-                              ? 'bg-li-accent text-li-accent-fg font-semibold'
-                              : 'bg-black/[0.05] dark:bg-white/[0.08] text-[#5c564e] dark:text-white/70'
-                          }`}
-                        >
-                          {img.label}
-                        </button>
-                      ))}
-                    </div>
-                    <input
-                      type="text"
-                      disabled={!canEdit}
-                      placeholder="/logo.png or https://..."
-                      value={selectedBlock.imageUrl || ''}
-                      onChange={(e) => handleUpdateSelectedBlock({ imageUrl: e.target.value })}
-                      className="w-full rounded-lg px-3 py-2 text-xs bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none"
-                    />
-                  </div>
-                )}
-
-                {(selectedBlock.type === 'hero' || selectedBlock.type === 'story_card') && (
-                  <div>
-                    <p className="text-[11px] font-medium text-[#5c564e] dark:text-white/70 mb-1.5">
-                      Alignment
-                    </p>
-                    <div className="inline-flex items-center p-1 rounded-full bg-black/[0.05] dark:bg-white/[0.08]">
-                      {(['left', 'center'] as const).map((align) => (
-                        <button
-                          key={align}
-                          type="button"
-                          disabled={!canEdit}
-                          onClick={() => handleUpdateSelectedBlock({ align })}
-                          className={`rounded-full px-3.5 py-1 text-xs capitalize cursor-pointer ${
-                            (selectedBlock.align || 'center') === align
-                              ? 'bg-li-accent text-li-accent-fg font-semibold'
-                              : 'text-[#6f6a62] dark:text-white/65'
-                          }`}
-                        >
-                          {align}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Primary Button / Link */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                  <div>
-                    <label className="block text-[11px] font-medium text-[#5c564e] dark:text-white/70 mb-1">
-                      Button / Link Label
-                    </label>
-                    <input
-                      type="text"
-                      disabled={!canEdit}
-                      value={selectedBlock.ctaLabel || ''}
-                      onChange={(e) => handleUpdateSelectedBlock({ ctaLabel: e.target.value })}
-                      placeholder="Optional"
-                      className="w-full rounded-lg px-3 py-2 text-xs bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-medium text-[#5c564e] dark:text-white/70 mb-1">
-                      Target Page
-                    </label>
-                    <select
-                      disabled={!canEdit}
-                      value={selectedBlock.ctaHref || '/library'}
-                      onChange={(e) => handleUpdateSelectedBlock({ ctaHref: e.target.value })}
-                      className="w-full rounded-lg px-3 py-2 text-xs bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none"
-                    >
-                      {CMS_ROUTE_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value} className="bg-white dark:bg-[#1a1a1a]">
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
                 </div>
+              )}
+            </div>
+          </main>
 
-                {(selectedBlock.type === 'hero' || selectedBlock.type === 'cta_row') && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="block text-[11px] font-medium text-[#5c564e] dark:text-white/70 mb-1">
-                        Secondary Label
-                      </label>
-                      <input
-                        type="text"
-                        disabled={!canEdit}
-                        value={selectedBlock.secondaryLabel || ''}
-                        onChange={(e) =>
-                          handleUpdateSelectedBlock({ secondaryLabel: e.target.value })
-                        }
-                        placeholder="Optional"
-                        className="w-full rounded-lg px-3 py-2 text-xs bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-medium text-[#5c564e] dark:text-white/70 mb-1">
-                        Secondary Target
-                      </label>
-                      <select
-                        disabled={!canEdit}
-                        value={selectedBlock.secondaryHref || '/dedication'}
-                        onChange={(e) =>
-                          handleUpdateSelectedBlock({ secondaryHref: e.target.value })
-                        }
-                        className="w-full rounded-lg px-3 py-2 text-xs bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none"
-                      >
-                        {CMS_ROUTE_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value} className="bg-white dark:bg-[#1a1a1a]">
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </aside>
+          {/* ==================== RIGHT PANEL: NAVIGATOR TREE ==================== */}
+          {!previewOnly && showNavigator && (
+            <CmsNavigatorPanel
+              blocks={activeDoc.blocks}
+              selectedBlockId={selectedBlock?.id || ''}
+              canEdit={canEdit}
+              onSelect={(id) => selectAndFocusBlock(id, true)}
+              onMove={handleMoveBlock}
+              onToggleVisible={(id) =>
+                commitBlocks((blocks) =>
+                  blocks.map((b) => (b.id === id ? { ...b, visible: !b.visible } : b))
+                )
+              }
+              onDuplicate={handleDuplicateBlock}
+              onDelete={handleDeleteBlock}
+              onClose={() => setShowNavigator(false)}
+            />
+          )}
         </div>
+      )}
+
+      {/* Templates & JSON Import/Export Modal */}
+      {showTemplates && (
+        <CmsTemplatesModal
+          activeDoc={activeDoc}
+          canEdit={canEdit}
+          onInsertTemplate={handleInsertTemplate}
+          onImportBlocks={handleImportBlocks}
+          onClose={() => setShowTemplates(false)}
+        />
       )}
     </div>
   );
