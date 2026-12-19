@@ -26,6 +26,9 @@ const CommunityPage = lazy(() =>
 const AboutPage = lazy(() =>
   import('./pages/AboutPage').then((m) => ({ default: m.AboutPage }))
 );
+const AuthorPage = lazy(() =>
+  import('./pages/AuthorPage').then((m) => ({ default: m.AuthorPage }))
+);
 const DedicationPage = lazy(() =>
   import('./pages/DedicationPage').then((m) => ({ default: m.DedicationPage }))
 );
@@ -78,6 +81,7 @@ export function App() {
                 <Route path="/lens" element={<LensPage />} />
                 <Route path="/community" element={<CommunityPage />} />
                 <Route path="/about" element={<AboutPage />} />
+                <Route path="/author" element={<AuthorPage />} />
                 <Route path="/dedication" element={<DedicationPage />} />
                 <Route path="/support" element={<SupportPage />} />
                 <Route path="/faq" element={<Navigate to="/support" replace />} />

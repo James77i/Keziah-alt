@@ -4,6 +4,14 @@ import { supabase } from '../lib/supabase';
 import { clearLocalReadingSnapshot } from '../lib/readingActivity';
 import { sanitizeAvatarUrl } from '../lib/avatar';
 import { getCommunityPreferences, sanitizePaletteConfig } from '../lib/palette';
+import {
+  FULL_ADMIN_PERMISSIONS,
+  READER_NO_PERMISSIONS,
+  sanitizeAdminPermissions,
+  type AdminPermissionKey,
+  type AdminPermissions
+} from '../lib/permissions';
+import { getSafeNotificationPreview } from '../lib/e2ee';
 
 export type UserRole = 'super_admin' | 'admin' | 'reader';
 
@@ -23,6 +31,8 @@ interface AuthContextValue {
   role: UserRole;
   isAdmin: boolean;
   isSuperAdmin: boolean;
+  adminPermissions: AdminPermissions;
+  hasPermission: (key: AdminPermissionKey) => boolean;
   loading: boolean;
   onlineUserIds: string[];
   unreadMessageCount: number;
@@ -48,6 +58,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [displayName, setDisplayName] = useState<string>('Reader');
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [role, setRole] = useState<UserRole>('reader');
+  const [adminPermissions, setAdminPermissions] = useState<AdminPermissions>(READER_NO_PERMISSIONS);
   const [loading, setLoading] = useState<boolean>(true);
   const [onlineUserIds, setOnlineUserIds] = useState<string[]>([]);
   const [unreadMessageCount, setUnreadMessageCount] = useState<number>(0);
@@ -120,6 +131,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setDisplayName('Reader');
       setAvatarUrl(null);
       setRole('reader');
+      setAdminPermissions(READER_NO_PERMISSIONS);
       return;
     }
 
@@ -149,17 +161,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const appMetaAdmin = appMetaRole === 'admin';
 
     try {
-      const { data } = await supabase
-        .from('profiles')
-        .select('display_name, role, avatar_url')
-        .eq('id', activeUser.id)
-        .maybeSingle();
-
-      const profileRecord = data as {
+      type ProfileRecord = {
         display_name?: string;
         role?: string;
         avatar_url?: string;
-      } | null;
+        admin_permissions?: unknown;
+      };
+      let profileRecord: ProfileRecord | null = null;
+
+      const withPermsRes = await supabase
+        .from('profiles')
+        .select('display_name, role, avatar_url, admin_permissions')
+        .eq('id', activeUser.id)
+        .maybeSingle();
+
+      if (withPermsRes.error && withPermsRes.error.message.includes('admin_permissions')) {
+        const fallbackRes = await supabase
+          .from('profiles')
+          .select('display_name, role, avatar_url')
+          .eq('id', activeUser.id)
+          .maybeSingle();
+        profileRecord = (fallbackRes.data as ProfileRecord | null) ?? null;
+      } else {
+        profileRecord = (withPermsRes.data as ProfileRecord | null) ?? null;
+      }
+
       const profileName = profileRecord?.display_name?.trim() || '';
       const resolvedName =
         profileName && profileName !== 'Reader'
@@ -193,10 +219,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const resolvedAdmin =
         resolvedSuperAdmin || profileRecord?.role === 'admin' || appMetaAdmin;
       setRole(resolvedSuperAdmin ? 'super_admin' : resolvedAdmin ? 'admin' : 'reader');
+      if (resolvedSuperAdmin) {
+        setAdminPermissions(FULL_ADMIN_PERMISSIONS);
+      } else if (resolvedAdmin) {
+        setAdminPermissions(sanitizeAdminPermissions(profileRecord?.admin_permissions));
+      } else {
+        setAdminPermissions(READER_NO_PERMISSIONS);
+      }
     } catch {
       setDisplayName(rawMetaName || 'Reader');
       setAvatarUrl(rawMetaAvatar);
-      setRole(emailIsSuperAdmin || appMetaSuperAdmin ? 'super_admin' : appMetaAdmin ? 'admin' : 'reader');
+      const isSuperFallback = emailIsSuperAdmin || appMetaSuperAdmin;
+      setRole(isSuperFallback ? 'super_admin' : appMetaAdmin ? 'admin' : 'reader');
+      setAdminPermissions(
+        isSuperFallback || appMetaAdmin ? FULL_ADMIN_PERMISSIONS : READER_NO_PERMISSIONS
+      );
     }
   }, []);
 
@@ -285,19 +322,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             author_name?: string;
             author_avatar?: string | null;
             content?: string;
+            is_system?: boolean;
           };
-          if (!msg?.id || !msg.room_id || msg.author_id === user.id) return;
+          if (!msg?.id || !msg.room_id || msg.author_id === user.id || msg.is_system) return;
           if (activeChatRoomIdRef.current !== msg.room_id) {
-            setUnreadMessageCount((prev) => prev + 1);
-            if (getCommunityPreferences().incomingNotifications) {
-              setIncomingToast({
-                id: msg.id,
-                roomId: msg.room_id,
-                senderName: (msg.author_name || 'Reader').slice(0, 50),
-                senderAvatar: sanitizeAvatarUrl(msg.author_avatar),
-                preview: (msg.content || 'Sent a message').slice(0, 110)
-              });
-            }
+            void (async () => {
+              const { data: memberRow } = await supabase
+                .from('community_room_members')
+                .select('room_id, muted')
+                .eq('room_id', msg.room_id!)
+                .eq('user_id', user.id)
+                .maybeSingle();
+              if (!memberRow) return;
+              setUnreadMessageCount((prev) => prev + 1);
+              if (
+                !memberRow.muted &&
+                getCommunityPreferences().incomingNotifications
+              ) {
+                setIncomingToast({
+                  id: msg.id!,
+                  roomId: msg.room_id!,
+                  senderName: (msg.author_name || 'Reader').slice(0, 50),
+                  senderAvatar: sanitizeAvatarUrl(msg.author_avatar),
+                  preview: getSafeNotificationPreview(msg.content)
+                });
+              }
+            })();
           }
         }
       )
@@ -369,6 +419,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setIsPasswordRecovery(false);
   }, []);
 
+  const hasPermission = useCallback(
+    (key: AdminPermissionKey) => {
+      if (role === 'super_admin') return true;
+      if (role !== 'admin') return false;
+      return Boolean(adminPermissions[key]);
+    },
+    [adminPermissions, role]
+  );
+
   void activeChatRoomId;
 
   return (
@@ -381,6 +440,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         role,
         isAdmin: role === 'admin' || role === 'super_admin',
         isSuperAdmin: role === 'super_admin',
+        adminPermissions,
+        hasPermission,
         loading,
         onlineUserIds,
         unreadMessageCount,

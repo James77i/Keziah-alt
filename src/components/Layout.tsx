@@ -275,6 +275,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   { to: '/lens', label: 'Through My Lens', icon: Camera, end: false },
                   { to: '/community', label: 'Community', icon: MessageSquare, end: false },
                   { to: '/about', label: 'About', icon: Info, end: false },
+                  { to: '/author', label: 'Meet the Author', icon: Feather, end: false },
                   { to: '/dedication', label: 'Dedication', icon: Heart, end: false },
                   ...(user
                     ? [{ to: '/support', label: 'Help & FAQs', icon: HelpCircle, end: false }]
@@ -368,6 +369,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <div className="flex flex-wrap items-center gap-5 text-xs text-[#5c564e] dark:text-white/60">
                 <Link to="/about" className="hover:text-li-accent-strong transition-colors">
                   About
+                </Link>
+                <Link to="/author" className="hover:text-li-accent-strong transition-colors">
+                  Author
                 </Link>
                 <Link to="/dedication" className="hover:text-li-accent-strong transition-colors">
                   Dedication
@@ -504,6 +508,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               },
               { to: '/lens', label: 'Through My Lens', sub: 'Curated photography albums', icon: Camera },
               { to: '/about', label: 'About M.L.', sub: 'The world behind the words', icon: Info },
+              { to: '/author', label: 'Meet the Author', sub: 'M.L. bibliography & creative rooms', icon: Feather },
               { to: '/dedication', label: 'Dedication', sub: 'In loving memory of Maxwell', icon: Heart },
               ...(user
                 ? [

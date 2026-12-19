@@ -14,7 +14,10 @@ import {
   Edit3,
   Eye,
   Forward,
+  Globe,
+  Link2,
   Lock,
+  LogIn,
   Megaphone,
   MessageCircle,
   MessageSquare,
@@ -24,6 +27,7 @@ import {
   Reply,
   Search,
   Send,
+  ShieldCheck,
   Smile,
   Trash2,
   UserPlus,
@@ -33,6 +37,20 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { SelectMenu } from '../components/SelectMenu';
+import { E2eeKeyModal } from '../components/E2eeKeyModal';
+import { GroupInfoDrawer } from '../components/GroupInfoDrawer';
+import {
+  decryptDmMessage,
+  decryptGroupMessage,
+  encryptDmMessage,
+  encryptGroupMessage,
+  ensureUserIdentityKeys,
+  generateGroupRoomKey,
+  isEncryptedEnvelope,
+  unwrapGroupKeyFromSender,
+  wrapGroupKeyForMember,
+  type StoredIdentityKeys
+} from '../lib/e2ee';
 import {
   CHAT_COMPOSER_EMOJIS,
   CHAT_QUICK_REACTIONS,
@@ -43,6 +61,7 @@ import {
   formatChatTime,
   formatLastSeen,
   formatRelativeTime,
+  generateInviteCode,
   getDmPartnerId,
   sanitizeCommunityAvatar,
   sanitizeCommunityText,
@@ -54,7 +73,9 @@ import {
   type CommunityReaction,
   type CommunityReader,
   type CommunityRoom,
-  type CommunityRoomMember
+  type CommunityRoomKeyRow,
+  type CommunityRoomMember,
+  type DiscoverableGroup
 } from '../lib/community';
 
 type CommunityMode = 'feed' | 'chats' | 'channels';
@@ -169,20 +190,51 @@ export function CommunityPage() {
   const [showEmojiPicker, setShowEmojiPicker] = useState<boolean>(false);
   const [showScrollBottom, setShowScrollBottom] = useState<boolean>(false);
 
-  // New DM / New Room modals
+  // New DM / New Group / Discover / Security / Group Info state
   const [showNewDmPicker, setShowNewDmPicker] = useState<boolean>(false);
   const [creatingDmUserId, setCreatingDmUserId] = useState<string | null>(null);
   const [showNewRoomForm, setShowNewRoomForm] = useState<boolean>(false);
   const [newRoomName, setNewRoomName] = useState<string>('');
   const [newRoomDesc, setNewRoomDesc] = useState<string>('');
   const [newRoomKind, setNewRoomKind] = useState<'group' | 'channel'>('group');
+  const [newGroupIsPrivate, setNewGroupIsPrivate] = useState<boolean>(false);
+  const [newGroupAdminsOnly, setNewGroupAdminsOnly] = useState<boolean>(false);
+  const [newGroupMemberIds, setNewGroupMemberIds] = useState<string[]>([]);
+  const [discoverableGroups, setDiscoverableGroups] = useState<DiscoverableGroup[]>([]);
+  const [showDiscoverModal, setShowDiscoverModal] = useState<boolean>(false);
+  const [inviteCodeInput, setInviteCodeInput] = useState<string>('');
+  const [joiningBusy, setJoiningBusy] = useState<boolean>(false);
+  const [showGroupInfoDrawer, setShowGroupInfoDrawer] = useState<boolean>(false);
+  const [showSecurityModal, setShowSecurityModal] = useState<boolean>(false);
+
+  // E2EE State (private keys and decrypted messages stay strictly in browser memory / localStorage)
+  const [myE2eeKeys, setMyE2eeKeys] = useState<StoredIdentityKeys | null>(null);
+  const [peerKeysByUser, setPeerKeysByUser] = useState<
+    Record<string, { jwk: JsonWebKey; fingerprint: string }>
+  >({});
+  const [roomKeysByRoom, setRoomKeysByRoom] = useState<Record<string, CryptoKey>>({});
+  const [decryptedByMsgId, setDecryptedByMsgId] = useState<
+    Record<string, { text: string; decrypted: boolean; reason?: string }>
+  >({});
 
   const messagesScrollRef = useRef<HTMLDivElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
-  const messageNodeRefs = useRef<Record<string, HTMLElement | null>>({});
   const lastTypingEmitRef = useRef<number>(0);
   const realtimeChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const activeRoomIdRef = useRef<string | null>(null);
+  const myE2eeKeysRef = useRef<StoredIdentityKeys | null>(null);
+  const peerKeysRef = useRef<Record<string, { jwk: JsonWebKey; fingerprint: string }>>({});
+  const roomKeysRef = useRef<Record<string, CryptoKey>>({});
+
+  useEffect(() => {
+    myE2eeKeysRef.current = myE2eeKeys;
+  }, [myE2eeKeys]);
+  useEffect(() => {
+    peerKeysRef.current = peerKeysByUser;
+  }, [peerKeysByUser]);
+  useEffect(() => {
+    roomKeysRef.current = roomKeysByRoom;
+  }, [roomKeysByRoom]);
 
   const loadCommunityData = useCallback(async () => {
     if (!user) return;
@@ -199,7 +251,10 @@ export function CommunityPage() {
       votesRes,
       readersRes,
       recentMsgsRes,
-      presenceRes
+      presenceRes,
+      pubKeysRes,
+      roomKeysRes,
+      discoverRes
     ] = await Promise.all([
       supabase.from('community_rooms').select('*').order('created_at', { ascending: true }),
       supabase.from('community_room_members').select('*'),
@@ -222,7 +277,13 @@ export function CommunityPage() {
         .select('*')
         .order('created_at', { ascending: false })
         .limit(300),
-      supabase.from('community_presence').select('*')
+      supabase.from('community_presence').select('*'),
+      supabase.from('user_public_keys').select('user_id, public_key_jwk, fingerprint'),
+      supabase
+        .from('community_room_keys')
+        .select('room_id, user_id, sender_id, wrapped_key, iv, key_version')
+        .eq('user_id', user.id),
+      supabase.rpc('list_discoverable_groups')
     ]);
 
     const firstError =
@@ -252,11 +313,104 @@ export function CommunityPage() {
     const fetchedMembers = (membersRes.data as CommunityRoomMember[] | null) || [];
     const fetchedRecent = ((recentMsgsRes.data as CommunityMessage[] | null) || []).slice().reverse();
 
-    // Detect if upgraded receipt/presence columns exist yet
-    if (presenceRes.error) {
+    // Ensure local Web Crypto E2EE identity keypair exists & publish public key ONLY
+    let activeKeys = myE2eeKeysRef.current;
+    try {
+      activeKeys = await ensureUserIdentityKeys(user.id);
+      setMyE2eeKeys(activeKeys);
+      myE2eeKeysRef.current = activeKeys;
+      if (!pubKeysRes.error) {
+        await supabase.from('user_public_keys').upsert(
+          {
+            user_id: user.id,
+            public_key_jwk: activeKeys.publicKeyJwk,
+            fingerprint: activeKeys.fingerprint,
+            updated_at: new Date().toISOString()
+          },
+          { onConflict: 'user_id' }
+        );
+      }
+    } catch {
+      // Browser without subtle crypto
+    }
+
+    // Build peer public key lookup map
+    const nextPeerKeys: Record<string, { jwk: JsonWebKey; fingerprint: string }> = {};
+    if (activeKeys) {
+      nextPeerKeys[user.id] = { jwk: activeKeys.publicKeyJwk, fingerprint: activeKeys.fingerprint };
+    }
+    if (!pubKeysRes.error && Array.isArray(pubKeysRes.data)) {
+      (pubKeysRes.data as Array<{ user_id: string; public_key_jwk: JsonWebKey; fingerprint?: string }>).forEach((row) => {
+        if (row.user_id && row.public_key_jwk?.x) {
+          nextPeerKeys[row.user_id] = {
+            jwk: row.public_key_jwk,
+            fingerprint: row.fingerprint || ''
+          };
+        }
+      });
+    }
+    if (!readersRes.error && Array.isArray(readersRes.data)) {
+      (readersRes.data as CommunityReader[]).forEach((r) => {
+        if (r.id && r.public_key_jwk?.x && !nextPeerKeys[r.id]) {
+          nextPeerKeys[r.id] = {
+            jwk: r.public_key_jwk,
+            fingerprint: r.fingerprint || ''
+          };
+        }
+      });
+    }
+    setPeerKeysByUser(nextPeerKeys);
+    peerKeysRef.current = nextPeerKeys;
+
+    // Unwrap group room keys addressed to current user
+    if (activeKeys && !roomKeysRes.error && Array.isArray(roomKeysRes.data)) {
+      const unwrapped: Record<string, CryptoKey> = { ...roomKeysRef.current };
+      for (const rk of roomKeysRes.data as CommunityRoomKeyRow[]) {
+        const senderKey = nextPeerKeys[rk.sender_id];
+        if (!senderKey) continue;
+        try {
+          unwrapped[rk.room_id] = await unwrapGroupKeyFromSender(
+            activeKeys.privateKeyJwk,
+            senderKey.jwk,
+            rk.room_id,
+            rk.wrapped_key,
+            rk.iv
+          );
+        } catch {
+          // Will retry if sender rotates or user restores backup key
+        }
+      }
+      setRoomKeysByRoom(unwrapped);
+      roomKeysRef.current = unwrapped;
+    }
+
+    // Discoverable public groups
+    if (!discoverRes.error && Array.isArray(discoverRes.data)) {
+      setDiscoverableGroups(discoverRes.data as DiscoverableGroup[]);
+    } else {
+      setDiscoverableGroups(
+        fetchedRooms
+          .filter((r) => r.kind === 'group' && !r.is_private)
+          .map((r) => ({
+            id: r.id,
+            slug: r.slug,
+            name: r.name,
+            description: r.description,
+            member_count: fetchedMembers.filter((m) => m.room_id === r.id).length,
+            is_member: fetchedMembers.some((m) => m.room_id === r.id && m.user_id === user.id),
+            only_admins_send: Boolean(r.only_admins_send),
+            group_avatar_url: r.group_avatar_url
+          }))
+      );
+    }
+
+    // Detect if upgraded E2EE / receipt / presence tables exist yet
+    if (presenceRes.error || pubKeysRes.error || roomKeysRes.error) {
       setNeedsSqlUpgrade(true);
     } else {
       setNeedsSqlUpgrade(false);
+    }
+    if (!presenceRes.error) {
       const nextPresence: Record<string, CommunityPresenceRow> = {};
       ((presenceRes.data as CommunityPresenceRow[] | null) || []).forEach((row) => {
         nextPresence[row.user_id] = row;
@@ -292,7 +446,7 @@ export function CommunityPage() {
     });
     setReaders(Array.from(dirMap.values()));
 
-    // Mark all DM / joined rooms delivered when entering Community
+    // Mark all joined rooms delivered when entering Community
     const nowIso = new Date().toISOString();
     const myMemberRooms = fetchedMembers.filter((m) => m.user_id === user.id);
     if (myMemberRooms.length > 0) {
@@ -337,6 +491,34 @@ export function CommunityPage() {
     void applyTarget();
   }, [rooms, searchParams, setSearchParams]);
 
+  // Handle WhatsApp-style deep-link /community?invite=<code>
+  useEffect(() => {
+    const inviteCode = searchParams.get('invite');
+    if (!inviteCode || !user) return;
+    const joinInvite = async () => {
+      setJoiningBusy(true);
+      const { data: joinedRoomId, error } = await supabase.rpc('join_group_by_invite', {
+        p_invite_code: inviteCode.trim()
+      });
+      if (error) {
+        setActionError(error.message || 'Could not join group from invite link.');
+      } else if (joinedRoomId) {
+        await loadCommunityData();
+        setMode('chats');
+        setSelectedRoomId(String(joinedRoomId));
+        setMobileShowThread(true);
+      }
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete('invite');
+      setSearchParams(nextParams, { replace: true });
+      setJoiningBusy(false);
+    };
+    const timer = window.setTimeout(() => {
+      void joinInvite();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [loadCommunityData, searchParams, setSearchParams, user]);
+
   // Map latest message + unread count per room
   const lastMessageByRoom = useMemo(() => {
     const map: Record<string, CommunityMessage> = {};
@@ -349,17 +531,25 @@ export function CommunityPage() {
     return map;
   }, [recentMessages]);
 
-  // Sort conversations and channels so newest activity ALWAYS moves to the top (WhatsApp/Telegram behavior)
+  // STRICT PRIVACY: Only list DMs & Groups where current user is actually a member
   const chatRooms = useMemo(() => {
+    if (!user) return [];
+    const myRoomIds = new Set(
+      memberships.filter((m) => m.user_id === user.id).map((m) => m.room_id)
+    );
     return rooms
-      .filter((r) => r.kind === 'group' || r.kind === 'dm')
+      .filter(
+        (r) =>
+          (r.kind === 'group' || r.kind === 'dm') &&
+          (myRoomIds.has(r.id) || r.created_by === user.id)
+      )
       .slice()
       .sort((a, b) => {
         const aTime = lastMessageByRoom[a.id]?.created_at || a.created_at;
         const bTime = lastMessageByRoom[b.id]?.created_at || b.created_at;
         return bTime.localeCompare(aTime);
       });
-  }, [lastMessageByRoom, rooms]);
+  }, [lastMessageByRoom, memberships, rooms, user]);
 
   const broadcastChannels = useMemo(() => {
     return rooms
@@ -401,20 +591,32 @@ export function CommunityPage() {
     [displayName, messages, readers, recentMessages, user]
   );
 
+  const resolveDisplayContent = useCallback(
+    (msg: CommunityMessage | null | undefined): string => {
+      if (!msg) return '';
+      if (msg.is_system) return msg.content;
+      const decrypted = decryptedByMsgId[msg.id];
+      if (decrypted) return decrypted.text;
+      if (isEncryptedEnvelope(msg.content)) return '🔒 End-to-end encrypted message';
+      return msg.content;
+    },
+    [decryptedByMsgId]
+  );
+
   const visibleRoomList = useMemo(() => {
     const base = mode === 'channels' ? broadcastChannels : chatRooms;
     const q = roomSearch.trim().toLowerCase();
     if (!q) return base;
     return base.filter((r) => {
       const resolvedName = r.kind === 'dm' ? resolveDmPartner(r).name : r.name;
-      const lastPreview = lastMessageByRoom[r.id]?.content || '';
+      const lastPreview = resolveDisplayContent(lastMessageByRoom[r.id]);
       return (
         resolvedName.toLowerCase().includes(q) ||
         r.description.toLowerCase().includes(q) ||
         lastPreview.toLowerCase().includes(q)
       );
     });
-  }, [broadcastChannels, chatRooms, lastMessageByRoom, mode, resolveDmPartner, roomSearch]);
+  }, [broadcastChannels, chatRooms, lastMessageByRoom, mode, resolveDisplayContent, resolveDmPartner, roomSearch]);
 
   const activeRoom = useMemo(() => {
     if (mode === 'feed') return null;
@@ -524,7 +726,145 @@ export function CommunityPage() {
     [refreshUnreadCount, user]
   );
 
-  // Load messages + reactions for the active Chat/Channel room
+  // Decrypt a batch of messages for a given room (keeps plaintext strictly in memory)
+  const decryptMessagesForRoom = useCallback(
+    async (room: CommunityRoom, msgList: CommunityMessage[]) => {
+      if (!user || room.kind === 'channel') return;
+      const myKeys = myE2eeKeysRef.current;
+      if (!myKeys) return;
+
+      const encrypted = msgList.filter((m) => !m.is_system && isEncryptedEnvelope(m.content));
+      if (encrypted.length === 0) return;
+
+      const updates: Record<string, { text: string; decrypted: boolean; reason?: string }> = {};
+      if (room.kind === 'dm') {
+        const partnerId = getDmPartnerId(room.slug, user.id);
+        const partnerKey = partnerId ? peerKeysRef.current[partnerId] : undefined;
+        if (!partnerKey) {
+          encrypted.forEach((m) => {
+            updates[m.id] = {
+              text: 'Waiting for recipient encryption key…',
+              decrypted: false,
+              reason: 'missing_peer_key'
+            };
+          });
+        } else {
+          await Promise.all(
+            encrypted.map(async (m) => {
+              updates[m.id] = await decryptDmMessage(myKeys, partnerKey.jwk, room.slug, m.content);
+            })
+          );
+        }
+      } else if (room.kind === 'group') {
+        const roomKey = roomKeysRef.current[room.id] || null;
+        await Promise.all(
+          encrypted.map(async (m) => {
+            updates[m.id] = await decryptGroupMessage(roomKey, m.content);
+          })
+        );
+      }
+
+      if (Object.keys(updates).length > 0) {
+        setDecryptedByMsgId((prev) => ({ ...prev, ...updates }));
+      }
+    },
+    [user]
+  );
+
+  // Wrap a group's AES-256-GCM key for one or more members (used on group create / member add)
+  const wrapAndShareGroupKey = useCallback(
+    async (roomId: string, roomKey: CryptoKey, memberIds: string[]) => {
+      if (!user || !myE2eeKeysRef.current) return;
+      const myKeys = myE2eeKeysRef.current;
+      const rows: Array<{
+        room_id: string;
+        user_id: string;
+        sender_id: string;
+        wrapped_key: string;
+        iv: string;
+        key_version: number;
+      }> = [];
+
+      const uniqueTargets = Array.from(new Set([user.id, ...memberIds]));
+      for (const targetId of uniqueTargets) {
+        const pubInfo = peerKeysRef.current[targetId];
+        if (!pubInfo?.jwk) continue;
+        try {
+          const wrapped = await wrapGroupKeyForMember(
+            myKeys.privateKeyJwk,
+            pubInfo.jwk,
+            roomId,
+            roomKey
+          );
+          rows.push({
+            room_id: roomId,
+            user_id: targetId,
+            sender_id: user.id,
+            wrapped_key: wrapped.wrappedKey,
+            iv: wrapped.iv,
+            key_version: 1
+          });
+        } catch {
+          // Skip invalid key
+        }
+      }
+      if (rows.length > 0) {
+        await supabase
+          .from('community_room_keys')
+          .upsert(rows, { onConflict: 'room_id,user_id,key_version' });
+      }
+    },
+    [user]
+  );
+
+  // Ensure a group room has an active encryption key
+  const ensureGroupKey = useCallback(
+    async (room: CommunityRoom): Promise<CryptoKey | null> => {
+      const existing = roomKeysRef.current[room.id];
+      if (existing) return existing;
+      const myKeys = myE2eeKeysRef.current;
+      if (!myKeys || !user) return null;
+
+      // Try fetching from DB first in case another member already initialized it
+      const { data: rkRow } = await supabase
+        .from('community_room_keys')
+        .select('room_id, user_id, sender_id, wrapped_key, iv, key_version')
+        .eq('room_id', room.id)
+        .eq('user_id', user.id)
+        .maybeSingle();
+
+      if (rkRow) {
+        const senderKey = peerKeysRef.current[rkRow.sender_id];
+        if (senderKey) {
+          try {
+            const key = await unwrapGroupKeyFromSender(
+              myKeys.privateKeyJwk,
+              senderKey.jwk,
+              room.id,
+              rkRow.wrapped_key,
+              rkRow.iv
+            );
+            setRoomKeysByRoom((prev) => ({ ...prev, [room.id]: key }));
+            roomKeysRef.current = { ...roomKeysRef.current, [room.id]: key };
+            return key;
+          } catch {
+            // fall through to generate new
+          }
+        }
+      }
+
+      // Generate fresh AES-256-GCM room key and distribute wrapped copies to current members
+      const newKey = await generateGroupRoomKey();
+      setRoomKeysByRoom((prev) => ({ ...prev, [room.id]: newKey }));
+      roomKeysRef.current = { ...roomKeysRef.current, [room.id]: newKey };
+      const memberIds = memberships.filter((m) => m.room_id === room.id).map((m) => m.user_id);
+      await wrapAndShareGroupKey(room.id, newKey, memberIds);
+      return newKey;
+    },
+    [memberships, user, wrapAndShareGroupKey]
+  );
+
+  // Load messages + decrypt for the active Chat/Channel room
   const loadRoomMessages = useCallback(
     async (room: CommunityRoom) => {
       setLoadingMessages(true);
@@ -543,12 +883,14 @@ export function CommunityPage() {
       setShowScrollBottom(false);
 
       if (!error && data) {
-        setMessages(data as CommunityMessage[]);
+        const list = data as CommunityMessage[];
+        setMessages(list);
+        await decryptMessagesForRoom(room, list);
       }
       setLoadingMessages(false);
       await markRoomRead(room);
     },
-    [markRoomRead]
+    [decryptMessagesForRoom, markRoomRead]
   );
 
   useEffect(() => {
@@ -558,6 +900,15 @@ export function CommunityPage() {
     };
     void run();
   }, [activeRoom, loadRoomMessages, user]);
+
+  // Re-decrypt messages whenever room keys or identity keys finish loading/importing
+  useEffect(() => {
+    if (!activeRoom || messages.length === 0 || !myE2eeKeys) return;
+    const timer = window.setTimeout(() => {
+      void decryptMessagesForRoom(activeRoom, messages);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [activeRoom, decryptMessagesForRoom, messages, myE2eeKeys, peerKeysByUser, roomKeysByRoom]);
 
   // Auto-scroll chat thread on new messages unless user scrolled up
   useEffect(() => {
@@ -770,7 +1121,6 @@ export function CommunityPage() {
         (payload) => {
           const incoming = payload.new as CommunityMessage;
           setMessages((prev) => {
-            // Deduplicate optimistic temp messages or already-inserted server rows
             if (prev.some((m) => m.id === incoming.id)) return prev;
             const filtered = prev.filter(
               (m) =>
@@ -782,6 +1132,7 @@ export function CommunityPage() {
             );
             return [...filtered, incoming];
           });
+          void decryptMessagesForRoom(activeRoom, [incoming]);
           if (incoming.author_id !== user.id && activeRoomIdRef.current === activeRoom.id) {
             void markRoomRead(activeRoom);
           }
@@ -861,7 +1212,7 @@ export function CommunityPage() {
       realtimeChannelRef.current = null;
       void supabase.removeChannel(roomChannel);
     };
-  }, [activeRoom, displayName, markRoomRead, setupError, user]);
+  }, [activeRoom, decryptMessagesForRoom, displayName, markRoomRead, setupError, user]);
 
   // Feed Actions
   async function handlePublishPost(e: React.FormEvent) {
@@ -1073,20 +1424,37 @@ export function CommunityPage() {
       return;
     }
 
+    // Prefer atomic create_dm_room RPC (strictly adds only the 2 addressed users)
+    const { data: rpcRoomId, error: rpcErr } = await supabase.rpc('create_dm_room', {
+      p_partner_id: targetReader.id,
+      p_name: `${displayName} & ${targetReader.display_name}`
+    });
+
+    if (!rpcErr && rpcRoomId) {
+      await loadCommunityData();
+      setMode('chats');
+      setSelectedRoomId(String(rpcRoomId));
+      setMobileShowThread(true);
+      setShowNewDmPicker(false);
+      setCreatingDmUserId(null);
+      return;
+    }
+
     const { data: createdRoom, error: roomErr } = await supabase
       .from('community_rooms')
       .insert({
         slug: dmSlug,
         name: `${displayName} & ${targetReader.display_name}`,
-        description: 'Private direct message',
+        description: 'End-to-end encrypted direct message',
         kind: 'dm',
+        is_private: true,
         created_by: user.id
       })
       .select('*')
       .single();
 
     if (roomErr || !createdRoom) {
-      setActionError(roomErr?.message || 'Could not start direct message.');
+      setActionError(roomErr?.message || rpcErr?.message || 'Could not start direct message.');
       setCreatingDmUserId(null);
       return;
     }
@@ -1110,10 +1478,51 @@ export function CommunityPage() {
 
   async function handleCreateRoom(e: React.FormEvent) {
     e.preventDefault();
-    if (!user || !isAdmin) return;
+    if (!user) return;
+    if (newRoomKind === 'channel' && !isAdmin) return;
     const cleanName = sanitizeCommunityText(newRoomName, 80);
     const cleanDesc = sanitizeCommunityText(newRoomDesc, 200);
     if (!cleanName) return;
+
+    setActionError(null);
+
+    if (newRoomKind === 'group') {
+      const { data: rpcGroupId, error: rpcErr } = await supabase.rpc('create_group_room', {
+        p_name: cleanName,
+        p_description: cleanDesc || 'Encrypted group circle',
+        p_is_private: newGroupIsPrivate,
+        p_only_admins_send: newGroupAdminsOnly,
+        p_member_ids: newGroupMemberIds
+      });
+
+      if (!rpcErr && rpcGroupId) {
+        const newId = String(rpcGroupId);
+        // Generate & distribute E2EE group key immediately for initial members
+        try {
+          const roomKey = await generateGroupRoomKey();
+          setRoomKeysByRoom((prev) => ({ ...prev, [newId]: roomKey }));
+          roomKeysRef.current = { ...roomKeysRef.current, [newId]: roomKey };
+          await wrapAndShareGroupKey(newId, roomKey, newGroupMemberIds);
+        } catch {
+          // Will retry on first send
+        }
+        await loadCommunityData();
+        setNewRoomName('');
+        setNewRoomDesc('');
+        setNewGroupIsPrivate(false);
+        setNewGroupAdminsOnly(false);
+        setNewGroupMemberIds([]);
+        setShowNewRoomForm(false);
+        setMode('chats');
+        setSelectedRoomId(newId);
+        setMobileShowThread(true);
+        return;
+      }
+      if (rpcErr && !rpcErr.message.toLowerCase().includes('create_group_room')) {
+        setActionError(rpcErr.message);
+        return;
+      }
+    }
 
     const slugBase = cleanName
       .toLowerCase()
@@ -1127,9 +1536,16 @@ export function CommunityPage() {
       .insert({
         slug,
         name: cleanName,
-        description: cleanDesc || 'Community space',
+        description: cleanDesc || (newRoomKind === 'channel' ? 'Author channel' : 'Encrypted group circle'),
         kind: newRoomKind,
-        created_by: user.id
+        created_by: user.id,
+        ...(newRoomKind === 'group'
+          ? {
+              is_private: newGroupIsPrivate,
+              only_admins_send: newGroupAdminsOnly,
+              invite_code: generateInviteCode(12)
+            }
+          : {})
       })
       .select('*')
       .single();
@@ -1138,14 +1554,207 @@ export function CommunityPage() {
       setActionError(error.message);
     } else if (data) {
       const created = data as CommunityRoom;
+      if (created.kind === 'group') {
+        await supabase.from('community_room_members').upsert(
+          [
+            { room_id: created.id, user_id: user.id, role: 'admin' },
+            ...newGroupMemberIds.map((uid) => ({
+              room_id: created.id,
+              user_id: uid,
+              role: 'member' as const
+            }))
+          ],
+          { onConflict: 'room_id,user_id' }
+        );
+      }
       setRooms((prev) => (prev.some((r) => r.id === created.id) ? prev : [...prev, created]));
       setNewRoomName('');
       setNewRoomDesc('');
+      setNewGroupIsPrivate(false);
+      setNewGroupAdminsOnly(false);
+      setNewGroupMemberIds([]);
       setShowNewRoomForm(false);
       setMode(created.kind === 'channel' ? 'channels' : 'chats');
       setSelectedRoomId(created.id);
       setMobileShowThread(true);
+      await loadCommunityData();
     }
+  }
+
+  async function handleJoinPublicGroup(groupId: string) {
+    if (!user) return;
+    setJoiningBusy(true);
+    setActionError(null);
+    const { error } = await supabase.rpc('join_public_group', { target_room_id: groupId });
+    if (error) {
+      // Fallback insert if RPC not migrated yet
+      const { error: fbErr } = await supabase
+        .from('community_room_members')
+        .upsert({ room_id: groupId, user_id: user.id, role: 'member' }, { onConflict: 'room_id,user_id' });
+      if (fbErr) {
+        setActionError(error.message || fbErr.message);
+        setJoiningBusy(false);
+        return;
+      }
+    }
+    await loadCommunityData();
+    setShowDiscoverModal(false);
+    setMode('chats');
+    setSelectedRoomId(groupId);
+    setMobileShowThread(true);
+    setJoiningBusy(false);
+  }
+
+  async function handleJoinByInviteSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const raw = inviteCodeInput.trim();
+    if (!raw) return;
+    let code = raw;
+    if (raw.includes('invite=')) {
+      try {
+        const parsed = new URL(raw);
+        code = parsed.searchParams.get('invite') || raw;
+      } catch {
+        code = raw.split('invite=')[1]?.split('&')[0] || raw;
+      }
+    }
+    setJoiningBusy(true);
+    setActionError(null);
+    const { data: roomId, error } = await supabase.rpc('join_group_by_invite', {
+      p_invite_code: code.trim()
+    });
+    if (error || !roomId) {
+      setActionError(error?.message || 'Invite link is invalid or has been reset.');
+    } else {
+      setInviteCodeInput('');
+      setShowDiscoverModal(false);
+      await loadCommunityData();
+      setMode('chats');
+      setSelectedRoomId(String(roomId));
+      setMobileShowThread(true);
+    }
+    setJoiningBusy(false);
+  }
+
+  async function handleUpdateGroupInfo(updates: {
+    name: string;
+    description: string;
+    is_private: boolean;
+    only_admins_send: boolean;
+  }) {
+    if (!activeRoom || activeRoom.kind !== 'group') return;
+    const { error } = await supabase
+      .from('community_rooms')
+      .update(updates)
+      .eq('id', activeRoom.id);
+    if (error) {
+      setActionError(error.message);
+      return;
+    }
+    setRooms((prev) => prev.map((r) => (r.id === activeRoom.id ? { ...r, ...updates } : r)));
+  }
+
+  async function handleAddGroupMembers(userIds: string[]) {
+    if (!activeRoom || activeRoom.kind !== 'group' || !user) return;
+    setActionError(null);
+    for (const uid of userIds) {
+      const { error } = await supabase.rpc('add_group_member', {
+        target_room_id: activeRoom.id,
+        target_user_id: uid
+      });
+      if (error) {
+        setActionError(error.message);
+      }
+    }
+    const roomKey = roomKeysRef.current[activeRoom.id];
+    if (roomKey) {
+      await wrapAndShareGroupKey(activeRoom.id, roomKey, userIds);
+    }
+    await loadCommunityData();
+    await loadRoomMessages(activeRoom);
+  }
+
+  async function handleRemoveGroupMember(targetUserId: string) {
+    if (!activeRoom || activeRoom.kind !== 'group') return;
+    const { error } = await supabase.rpc('remove_group_member', {
+      target_room_id: activeRoom.id,
+      target_user_id: targetUserId
+    });
+    if (error) {
+      setActionError(error.message);
+      return;
+    }
+    await loadCommunityData();
+    await loadRoomMessages(activeRoom);
+  }
+
+  async function handleToggleGroupMemberRole(targetUserId: string, nextRole: 'member' | 'admin') {
+    if (!activeRoom || activeRoom.kind !== 'group') return;
+    const { error } = await supabase.rpc('set_group_member_role', {
+      target_room_id: activeRoom.id,
+      target_user_id: targetUserId,
+      next_role: nextRole
+    });
+    if (error) {
+      setActionError(error.message);
+      return;
+    }
+    await loadCommunityData();
+    await loadRoomMessages(activeRoom);
+  }
+
+  async function handleRotateGroupInvite() {
+    if (!activeRoom || activeRoom.kind !== 'group') return;
+    const { data: newCode, error } = await supabase.rpc('rotate_group_invite_code', {
+      target_room_id: activeRoom.id
+    });
+    if (error) {
+      setActionError(error.message);
+      return;
+    }
+    if (newCode) {
+      setRooms((prev) =>
+        prev.map((r) => (r.id === activeRoom.id ? { ...r, invite_code: String(newCode) } : r))
+      );
+    }
+  }
+
+  async function handleToggleGroupMute() {
+    if (!activeRoom || !user) return;
+    const existing = memberships.find((m) => m.room_id === activeRoom.id && m.user_id === user.id);
+    if (!existing) return;
+    const nextMuted = !existing.muted;
+    const { error } = await supabase
+      .from('community_room_members')
+      .update({ muted: nextMuted })
+      .eq('room_id', activeRoom.id)
+      .eq('user_id', user.id);
+    if (!error) {
+      setMemberships((prev) =>
+        prev.map((m) =>
+          m.room_id === activeRoom.id && m.user_id === user.id ? { ...m, muted: nextMuted } : m
+        )
+      );
+    }
+  }
+
+  async function handleLeaveActiveGroup() {
+    if (!activeRoom || activeRoom.kind !== 'group' || !user) return;
+    const { error } = await supabase.rpc('remove_group_member', {
+      target_room_id: activeRoom.id,
+      target_user_id: user.id
+    });
+    if (error) {
+      await supabase
+        .from('community_room_members')
+        .delete()
+        .eq('room_id', activeRoom.id)
+        .eq('user_id', user.id);
+    }
+    setShowGroupInfoDrawer(false);
+    setSelectedRoomId(null);
+    setMobileShowThread(false);
+    await loadCommunityData();
   }
 
   function handleTypingChange(nextValue: string) {
@@ -1162,21 +1771,77 @@ export function CommunityPage() {
     }
   }
 
+  async function encryptPayloadForRoom(
+    room: CommunityRoom,
+    plaintext: string
+  ): Promise<{ content: string; isEncrypted: boolean } | { error: string }> {
+    if (room.kind === 'channel') {
+      return { content: plaintext, isEncrypted: false };
+    }
+    const myKeys = myE2eeKeysRef.current || (user ? await ensureUserIdentityKeys(user.id) : null);
+    if (!myKeys) {
+      return { error: 'Browser encryption keys are not ready yet. Please refresh and try again.' };
+    }
+    if (room.kind === 'dm') {
+      const partnerId = user ? getDmPartnerId(room.slug, user.id) : null;
+      const partnerKey = partnerId ? peerKeysRef.current[partnerId] : undefined;
+      if (!partnerKey?.jwk) {
+        return {
+          error:
+            'This reader has not initialized their end-to-end encryption key yet. Ask them to open Community once before messaging privately.'
+        };
+      }
+      const ciphertext = await encryptDmMessage(myKeys, partnerKey.jwk, room.slug, plaintext);
+      return { content: ciphertext, isEncrypted: true };
+    }
+
+    const roomKey = await ensureGroupKey(room);
+    if (!roomKey) {
+      return { error: 'Could not initialize the group encryption key. Please run the updated SQL first.' };
+    }
+    const ciphertext = await encryptGroupMessage(roomKey, plaintext, 1);
+    return { content: ciphertext, isEncrypted: true };
+  }
+
   async function handleSendMessage(e?: React.FormEvent) {
     if (e) e.preventDefault();
     if (!user || !activeRoom) return;
     if (activeRoom.kind === 'channel' && !isAdmin) return;
 
+    const myMember = memberships.find((m) => m.room_id === activeRoom.id && m.user_id === user.id);
+    const amGroupAdmin =
+      myMember?.role === 'admin' ||
+      myMember?.role === 'moderator' ||
+      activeRoom.created_by === user.id;
+    if (activeRoom.kind === 'group' && activeRoom.only_admins_send && !amGroupAdmin) {
+      setActionError('Only group admins can send messages in this group.');
+      return;
+    }
+
     const clean = sanitizeCommunityText(messageDraft, 1500);
     if (!clean) return;
 
+    setSendingMessage(true);
+    setActionError(null);
+    setShowEmojiPicker(false);
+
+    const encryptedPayload = await encryptPayloadForRoom(activeRoom, clean);
+    if ('error' in encryptedPayload) {
+      setActionError(encryptedPayload.error);
+      setSendingMessage(false);
+      return;
+    }
+
     // If editing an existing message
     if (editingTarget) {
-      setSendingMessage(true);
       const editedIso = new Date().toISOString();
       const { data, error } = await supabase
         .from('community_messages')
-        .update({ content: clean, edited_at: editedIso })
+        .update({
+          content: encryptedPayload.content,
+          is_encrypted: encryptedPayload.isEncrypted,
+          edited_at: editedIso
+        })
         .eq('id', editingTarget.id)
         .select('*')
         .single();
@@ -1185,6 +1850,10 @@ export function CommunityPage() {
         setActionError(error.message);
       } else if (data) {
         const updated = data as CommunityMessage;
+        setDecryptedByMsgId((prev) => ({
+          ...prev,
+          [updated.id]: { text: clean, decrypted: true }
+        }));
         setMessages((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
         setRecentMessages((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
         setMessageDraft('');
@@ -1194,24 +1863,24 @@ export function CommunityPage() {
       return;
     }
 
-    setSendingMessage(true);
-    setActionError(null);
-    setShowEmojiPicker(false);
-
-    // Optimistic bubble with Clock icon (single/double tick replaces automatically once saved)
-    const tempId = `temp-${Date.now()}`;
+    const tempId = `temp-${crypto.randomUUID()}`;
     const optimisticMsg: CommunityMessage = {
       id: tempId,
       room_id: activeRoom.id,
       author_id: user.id,
       author_name: displayName || 'Reader',
       author_avatar: sanitizeCommunityAvatar(avatarUrl),
-      content: clean,
+      content: encryptedPayload.content,
+      is_encrypted: encryptedPayload.isEncrypted,
       reply_to_id: replyTarget?.id || null,
       is_pinned: false,
       created_at: new Date().toISOString()
     };
 
+    setDecryptedByMsgId((prev) => ({
+      ...prev,
+      [tempId]: { text: clean, decrypted: true }
+    }));
     setMessages((prev) => [...prev, optimisticMsg]);
     setMessageDraft('');
     const currentReplyId = replyTarget?.id || null;
@@ -1224,7 +1893,8 @@ export function CommunityPage() {
         author_id: user.id,
         author_name: displayName || 'Reader',
         author_avatar: sanitizeCommunityAvatar(avatarUrl),
-        content: clean,
+        content: encryptedPayload.content,
+        is_encrypted: encryptedPayload.isEncrypted,
         reply_to_id: currentReplyId
       })
       .select('*')
@@ -1235,6 +1905,10 @@ export function CommunityPage() {
       setActionError(error.message);
     } else if (data) {
       const created = data as CommunityMessage;
+      setDecryptedByMsgId((prev) => ({
+        ...prev,
+        [created.id]: { text: clean, decrypted: true }
+      }));
       setMessages((prev) => {
         const withoutTemp = prev.filter((m) => m.id !== tempId && m.id !== created.id);
         return [...withoutTemp, created];
@@ -1249,6 +1923,12 @@ export function CommunityPage() {
   async function handleForwardToRoom(targetRoom: CommunityRoom) {
     if (!user || !forwardTarget) return;
     if (targetRoom.kind === 'channel' && !isAdmin) return;
+    const plain = resolveDisplayContent(forwardTarget);
+    const encryptedPayload = await encryptPayloadForRoom(targetRoom, plain);
+    if ('error' in encryptedPayload) {
+      setActionError(encryptedPayload.error);
+      return;
+    }
 
     const { data, error } = await supabase
       .from('community_messages')
@@ -1257,7 +1937,8 @@ export function CommunityPage() {
         author_id: user.id,
         author_name: displayName || 'Reader',
         author_avatar: sanitizeCommunityAvatar(avatarUrl),
-        content: forwardTarget.content,
+        content: encryptedPayload.content,
+        is_encrypted: encryptedPayload.isEncrypted,
         forwarded_from: forwardTarget.author_name
       })
       .select('*')
@@ -1265,6 +1946,10 @@ export function CommunityPage() {
 
     if (!error && data) {
       const created = data as CommunityMessage;
+      setDecryptedByMsgId((prev) => ({
+        ...prev,
+        [created.id]: { text: plain, decrypted: true }
+      }));
       setRecentMessages((prev) =>
         prev.some((m) => m.id === created.id) ? prev : [...prev, created]
       );
@@ -1276,7 +1961,8 @@ export function CommunityPage() {
   }
 
   async function handleTogglePinMessage(msg: CommunityMessage) {
-    if (!isAdmin && msg.author_id !== user?.id) return;
+    if (activeRoom?.kind !== 'channel' && msg.author_id !== user?.id) return;
+    if (activeRoom?.kind === 'channel' && !isAdmin) return;
     const nextPinned = !msg.is_pinned;
     const { error } = await supabase
       .from('community_messages')
@@ -1362,15 +2048,15 @@ export function CommunityPage() {
     );
   }
 
-  function scrollToMessage(targetId: string) {
-    const el = messageNodeRefs.current[targetId];
+  const scrollToMessage = useCallback((targetId: string) => {
+    const el = document.getElementById(`chat-msg-${targetId}`);
     if (!el) return;
     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     setHighlightMsgId(targetId);
     window.setTimeout(() => {
       setHighlightMsgId((prev) => (prev === targetId ? null : prev));
     }, 1800);
-  }
+  }, []);
 
   const filteredPosts = useMemo(() => {
     const q = feedSearch.trim().toLowerCase();
@@ -1392,9 +2078,10 @@ export function CommunityPage() {
     if (!q) return messages;
     return messages.filter(
       (m) =>
-        m.content.toLowerCase().includes(q) || m.author_name.toLowerCase().includes(q)
+        resolveDisplayContent(m).toLowerCase().includes(q) ||
+        m.author_name.toLowerCase().includes(q)
     );
-  }, [inChatQuery, messages]);
+  }, [inChatQuery, messages, resolveDisplayContent]);
 
   const pinnedRoomMessage = useMemo(
     () => [...messages].reverse().find((m) => m.is_pinned) || null,
@@ -1588,10 +2275,10 @@ export function CommunityPage() {
         <section className="rounded-xl bg-li-surface p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <p className="text-xs font-semibold text-li-accent-strong">
-              Upgrade Chat Receipts &amp; Last-Seen Sync
+              Upgrade Community to End-to-End Encryption &amp; WhatsApp Groups
             </p>
             <p className="mt-0.5 text-xs text-[#5c564e] dark:text-white/65">
-              Run the updated SQL script in Supabase Dashboard → SQL Editor to persist read double ticks, edited badges, and last-seen timestamps.
+              Run the updated SQL script in Supabase Dashboard → SQL Editor to activate E2EE key exchange, strict member-only privacy (zero admin backdoor), invite links, and group admin controls.
             </p>
           </div>
           <button
@@ -2182,24 +2869,40 @@ export function CommunityPage() {
               </h2>
               <div className="flex items-center gap-1.5">
                 {mode === 'chats' && (
-                  <button
-                    type="button"
-                    onClick={() => setShowNewDmPicker((prev) => !prev)}
-                    className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold bg-li-accent text-li-accent-fg cursor-pointer"
-                  >
-                    <UserPlus className="w-3.5 h-3.5" />
-                    <span>New DM</span>
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setShowDiscoverModal(true)}
+                      aria-label="Discover or join groups"
+                      title="Discover or join groups"
+                      className="w-8 h-8 rounded-full inline-flex items-center justify-center bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white hover:bg-black/[0.09] dark:hover:bg-white/[0.14] cursor-pointer"
+                    >
+                      <Globe className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowNewDmPicker((prev) => !prev);
+                        setShowNewRoomForm(false);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold bg-li-accent text-li-accent-fg cursor-pointer"
+                    >
+                      <UserPlus className="w-3.5 h-3.5" />
+                      <span>New DM</span>
+                    </button>
+                  </>
                 )}
-                {isAdmin && (
+                {(mode === 'chats' || isAdmin) && (
                   <button
                     type="button"
                     onClick={() => {
                       setNewRoomKind(mode === 'channels' ? 'channel' : 'group');
                       setShowNewRoomForm((prev) => !prev);
+                      setShowNewDmPicker(false);
                     }}
-                    aria-label="Create room or channel"
-                    className="w-8 h-8 rounded-full inline-flex items-center justify-center bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white cursor-pointer"
+                    aria-label={mode === 'channels' ? 'Create channel' : 'Create new group'}
+                    title={mode === 'channels' ? 'Create channel' : 'Create new group'}
+                    className="w-8 h-8 rounded-full inline-flex items-center justify-center bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white hover:bg-black/[0.09] dark:hover:bg-white/[0.14] cursor-pointer"
                   >
                     <Plus className="w-4 h-4" />
                   </button>
@@ -2271,11 +2974,23 @@ export function CommunityPage() {
               </div>
             )}
 
-            {showNewRoomForm && isAdmin && (
+            {showNewRoomForm && (newRoomKind === 'group' || isAdmin) && (
               <form
                 onSubmit={handleCreateRoom}
                 className="rounded-lg bg-li-canvas/60 p-3 space-y-2.5"
               >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-li-accent-strong">
+                    {newRoomKind === 'channel' ? 'Create Broadcast Channel' : 'Create Encrypted Group'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowNewRoomForm(false)}
+                    className="text-[11px] text-[#6f6a62] cursor-pointer"
+                  >
+                    Close
+                  </button>
+                </div>
                 <input
                   type="text"
                   required
@@ -2293,6 +3008,62 @@ export function CommunityPage() {
                   placeholder="Short description"
                   className="w-full rounded-lg px-3 py-2 text-xs bg-white dark:bg-[#161616] text-[#111111] dark:text-white focus:outline-none"
                 />
+                {newRoomKind === 'group' && (
+                  <div className="space-y-2">
+                    <div className="flex flex-col gap-1.5 text-[11px] text-[#111111] dark:text-white/85">
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={newGroupIsPrivate}
+                          onChange={(e) => setNewGroupIsPrivate(e.target.checked)}
+                          className="accent-li-accent"
+                        />
+                        <span>Invite-only group (hidden from discovery)</span>
+                      </label>
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={newGroupAdminsOnly}
+                          onChange={(e) => setNewGroupAdminsOnly(e.target.checked)}
+                          className="accent-li-accent"
+                        />
+                        <span>Only group admins can send messages</span>
+                      </label>
+                    </div>
+                    {readers.length > 0 && (
+                      <div className="space-y-1">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-[#6f6a62] dark:text-white/50">
+                          Add Initial Members ({newGroupMemberIds.length})
+                        </p>
+                        <div className="max-h-32 overflow-y-auto space-y-1 rounded-lg bg-white/70 dark:bg-[#161616] p-1.5">
+                          {readers.map((reader) => {
+                            const checked = newGroupMemberIds.includes(reader.id);
+                            return (
+                              <label
+                                key={reader.id}
+                                className="flex items-center gap-2 rounded-md px-2 py-1 text-[11px] text-[#111111] dark:text-white hover:bg-black/[0.04] dark:hover:bg-white/[0.06] cursor-pointer"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() =>
+                                    setNewGroupMemberIds((prev) =>
+                                      checked
+                                        ? prev.filter((id) => id !== reader.id)
+                                        : [...prev, reader.id]
+                                    )
+                                  }
+                                  className="accent-li-accent"
+                                />
+                                <span className="truncate">{reader.display_name}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
                 <div className="flex items-center justify-end gap-2">
                   <button
                     type="button"
@@ -2305,7 +3076,7 @@ export function CommunityPage() {
                     type="submit"
                     className="rounded-full px-4 py-1.5 text-xs font-semibold bg-li-accent text-li-accent-fg cursor-pointer"
                   >
-                    Create
+                    {newRoomKind === 'channel' ? 'Create Channel' : 'Create Group'}
                   </button>
                 </div>
               </form>
@@ -2410,7 +3181,7 @@ export function CommunityPage() {
                                   : lastMsg.author_id === user.id && room.kind !== 'channel'
                                     ? 'You: '
                                     : ''}
-                                {lastMsg.content}
+                                {resolveDisplayContent(lastMsg)}
                               </span>
                             </>
                           ) : (
@@ -2457,6 +3228,17 @@ export function CommunityPage() {
                 const subscriberCount = memberships.filter(
                   (m) => m.room_id === activeRoom.id
                 ).length;
+                const myActiveMember = memberships.find(
+                  (m) => m.room_id === activeRoom.id && m.user_id === user.id
+                );
+                const amActiveGroupAdmin =
+                  myActiveMember?.role === 'admin' ||
+                  myActiveMember?.role === 'moderator' ||
+                  activeRoom.created_by === user.id;
+                const groupIsReadOnlyForMe =
+                  activeRoom.kind === 'group' &&
+                  Boolean(activeRoom.only_admins_send) &&
+                  !amActiveGroupAdmin;
 
                 return (
                   <>
@@ -2472,67 +3254,116 @@ export function CommunityPage() {
                           <ArrowLeft className="w-4 h-4" />
                         </button>
 
-                        {activePartner ? (
-                          <AvatarBadge
-                            name={activePartner.name}
-                            avatarUrl={activePartner.avatar}
-                            sizeClass="w-10 h-10 text-xs"
-                            isOnline={partnerOnline}
-                          />
-                        ) : (
-                          <div className="w-10 h-10 rounded-full bg-li-accent/16 text-li-accent-strong flex items-center justify-center shrink-0">
-                            {activeRoom.kind === 'channel' ? (
-                              <Megaphone className="w-4 h-4" />
-                            ) : (
-                              <Users className="w-4 h-4" />
-                            )}
-                          </div>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (activeRoom.kind === 'group') {
+                              setShowGroupInfoDrawer(true);
+                            } else if (activeRoom.kind === 'dm') {
+                              setShowSecurityModal(true);
+                            }
+                          }}
+                          className={`flex items-center gap-3 min-w-0 text-left ${
+                            activeRoom.kind === 'channel' ? 'cursor-default' : 'cursor-pointer hover:opacity-85 transition-opacity'
+                          }`}
+                        >
+                          {activePartner ? (
+                            <AvatarBadge
+                              name={activePartner.name}
+                              avatarUrl={activePartner.avatar}
+                              sizeClass="w-10 h-10 text-xs"
+                              isOnline={partnerOnline}
+                            />
+                          ) : (
+                            <div className="w-10 h-10 rounded-full bg-li-accent/16 text-li-accent-strong flex items-center justify-center shrink-0">
+                              {activeRoom.kind === 'channel' ? (
+                                <Megaphone className="w-4 h-4" />
+                              ) : (
+                                <Users className="w-4 h-4" />
+                              )}
+                            </div>
+                          )}
 
-                        <div className="min-w-0">
-                          <h2 className="font-serif text-lg sm:text-xl font-medium text-[#111111] dark:text-white truncate">
-                            {activePartner ? activePartner.name : activeRoom.name}
-                          </h2>
-                          <p className="text-[11px] truncate flex items-center gap-1.5">
-                            {typingList.length > 0 ? (
-                              <span className="text-[#16a34a] dark:text-[#4ade80] font-medium">
-                                {activeRoom.kind === 'dm'
-                                  ? 'typing…'
-                                  : `${typingList[0]} is typing…`}
+                          <div className="min-w-0">
+                            <h2 className="font-serif text-lg sm:text-xl font-medium text-[#111111] dark:text-white truncate flex items-center gap-1.5">
+                              <span className="truncate">
+                                {activePartner ? activePartner.name : activeRoom.name}
                               </span>
-                            ) : activeRoom.kind === 'dm' ? (
-                              partnerOnline ? (
+                              {activeRoom.kind !== 'channel' && (
+                                <Lock
+                                  aria-label="End-to-end encrypted"
+                                  className="w-3.5 h-3.5 text-[#16a34a] dark:text-[#4ade80] shrink-0"
+                                />
+                              )}
+                            </h2>
+                            <p className="text-[11px] truncate flex items-center gap-1.5">
+                              {typingList.length > 0 ? (
                                 <span className="text-[#16a34a] dark:text-[#4ade80] font-medium">
-                                  online
+                                  {activeRoom.kind === 'dm'
+                                    ? 'typing…'
+                                    : `${typingList[0]} is typing…`}
+                                </span>
+                              ) : activeRoom.kind === 'dm' ? (
+                                partnerOnline ? (
+                                  <span className="text-[#16a34a] dark:text-[#4ade80] font-medium">
+                                    online · E2EE
+                                  </span>
+                                ) : (
+                                  <span className="text-[#6f6a62] dark:text-white/55">
+                                    {formatLastSeen(partnerPresence?.last_seen_at)} · E2EE
+                                  </span>
+                                )
+                              ) : activeRoom.kind === 'channel' ? (
+                                <span className="text-[#6f6a62] dark:text-white/55">
+                                  Broadcast channel ·{' '}
+                                  <span className="tabular-nums">
+                                    {Math.max(subscriberCount, 1)} subscribers
+                                  </span>
                                 </span>
                               ) : (
-                                <span className="text-[#6f6a62] dark:text-white/55">
-                                  {formatLastSeen(partnerPresence?.last_seen_at)}
+                                <span className="text-[#6f6a62] dark:text-white/55 truncate">
+                                  <span className="tabular-nums">
+                                    {Math.max(subscriberCount, 1)} members
+                                  </span>
+                                  {' · '}
+                                  <span className="text-[#16a34a] dark:text-[#4ade80] font-medium tabular-nums">
+                                    {activeRoomOnlineCount} online
+                                  </span>
+                                  {activeRoom.is_private ? ' · Invite-only' : ''}
+                                  {activeRoom.only_admins_send ? ' · Admins only' : ''}
                                 </span>
-                              )
-                            ) : activeRoom.kind === 'channel' ? (
-                              <span className="text-[#6f6a62] dark:text-white/55">
-                                Broadcast channel ·{' '}
-                                <span className="tabular-nums">
-                                  {Math.max(subscriberCount, 1)} subscribers
-                                </span>
-                              </span>
-                            ) : (
-                              <span className="text-[#6f6a62] dark:text-white/55">
-                                <span className="tabular-nums">
-                                  {Math.max(subscriberCount, readers.length + 1)} members
-                                </span>
-                                {' · '}
-                                <span className="text-[#16a34a] dark:text-[#4ade80] font-medium tabular-nums">
-                                  {activeRoomOnlineCount} online
-                                </span>
-                              </span>
-                            )}
-                          </p>
-                        </div>
+                              )}
+                            </p>
+                          </div>
+                        </button>
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0">
+                        {activeRoom.kind !== 'channel' && (
+                          <button
+                            type="button"
+                            onClick={() => setShowSecurityModal(true)}
+                            aria-label="Encryption & safety number"
+                            title="Encryption & safety number"
+                            className="w-8 h-8 rounded-full inline-flex items-center justify-center bg-black/[0.05] dark:bg-white/[0.08] text-[#16a34a] dark:text-[#4ade80] hover:bg-black/[0.09] dark:hover:bg-white/[0.14] cursor-pointer transition-colors"
+                          >
+                            <ShieldCheck className="w-4 h-4" />
+                          </button>
+                        )}
+
+                        {activeRoom.kind === 'group' && (
+                          <button
+                            type="button"
+                            onClick={() => setShowGroupInfoDrawer(true)}
+                            aria-label="Group info & members"
+                            title="Group info & members"
+                            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white hover:bg-black/[0.09] dark:hover:bg-white/[0.14] shrink-0 cursor-pointer transition-colors"
+                          >
+                            <Users className="w-3.5 h-3.5" />
+                            <span className="hidden sm:inline">Group Info</span>
+                          </button>
+                        )}
+
                         <button
                           type="button"
                           onClick={() => {
@@ -2549,7 +3380,7 @@ export function CommunityPage() {
                           <Search className="w-3.5 h-3.5" />
                         </button>
 
-                        {activeRoom.kind !== 'dm' && (
+                        {activeRoom.kind === 'channel' && (
                           <button
                             type="button"
                             onClick={() => void handleToggleSubscribe(activeRoom)}
@@ -2571,7 +3402,7 @@ export function CommunityPage() {
                             ) : (
                               <>
                                 <Bell className="w-3.5 h-3.5" />
-                                <span>{activeRoom.kind === 'channel' ? 'Subscribe' : 'Join'}</span>
+                                <span>Subscribe</span>
                               </>
                             )}
                           </button>
@@ -2611,7 +3442,7 @@ export function CommunityPage() {
                             Pinned message:
                           </span>
                           <span className="text-[#111111] dark:text-white/85 truncate">
-                            {pinnedRoomMessage.content}
+                            {resolveDisplayContent(pinnedRoomMessage)}
                           </span>
                         </div>
                       </button>
@@ -2629,6 +3460,19 @@ export function CommunityPage() {
                       onClick={() => setOpenMenuMsgId(null)}
                       className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-2.5"
                     >
+                      {activeRoom.kind !== 'channel' && (
+                        <div className="flex justify-center pb-2">
+                          <button
+                            type="button"
+                            onClick={() => setShowSecurityModal(true)}
+                            className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] bg-li-accent/12 text-[#5c564e] dark:text-white/70 hover:bg-li-accent/18 cursor-pointer transition-colors"
+                          >
+                            <Lock className="w-3 h-3 text-[#16a34a] dark:text-[#4ade80] shrink-0" />
+                            <span>End-to-end encrypted · Only members can read messages</span>
+                          </button>
+                        </div>
+                      )}
+
                       {loadingMessages ? (
                         <p className="text-xs text-[#6f6a62] dark:text-white/55 text-center py-8">
                           Loading messages…
@@ -2643,16 +3487,34 @@ export function CommunityPage() {
                               ? 'Try another search keyword.'
                               : activeRoom.kind === 'channel'
                                 ? 'Official dispatches from M.L. will appear here.'
-                                : 'Send a message to start chatting live.'}
+                                : 'Send an encrypted message to start chatting live.'}
                           </p>
                         </div>
                       ) : (
                         filteredRoomMessages.map((msg, idx) => {
-                          const isMine = msg.author_id === user.id;
                           const prevMsg = idx > 0 ? filteredRoomMessages[idx - 1] : null;
                           const currentDayLabel = formatChatDateDivider(msg.created_at);
                           const prevDayLabel = prevMsg ? formatChatDateDivider(prevMsg.created_at) : '';
                           const showDateDivider = currentDayLabel !== prevDayLabel;
+                          if (msg.is_system) {
+                            return (
+                              <React.Fragment key={msg.id}>
+                                {showDateDivider && (
+                                  <div className="flex justify-center py-2">
+                                    <span className="rounded-full px-3 py-1 text-[10px] font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#6f6a62] dark:text-white/60">
+                                      {currentDayLabel}
+                                    </span>
+                                  </div>
+                                )}
+                                <div className="flex justify-center py-1">
+                                  <span className="rounded-full px-3 py-1 text-[11px] bg-black/[0.05] dark:bg-white/[0.08] text-[#5c564e] dark:text-white/65">
+                                    {msg.content}
+                                  </span>
+                                </div>
+                              </React.Fragment>
+                            );
+                          }
+                          const isMine = msg.author_id === user.id;
                           const isSameAuthorGroup =
                             Boolean(prevMsg) &&
                             !showDateDivider &&
@@ -2689,9 +3551,7 @@ export function CommunityPage() {
                                   </div>
                                 )}
                                 <article
-                                  ref={(el) => {
-                                    messageNodeRefs.current[msg.id] = el;
-                                  }}
+                                  id={`chat-msg-${msg.id}`}
                                   className={`rounded-xl bg-li-canvas/55 p-4 sm:p-5 space-y-3 max-w-2xl transition-all ${
                                     highlightMsgId === msg.id
                                       ? 'ring-2 ring-li-accent'
@@ -2754,7 +3614,7 @@ export function CommunityPage() {
                                   </div>
 
                                   <p className="text-sm leading-relaxed text-[#111111] dark:text-white/90 whitespace-pre-wrap break-words">
-                                    {msg.content}
+                                    {resolveDisplayContent(msg)}
                                   </p>
 
                                   <div className="flex flex-wrap items-center gap-1.5">
@@ -2800,9 +3660,7 @@ export function CommunityPage() {
                               )}
 
                               <div
-                                ref={(el) => {
-                                  messageNodeRefs.current[msg.id] = el;
-                                }}
+                                id={`chat-msg-${msg.id}`}
                                 className={`flex items-end gap-2 ${
                                   isMine ? 'justify-end' : 'justify-start'
                                 } ${isSameAuthorGroup ? 'mt-0.5' : 'mt-2'}`}
@@ -2892,14 +3750,14 @@ export function CommunityPage() {
                                             {replied.author_name}
                                           </span>
                                           <span className="block opacity-75 line-clamp-1">
-                                            {replied.content}
+                                            {resolveDisplayContent(replied)}
                                           </span>
                                         </span>
                                       </button>
                                     )}
 
                                     <p className="text-sm leading-relaxed whitespace-pre-wrap break-words pr-3">
-                                      {msg.content}
+                                      {resolveDisplayContent(msg)}
                                     </p>
 
                                     <div className="flex items-center justify-end gap-1.5 text-[10px] opacity-65">
@@ -2990,7 +3848,9 @@ export function CommunityPage() {
                                         <button
                                           type="button"
                                           onClick={() => {
-                                            void navigator.clipboard.writeText(msg.content);
+                                            void navigator.clipboard.writeText(
+                                              resolveDisplayContent(msg)
+                                            );
                                             setCopiedMsgId(msg.id);
                                             window.setTimeout(() => setCopiedMsgId(null), 1500);
                                             setOpenMenuMsgId(null);
@@ -3007,7 +3867,7 @@ export function CommunityPage() {
                                             onClick={() => {
                                               setEditingTarget(msg);
                                               setReplyTarget(null);
-                                              setMessageDraft(msg.content);
+                                              setMessageDraft(resolveDisplayContent(msg));
                                               setOpenMenuMsgId(null);
                                             }}
                                             className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] text-[#111111] dark:text-white cursor-pointer"
@@ -3017,7 +3877,7 @@ export function CommunityPage() {
                                           </button>
                                         )}
 
-                                        {(isAdmin || isMine) && (
+                                        {isMine && (
                                           <button
                                             type="button"
                                             onClick={() => {
@@ -3031,7 +3891,7 @@ export function CommunityPage() {
                                           </button>
                                         )}
 
-                                        {(isMine || isAdmin) && (
+                                        {isMine && (
                                           <button
                                             type="button"
                                             onClick={() => {
@@ -3086,7 +3946,9 @@ export function CommunityPage() {
                                 : `Replying to ${replyTarget?.author_name}`}
                             </span>
                             <span className="block text-[#5c564e] dark:text-white/65 truncate">
-                              {(editingTarget || replyTarget)?.content}
+                              {(editingTarget || replyTarget)
+                                ? resolveDisplayContent((editingTarget || replyTarget)!)
+                                : ''}
                             </span>
                           </div>
                         </div>
@@ -3128,6 +3990,10 @@ export function CommunityPage() {
                       <div className="px-4 sm:px-6 py-3.5 bg-black/[0.02] dark:bg-white/[0.03] text-center text-xs text-[#6f6a62] dark:text-white/55">
                         Only M.L. and administrators can post broadcasts in this channel. Use
                         reactions above to respond.
+                      </div>
+                    ) : groupIsReadOnlyForMe ? (
+                      <div className="px-4 sm:px-6 py-3.5 bg-black/[0.02] dark:bg-white/[0.03] text-center text-xs text-[#6f6a62] dark:text-white/55">
+                        Only group admins can send messages in this group.
                       </div>
                     ) : (
                       <form
@@ -3216,30 +4082,201 @@ export function CommunityPage() {
               </button>
             </div>
             <p className="rounded-lg bg-li-canvas/55 px-3 py-2 text-xs text-[#5c564e] dark:text-white/70 line-clamp-2">
-              {forwardTarget.content}
+              {resolveDisplayContent(forwardTarget)}
             </p>
             <div className="max-h-60 overflow-y-auto space-y-1.5">
-              {rooms
-                .filter((r) => r.kind !== 'channel' || isAdmin)
-                .map((r) => {
-                  const partner = r.kind === 'dm' ? resolveDmPartner(r) : null;
-                  return (
-                    <button
-                      key={r.id}
-                      type="button"
-                      onClick={() => void handleForwardToRoom(r)}
-                      className="w-full flex items-center justify-between gap-3 rounded-lg bg-li-canvas/55 px-3 py-2.5 text-left hover:opacity-90 cursor-pointer"
-                    >
-                      <span className="text-xs font-medium text-[#111111] dark:text-white truncate">
-                        {partner ? partner.name : r.name}
-                      </span>
-                      <Forward className="w-3.5 h-3.5 text-li-accent-strong shrink-0" />
-                    </button>
-                  );
-                })}
+              {[...chatRooms, ...(isAdmin ? broadcastChannels : [])].map((r) => {
+                const partner = r.kind === 'dm' ? resolveDmPartner(r) : null;
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => void handleForwardToRoom(r)}
+                    className="w-full flex items-center justify-between gap-3 rounded-lg bg-li-canvas/55 px-3 py-2.5 text-left hover:opacity-90 cursor-pointer"
+                  >
+                    <span className="text-xs font-medium text-[#111111] dark:text-white truncate">
+                      {partner ? partner.name : r.name}
+                    </span>
+                    <Forward className="w-3.5 h-3.5 text-li-accent-strong shrink-0" />
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
+      )}
+
+      {/* Discover & Join Groups Modal */}
+      {showDiscoverModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setShowDiscoverModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-xl bg-white dark:bg-[#141414] p-5 sm:p-6 shadow-2xl space-y-5 max-h-[85vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3 className="font-serif text-xl font-medium text-[#111111] dark:text-white">
+                  Join a Group
+                </h3>
+                <p className="text-xs text-[#6f6a62] dark:text-white/55">
+                  Join with an invite link or browse public reader groups.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowDiscoverModal(false)}
+                aria-label="Close join group modal"
+                className="p-1.5 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/[0.08] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleJoinByInviteSubmit} className="space-y-2">
+              <label className="block text-[11px] font-semibold uppercase tracking-wide text-[#6f6a62] dark:text-white/50">
+                Invite Link or Code
+              </label>
+              <div className="flex items-center gap-2">
+                <div className="relative flex-1 min-w-0">
+                  <Link2 className="w-3.5 h-3.5 text-[#8e887f] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={inviteCodeInput}
+                    onChange={(e) => setInviteCodeInput(e.target.value)}
+                    placeholder="Paste invite link or code…"
+                    className="w-full pl-8 pr-3 py-2 rounded-lg bg-[#F2F3F5] dark:bg-white/[0.08] text-xs text-[#111111] dark:text-white focus:outline-none"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={joiningBusy || !inviteCodeInput.trim()}
+                  className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover cursor-pointer disabled:opacity-50 shrink-0"
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  <span>Join</span>
+                </button>
+              </div>
+            </form>
+
+            <div className="space-y-2">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#6f6a62] dark:text-white/50">
+                Public Reader Groups
+              </p>
+              {discoverableGroups.length === 0 ? (
+                <p className="rounded-lg bg-li-canvas/55 px-3 py-4 text-center text-xs text-[#6f6a62] dark:text-white/55">
+                  No public groups available right now. Create one or join with an invite link.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {discoverableGroups.map((group) => (
+                    <div
+                      key={group.id}
+                      className="rounded-xl bg-li-canvas/55 p-3 flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-[#111111] dark:text-white truncate">
+                          {group.name}
+                        </p>
+                        {group.description && (
+                          <p className="text-[11px] text-[#6f6a62] dark:text-white/55 line-clamp-1">
+                            {group.description}
+                          </p>
+                        )}
+                        <p className="text-[10px] text-[#6f6a62] dark:text-white/45 mt-0.5 tabular-nums">
+                          {group.member_count} {group.member_count === 1 ? 'member' : 'members'}
+                        </p>
+                      </div>
+                      {group.is_member ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowDiscoverModal(false);
+                            setMode('chats');
+                            setSelectedRoomId(group.id);
+                            setMobileShowThread(true);
+                          }}
+                          className="rounded-full px-3 py-1.5 text-xs font-medium bg-black/[0.06] dark:bg-white/[0.1] text-[#111111] dark:text-white cursor-pointer shrink-0"
+                        >
+                          Open
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={joiningBusy}
+                          onClick={() => void handleJoinPublicGroup(group.id)}
+                          className="rounded-full px-3.5 py-1.5 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover cursor-pointer disabled:opacity-50 shrink-0"
+                        >
+                          Join
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* WhatsApp-Style Group Info & Member Management Drawer */}
+      {showGroupInfoDrawer && activeRoom && activeRoom.kind === 'group' && (
+        <GroupInfoDrawer
+          room={activeRoom}
+          currentUserId={user.id}
+          currentUserName={displayName || 'Reader'}
+          currentUserAvatar={sanitizeCommunityAvatar(avatarUrl)}
+          members={memberships.filter((m) => m.room_id === activeRoom.id)}
+          readers={readers}
+          onlineUserIds={globalOnlineUserIds}
+          onClose={() => setShowGroupInfoDrawer(false)}
+          onUpdateInfo={handleUpdateGroupInfo}
+          onAddMembers={handleAddGroupMembers}
+          onRemoveMember={handleRemoveGroupMember}
+          onToggleMemberRole={handleToggleGroupMemberRole}
+          onRotateInvite={handleRotateGroupInvite}
+          onToggleMute={handleToggleGroupMute}
+          onLeaveGroup={handleLeaveActiveGroup}
+          onOpenSecurity={() => {
+            setShowGroupInfoDrawer(false);
+            setShowSecurityModal(true);
+          }}
+        />
+      )}
+
+      {/* E2EE Safety Number & Key Backup Modal */}
+      {showSecurityModal && (
+        <E2eeKeyModal
+          userId={user.id}
+          myKeys={myE2eeKeys}
+          partnerName={
+            activeRoom?.kind === 'dm' ? resolveDmPartner(activeRoom).name : null
+          }
+          partnerFingerprint={
+            activeRoom?.kind === 'dm'
+              ? peerKeysByUser[resolveDmPartner(activeRoom).id || '']?.fingerprint || null
+              : null
+          }
+          onKeysImported={(keys) => {
+            setMyE2eeKeys(keys);
+            myE2eeKeysRef.current = keys;
+            void supabase
+              .from('user_public_keys')
+              .upsert(
+                {
+                  user_id: user.id,
+                  public_key_jwk: keys.publicKeyJwk,
+                  fingerprint: keys.fingerprint,
+                  updated_at: new Date().toISOString()
+                },
+                { onConflict: 'user_id' }
+              )
+              .then(() => loadCommunityData());
+          }}
+          onClose={() => setShowSecurityModal(false)}
+        />
       )}
     </div>
   );

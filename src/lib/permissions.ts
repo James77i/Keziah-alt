@@ -2,6 +2,8 @@ export interface AdminPermissions {
   manage_pages: boolean;
   manage_books: boolean;
   manage_chapters: boolean;
+  manage_poetry: boolean;
+  manage_lens: boolean;
   manage_support: boolean;
   view_readers: boolean;
 }
@@ -12,6 +14,8 @@ export const FULL_ADMIN_PERMISSIONS: AdminPermissions = {
   manage_pages: true,
   manage_books: true,
   manage_chapters: true,
+  manage_poetry: true,
+  manage_lens: true,
   manage_support: true,
   view_readers: true
 };
@@ -20,6 +24,8 @@ export const READER_NO_PERMISSIONS: AdminPermissions = {
   manage_pages: false,
   manage_books: false,
   manage_chapters: false,
+  manage_poetry: false,
+  manage_lens: false,
   manage_support: false,
   view_readers: false
 };
@@ -43,6 +49,16 @@ export const ADMIN_PERMISSION_META: Array<{
     key: 'manage_chapters',
     label: 'Author Studio',
     description: 'Write, edit, reorder, and publish free or premium book chapters'
+  },
+  {
+    key: 'manage_poetry',
+    label: 'Poetry Room Studio',
+    description: 'Upload, edit, reorder, publish, or remove poems in The Poetry Room'
+  },
+  {
+    key: 'manage_lens',
+    label: 'Through My Lens Studio',
+    description: 'Create image categories, upload new photography, and manage albums'
   },
   {
     key: 'manage_support',
@@ -73,6 +89,8 @@ export const ADMIN_PERMISSION_PRESETS: Array<{
       manage_pages: true,
       manage_books: true,
       manage_chapters: true,
+      manage_poetry: true,
+      manage_lens: true,
       manage_support: false,
       view_readers: false
     }
@@ -84,6 +102,8 @@ export const ADMIN_PERMISSION_PRESETS: Array<{
       manage_pages: false,
       manage_books: false,
       manage_chapters: false,
+      manage_poetry: false,
+      manage_lens: false,
       manage_support: true,
       view_readers: true
     }
@@ -104,6 +124,8 @@ export function sanitizeAdminPermissions(raw: unknown): AdminPermissions {
     manage_pages: obj.manage_pages !== false,
     manage_books: obj.manage_books !== false,
     manage_chapters: obj.manage_chapters !== false,
+    manage_poetry: obj.manage_poetry !== false,
+    manage_lens: obj.manage_lens !== false,
     manage_support: obj.manage_support !== false,
     view_readers: obj.view_readers !== false
   };

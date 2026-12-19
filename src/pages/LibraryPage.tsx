@@ -11,11 +11,13 @@ import {
 } from '../lib/payments';
 import { useAuth } from '../context/AuthContext';
 import { ImageWithFallback } from '../components/ImageWithFallback';
+import { CmsBlockRenderer, useCmsPage } from '../components/CmsPageRenderer';
 
 type FilterTab = 'all' | BookStatus;
 
 export function LibraryPage() {
   const { user, isAdmin } = useAuth();
+  const cmsDoc = useCmsPage('library');
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const urlQuery = searchParams.get('q') ?? '';
@@ -139,19 +141,24 @@ export function LibraryPage() {
     setBusySlug(null);
   }
 
+  const heroBlock = cmsDoc.blocks.find((b) => b.id === 'library-hero');
+  const extraBlocks = cmsDoc.blocks.filter(
+    (b) => b.visible && b.id !== 'library-hero' && b.type !== 'builtin_module'
+  );
+
   return (
     <div className="max-w-[1260px] mx-auto px-5 sm:px-8 lg:px-12 py-7 sm:py-10 space-y-5">
       <div className="animate-enter flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="max-w-2xl">
           <p className="text-xs font-medium tracking-[0.2em] uppercase text-li-accent-strong">
-            A World of Stories
+            {heroBlock?.eyebrow || 'A World of Stories'}
           </p>
           <h1 className="mt-2 font-serif text-4xl sm:text-5xl font-medium text-[#111111] dark:text-white">
-            The Library
+            {heroBlock?.title || 'The Library'}
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-[#5c564e] dark:text-white/65">
-            Step into stories filled with secrets, emotions, unexpected discoveries and worlds
-            waiting to be explored.
+            {heroBlock?.subtitle ||
+              'Step into stories filled with secrets, emotions, unexpected discoveries and worlds waiting to be explored.'}
           </p>
         </div>
 
@@ -173,6 +180,12 @@ export function LibraryPage() {
           </div>
         )}
       </div>
+
+      {extraBlocks.map((block) => (
+        <div key={block.id} className="animate-enter-1">
+          <CmsBlockRenderer block={block} />
+        </div>
+      ))}
 
       {/* Filter & Search Bar */}
       <div className="animate-enter-1 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">

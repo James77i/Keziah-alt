@@ -1,28 +1,60 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ChevronLeft, ChevronRight, Lock, X } from 'lucide-react';
-import { PHOTO_ALBUMS, PHOTOS, type PhotoAlbum } from '../data/catalog';
 import { useAuth } from '../context/AuthContext';
 import { ImageWithFallback } from '../components/ImageWithFallback';
+import { CmsBlockRenderer, useCmsPage } from '../components/CmsPageRenderer';
+import {
+  LENS_UPDATED_EVENT,
+  fetchLensLibrary,
+  getCachedLensLibrary,
+  type LensLibraryData
+} from '../lib/lens';
 
-type AlbumFilter = 'albums' | PhotoAlbum['id'];
+type AlbumFilter = string;
 
 export function LensPage() {
   const { user } = useAuth();
+  const cmsDoc = useCmsPage('lens');
   const navigate = useNavigate();
+  const [library, setLibrary] = useState<LensLibraryData>(() => getCachedLensLibrary());
   const [view, setView] = useState<AlbumFilter>('albums');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
-  const effectiveView: AlbumFilter = user ? view : 'albums';
-  const visibleAlbums = user ? PHOTO_ALBUMS : PHOTO_ALBUMS.slice(0, 2);
-  const lockedAlbumsCount = Math.max(0, PHOTO_ALBUMS.length - visibleAlbums.length);
+  useEffect(() => {
+    let active = true;
+    const sync = async () => {
+      const res = await fetchLensLibrary();
+      if (active) setLibrary(res.data);
+    };
+    const timer = window.setTimeout(() => {
+      void sync();
+    }, 0);
+    const onUpdated = () => {
+      setLibrary(getCachedLensLibrary());
+    };
+    window.addEventListener(LENS_UPDATED_EVENT, onUpdated);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      window.removeEventListener(LENS_UPDATED_EVENT, onUpdated);
+    };
+  }, []);
+
+  const albums = library.albums;
+  const photos = library.photos;
+
+  const effectiveView: AlbumFilter =
+    user && (view === 'albums' || albums.some((a) => a.id === view)) ? view : 'albums';
+  const visibleAlbums = user ? albums : albums.slice(0, 2);
+  const lockedAlbumsCount = Math.max(0, albums.length - visibleAlbums.length);
 
   const visiblePhotos = useMemo(() => {
     if (!user || effectiveView === 'albums') return [];
-    return PHOTOS.filter((p) => p.album === effectiveView);
-  }, [effectiveView, user]);
+    return photos.filter((p) => p.album === effectiveView);
+  }, [effectiveView, photos, user]);
 
-  const activeAlbum = PHOTO_ALBUMS.find((a) => a.id === effectiveView);
+  const activeAlbum = albums.find((a) => a.id === effectiveView);
 
   const closeLightbox = useCallback(() => setLightboxIndex(null), []);
   const prevPhoto = useCallback(() => {
@@ -55,23 +87,33 @@ export function LensPage() {
       ? visiblePhotos[lightboxIndex]
       : null;
 
+  const heroBlock = cmsDoc.blocks.find((b) => b.id === 'lens-hero');
+  const extraBlocks = cmsDoc.blocks.filter(
+    (b) => b.visible && b.id !== 'lens-hero' && b.type !== 'builtin_module'
+  );
+
   return (
     <div className="max-w-[1220px] mx-auto px-5 sm:px-8 lg:px-12 py-7 sm:py-10">
       <div className="animate-enter text-center max-w-2xl mx-auto">
         <p className="text-xs font-medium tracking-[0.2em] uppercase text-li-accent-strong">
-          Visual Fragments
+          {heroBlock?.eyebrow || 'Visual Fragments · The World, As I See It'}
         </p>
         <h1 className="mt-3 font-serif italic text-4xl sm:text-6xl font-medium text-[#111111] dark:text-white">
-          Through My Lens
+          {heroBlock?.title || 'Through My Lens'}
         </h1>
-        <p className="mt-3 text-xs font-medium tracking-[0.18em] uppercase text-li-accent-strong">
-          The World, As I See It
-        </p>
         <p className="mt-4 font-serif italic text-lg leading-relaxed text-[#6E675F] dark:text-white/60">
-          Fragments of beauty captured along the way. Little moments of the world, just as I found
-          them.
+          {heroBlock?.subtitle ||
+            'Fragments of beauty captured along the way. Little moments of the world, just as I found them.'}
         </p>
       </div>
+
+      {extraBlocks.length > 0 && (
+        <div className="mt-6 space-y-4">
+          {extraBlocks.map((block) => (
+            <CmsBlockRenderer key={block.id} block={block} />
+          ))}
+        </div>
+      )}
 
       {/* Rounded Album Filter Bar */}
       {user ? (
@@ -88,10 +130,10 @@ export function LensPage() {
                 : 'bg-black/[0.05] dark:bg-white/[0.08] text-[#44403c] dark:text-white/75 hover:bg-black/[0.09] dark:hover:bg-white/[0.14]'
             }`}
           >
-            All Albums ({PHOTO_ALBUMS.length})
+            All Albums ({albums.length})
           </button>
 
-          {PHOTO_ALBUMS.map((album) => (
+          {albums.map((album) => (
             <button
               key={album.id}
               type="button"
@@ -112,7 +154,7 @@ export function LensPage() {
       ) : (
         <div className="animate-enter-1 mt-6 pb-4 flex flex-wrap items-center justify-center gap-2">
           <span className="rounded-full px-4 py-2 text-xs font-semibold bg-li-accent text-li-accent-fg shadow-sm">
-            Cover Preview ({visibleAlbums.length} of {PHOTO_ALBUMS.length} Albums)
+            Cover Preview ({visibleAlbums.length} of {albums.length} Albums)
           </span>
           <Link
             to="/account?redirect=%2Flens"
@@ -173,7 +215,7 @@ export function LensPage() {
                 <Lock className="w-4 h-4" />
               </div>
               <h2 className="font-serif text-2xl sm:text-3xl font-medium text-[#111111] dark:text-white">
-                Explore All {PHOTO_ALBUMS.length} Albums
+                Explore All {albums.length} Albums
               </h2>
               <p className="max-w-md mx-auto text-sm text-[#6E675F] dark:text-white/60">
                 Sign in or create a free Reader Account to unlock {lockedAlbumsCount} more photography

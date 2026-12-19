@@ -1,23 +1,24 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   BookOpen,
+  Camera,
   Check,
   CheckCircle2,
   Copy,
   CreditCard,
   Crown,
-  FileText,
+  Feather,
   Layers,
+  LayoutTemplate,
   LifeBuoy,
   Lock,
-  Plus,
   RefreshCw,
   Search,
   Send,
   Shield,
-  Trash2,
+  SlidersHorizontal,
   UserCheck,
   UserX,
   Users
@@ -26,10 +27,26 @@ import { BOOKS, PHOTO_ALBUMS, POEMS, getBookBySlug } from '../data/catalog';
 import { supabase, type RemoteChapterRow } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { SelectMenu } from '../components/SelectMenu';
+import { CmsDragBuilder } from '../components/CmsDragBuilder';
+import { AuthorStudio, type StudioRemoteBookRow } from '../components/AuthorStudio';
+import { PoetryStudio } from '../components/PoetryStudio';
+import { LensStudio } from '../components/LensStudio';
+import { CMS_SQL_SETUP } from '../lib/cms';
+import { POETRY_SQL_SETUP } from '../lib/poetry';
+import { LENS_SQL_SETUP } from '../lib/lens';
+import {
+  ADMIN_PERMISSION_META,
+  ADMIN_PERMISSION_PRESETS,
+  FULL_ADMIN_PERMISSIONS,
+  READER_NO_PERMISSIONS,
+  countGrantedPermissions,
+  sanitizeAdminPermissions,
+  type AdminPermissionKey,
+  type AdminPermissions
+} from '../lib/permissions';
 import {
   PAYSTACK_SQL_SETUP,
   formatNairaFromKobo,
-  getBookPriceKobo,
   type BookPurchaseRow
 } from '../lib/payments';
 import {
@@ -40,23 +57,18 @@ import {
   type SupportTicket
 } from '../lib/support';
 
-interface RemoteBookRow {
-  id: string;
-  slug: string;
-  title: string;
-  publication_status: string;
-  price_kobo?: number | null;
-}
-
 interface ReaderProfileRow {
   id: string;
   display_name?: string | null;
   email?: string | null;
   role?: string | null;
+  admin_permissions?: unknown;
   created_at?: string | null;
 }
 
-type AdminTab = 'overview' | 'books' | 'chapters' | 'readers' | 'support';
+type AdminTab = 'overview' | 'cms' | 'author' | 'poetry' | 'lens' | 'readers' | 'support';
+
+const DEFAULT_ADMIN_PERMISSIONS_JSON = JSON.stringify(FULL_ADMIN_PERMISSIONS);
 
 const SUPABASE_PERMISSIONS_SQL = `-- Run this in Supabase Dashboard -> SQL Editor
 grant usage on schema public to anon, authenticated, supabase_auth_admin;
@@ -66,6 +78,7 @@ create table if not exists public.profiles (
   display_name text,
   email text,
   role text not null default 'reader',
+  admin_permissions jsonb not null default '${DEFAULT_ADMIN_PERMISSIONS_JSON}'::jsonb,
   avatar_url text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -74,6 +87,7 @@ create table if not exists public.profiles (
 alter table if exists public.profiles add column if not exists display_name text;
 alter table if exists public.profiles add column if not exists email text;
 alter table if exists public.profiles add column if not exists role text default 'reader';
+alter table if exists public.profiles add column if not exists admin_permissions jsonb default '${DEFAULT_ADMIN_PERMISSIONS_JSON}'::jsonb;
 alter table if exists public.profiles add column if not exists avatar_url text;
 alter table if exists public.profiles add column if not exists created_at timestamptz default now();
 alter table if exists public.profiles add column if not exists updated_at timestamptz default now();
@@ -113,7 +127,8 @@ set email = u.email,
     role = case
       when lower(coalesce(u.email, '')) = 'iamimohjames@gmail.com' and u.email_confirmed_at is not null then 'super_admin'
       else coalesce(nullif(p.role, ''), 'reader')
-    end
+    end,
+    admin_permissions = coalesce(p.admin_permissions, '${DEFAULT_ADMIN_PERMISSIONS_JSON}'::jsonb)
 from auth.users u
 where u.id = p.id;
 
@@ -227,7 +242,33 @@ $$;
 revoke all on function public.is_luminous_admin() from public;
 grant execute on function public.is_luminous_admin() to anon, authenticated;
 
-create or replace function public.assign_user_role(target_user_id uuid, new_role text)
+create or replace function public.has_admin_permission(perm_key text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, auth
+as $$
+  select
+    public.is_luminous_super_admin()
+    or exists (
+      select 1
+      from public.profiles p
+      where p.id = auth.uid()
+        and p.role = 'admin'
+        and coalesce((p.admin_permissions->>perm_key)::boolean, true) = true
+    );
+$$;
+
+revoke all on function public.has_admin_permission(text) from public;
+grant execute on function public.has_admin_permission(text) to anon, authenticated;
+
+drop function if exists public.assign_user_role(uuid, text);
+create or replace function public.assign_user_role(
+  target_user_id uuid,
+  new_role text,
+  new_permissions jsonb default null
+)
 returns void
 language plpgsql
 security definer
@@ -236,9 +277,10 @@ as $$
 declare
   v_target_email text;
   v_target_role text;
+  v_perms jsonb;
 begin
   if not public.is_luminous_super_admin() then
-    raise exception 'Only the Super Admin can assign or revoke admin roles.';
+    raise exception 'Only the Super Admin can assign or restrict admin roles.';
   end if;
 
   if new_role not in ('reader', 'admin') then
@@ -259,22 +301,38 @@ begin
     raise exception 'Super Admin role cannot be modified.';
   end if;
 
-  insert into public.profiles (id, email, display_name, role, updated_at)
+  v_perms := case
+    when new_role = 'reader' then '{"manage_pages":false,"manage_books":false,"manage_chapters":false,"manage_poetry":false,"manage_lens":false,"manage_support":false,"view_readers":false}'::jsonb
+    when new_permissions is not null and jsonb_typeof(new_permissions) = 'object' then jsonb_build_object(
+      'manage_pages', coalesce((new_permissions->>'manage_pages')::boolean, false),
+      'manage_books', coalesce((new_permissions->>'manage_books')::boolean, false),
+      'manage_chapters', coalesce((new_permissions->>'manage_chapters')::boolean, false),
+      'manage_poetry', coalesce((new_permissions->>'manage_poetry')::boolean, false),
+      'manage_lens', coalesce((new_permissions->>'manage_lens')::boolean, false),
+      'manage_support', coalesce((new_permissions->>'manage_support')::boolean, false),
+      'view_readers', coalesce((new_permissions->>'view_readers')::boolean, false)
+    )
+    else '${DEFAULT_ADMIN_PERMISSIONS_JSON}'::jsonb
+  end;
+
+  insert into public.profiles (id, email, display_name, role, admin_permissions, updated_at)
   values (
     target_user_id,
     v_target_email,
     coalesce(nullif(split_part(v_target_email, '@', 1), ''), 'Reader'),
     new_role,
+    v_perms,
     now()
   )
   on conflict (id) do update
     set role = new_role,
+        admin_permissions = v_perms,
         updated_at = now();
 end;
 $$;
 
-revoke all on function public.assign_user_role(uuid, text) from public;
-grant execute on function public.assign_user_role(uuid, text) to authenticated;
+revoke all on function public.assign_user_role(uuid, text, jsonb) from public;
+grant execute on function public.assign_user_role(uuid, text, jsonb) to authenticated;
 
 ${PAYSTACK_SQL_SETUP}
 
@@ -285,8 +343,8 @@ create policy "books_select_policy" on public.books
 drop policy if exists "books_admin_write_policy" on public.books;
 create policy "books_admin_write_policy" on public.books
   for all to authenticated
-  using (public.is_luminous_admin())
-  with check (public.is_luminous_admin());
+  using (public.has_admin_permission('manage_books'))
+  with check (public.has_admin_permission('manage_books'));
 
 alter table public.chapters enable row level security;
 drop policy if exists "chapters_select_policy" on public.chapters;
@@ -312,14 +370,14 @@ create policy "chapters_select_policy" on public.chapters
 drop policy if exists "chapters_admin_write_policy" on public.chapters;
 create policy "chapters_admin_write_policy" on public.chapters
   for all to authenticated
-  using (public.is_luminous_admin())
-  with check (public.is_luminous_admin());
+  using (public.has_admin_permission('manage_chapters'))
+  with check (public.has_admin_permission('manage_chapters'));
 
 alter table public.profiles enable row level security;
 drop policy if exists "profiles_select_policy" on public.profiles;
 create policy "profiles_select_policy" on public.profiles
   for select to authenticated
-  using (id = auth.uid() or public.is_luminous_admin());
+  using (id = auth.uid() or public.has_admin_permission('view_readers'));
 drop policy if exists "profiles_insert_policy" on public.profiles;
 create policy "profiles_insert_policy" on public.profiles
   for insert to authenticated
@@ -337,6 +395,9 @@ create policy "profiles_update_policy" on public.profiles
       and coalesce(role, 'reader') = coalesce(
         (select p.role from public.profiles p where p.id = auth.uid()),
         'reader'
+      )
+      and admin_permissions is not distinct from (
+        select p.admin_permissions from public.profiles p where p.id = auth.uid()
       )
     )
     or (public.is_luminous_super_admin() and role in ('reader', 'admin'))
@@ -365,13 +426,30 @@ create policy "bookmarks_owner_policy" on public.bookmarks
 
 ${SUPPORT_SQL_SETUP}
 
+drop policy if exists "support_tickets_admin_select_policy" on public.support_tickets;
+create policy "support_tickets_admin_select_policy" on public.support_tickets
+  for select to authenticated
+  using (user_id = auth.uid() or public.has_admin_permission('manage_support'));
+drop policy if exists "support_tickets_admin_update_policy" on public.support_tickets;
+create policy "support_tickets_admin_update_policy" on public.support_tickets
+  for update to authenticated
+  using (public.has_admin_permission('manage_support'))
+  with check (public.has_admin_permission('manage_support'));
+
+${CMS_SQL_SETUP}
+
+${POETRY_SQL_SETUP}
+
+${LENS_SQL_SETUP}
+
 notify pgrst, 'reload schema';`;
 
 export function AdminDashboardPage() {
-  const { user, isAdmin, isSuperAdmin, loading: authLoading } = useAuth();
+  const { user, isAdmin, isSuperAdmin, adminPermissions, hasPermission, loading: authLoading } =
+    useAuth();
 
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
-  const [remoteBooks, setRemoteBooks] = useState<RemoteBookRow[]>([]);
+  const [remoteBooks, setRemoteBooks] = useState<StudioRemoteBookRow[]>([]);
   const [remoteChapters, setRemoteChapters] = useState<RemoteChapterRow[]>([]);
   const [profiles, setProfiles] = useState<ReaderProfileRow[]>([]);
   const [purchases, setPurchases] = useState<BookPurchaseRow[]>([]);
@@ -383,25 +461,10 @@ export function AdminDashboardPage() {
   } | null>(null);
   const [readerSearch, setReaderSearch] = useState('');
   const [busyRoleUserId, setBusyRoleUserId] = useState<string | null>(null);
-  const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
-  const [busyPriceSlug, setBusyPriceSlug] = useState<string | null>(null);
+  const [expandedPermsUserId, setExpandedPermsUserId] = useState<string | null>(null);
 
   const [dataLoading, setDataLoading] = useState(false);
   const [statusBanner, setStatusBanner] = useState<{ text: string; isError: boolean } | null>(null);
-
-  // Create chapter form state
-  const [selectedBookId, setSelectedBookId] = useState('');
-  const [chapterNumber, setChapterNumber] = useState('1');
-  const [chapterSlug, setChapterSlug] = useState('');
-  const [chapterTitle, setChapterTitle] = useState('');
-  const [chapterContent, setChapterContent] = useState('');
-  const [chapterAccess, setChapterAccess] = useState<'free' | 'premium'>('free');
-  const [chapterPubStatus, setChapterPubStatus] = useState<'published_public' | 'draft'>(
-    'published_public'
-  );
-  const [savingChapter, setSavingChapter] = useState(false);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [busyBookSlug, setBusyBookSlug] = useState<string | null>(null);
   const [sqlCopied, setSqlCopied] = useState(false);
 
   // Customer service ticket management state
@@ -411,12 +474,23 @@ export function AdminDashboardPage() {
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [busyTicketId, setBusyTicketId] = useState<string | null>(null);
 
+  const canManagePages = hasPermission('manage_pages');
+  const canManageBooks = hasPermission('manage_books');
+  const canManageChapters = hasPermission('manage_chapters');
+  const canManagePoetry = hasPermission('manage_poetry');
+  const canManageLens = hasPermission('manage_lens');
+  const canManageSupport = hasPermission('manage_support');
+  const canViewReaders = isSuperAdmin || hasPermission('view_readers');
+  const grantedCount = isSuperAdmin
+    ? ADMIN_PERMISSION_META.length
+    : countGrantedPermissions(adminPermissions);
+
   const loadAdminData = useCallback(async () => {
     if (!user || !isAdmin) return;
     setDataLoading(true);
     setStatusBanner(null);
 
-    const [booksWithPriceRes, chaptersRes, profilesWithEmailRes, purchasesRes, ticketsRes] =
+    const [booksWithPriceRes, chaptersRes, profilesWithPermsRes, purchasesRes, ticketsRes] =
       await Promise.all([
         supabase
           .from('books')
@@ -426,17 +500,22 @@ export function AdminDashboardPage() {
           .from('chapters')
           .select('id, chapter_number, slug, title, content, access_level, publication_status, book_id')
           .order('chapter_number', { ascending: true }),
-        supabase.from('profiles').select('id, display_name, email, role, created_at').limit(150),
+        supabase
+          .from('profiles')
+          .select('id, display_name, email, role, admin_permissions, created_at')
+          .limit(150),
         supabase
           .from('book_purchases')
           .select('id, user_id, user_email, book_slug, paystack_reference, amount_kobo, currency, status, paid_at, created_at')
           .order('paid_at', { ascending: false })
           .limit(50),
-        fetchAllSupportTicketsAdmin()
+        canManageSupport
+          ? fetchAllSupportTicketsAdmin()
+          : Promise.resolve({ tickets: [] as SupportTicket[], needsSqlSetup: false })
       ]);
 
-    let finalBooksRes: { data: RemoteBookRow[] | null; error: { message: string } | null } = {
-      data: (booksWithPriceRes.data as RemoteBookRow[] | null) || null,
+    let finalBooksRes: { data: StudioRemoteBookRow[] | null; error: { message: string } | null } = {
+      data: (booksWithPriceRes.data as StudioRemoteBookRow[] | null) || null,
       error: booksWithPriceRes.error
     };
     if (booksWithPriceRes.error && booksWithPriceRes.error.message.includes('price_kobo')) {
@@ -445,16 +524,20 @@ export function AdminDashboardPage() {
         .select('id, slug, title, publication_status')
         .order('title');
       finalBooksRes = {
-        data: (fallbackBooks.data as RemoteBookRow[] | null) || null,
+        data: (fallbackBooks.data as StudioRemoteBookRow[] | null) || null,
         error: fallbackBooks.error
       };
     }
 
     let finalProfilesRes: { data: ReaderProfileRow[] | null; error: { message: string } | null } = {
-      data: (profilesWithEmailRes.data as ReaderProfileRow[] | null) || null,
-      error: profilesWithEmailRes.error
+      data: (profilesWithPermsRes.data as ReaderProfileRow[] | null) || null,
+      error: profilesWithPermsRes.error
     };
-    if (profilesWithEmailRes.error && profilesWithEmailRes.error.message.includes('email')) {
+    if (
+      profilesWithPermsRes.error &&
+      (profilesWithPermsRes.error.message.includes('admin_permissions') ||
+        profilesWithPermsRes.error.message.includes('email'))
+    ) {
       const fallbackProfiles = await supabase
         .from('profiles')
         .select('id, display_name, role, created_at')
@@ -468,10 +551,11 @@ export function AdminDashboardPage() {
     const errors: string[] = [];
     if (finalBooksRes.error) errors.push(`Books: ${finalBooksRes.error.message}`);
     if (chaptersRes.error) errors.push(`Chapters: ${chaptersRes.error.message}`);
-    if (finalProfilesRes.error) errors.push(`Readers: ${finalProfilesRes.error.message}`);
+    if (finalProfilesRes.error && canViewReaders) {
+      errors.push(`Readers: ${finalProfilesRes.error.message}`);
+    }
 
-    const fetchedBooks = finalBooksRes.data || [];
-    setRemoteBooks(fetchedBooks);
+    setRemoteBooks(finalBooksRes.data || []);
     setRemoteChapters((chaptersRes.data as RemoteChapterRow[] | null) || []);
     setProfiles(finalProfilesRes.data || []);
     setSupportTickets(ticketsRes.tickets);
@@ -484,23 +568,6 @@ export function AdminDashboardPage() {
       setPurchases((purchasesRes.data as BookPurchaseRow[] | null) || []);
       setPaystackNeedsSql(false);
     }
-
-    setPriceDrafts((prev) => {
-      const next = { ...prev };
-      for (const b of BOOKS) {
-        if (next[b.slug] === undefined) {
-          const remote = fetchedBooks.find((r) => r.slug === b.slug);
-          const kobo = getBookPriceKobo(
-            b.slug,
-            typeof remote?.price_kobo === 'number' ? { [b.slug]: remote.price_kobo } : undefined
-          );
-          next[b.slug] = String(Math.round(kobo / 100));
-        }
-      }
-      return next;
-    });
-
-    setSelectedBookId((prev) => prev || fetchedBooks[0]?.id || '');
 
     fetch('/api/paystack/status')
       .then((res) => (res.ok ? res.json() : null))
@@ -529,7 +596,7 @@ export function AdminDashboardPage() {
       setStatusBanner({ text: errors.join(' · '), isError: true });
     }
     setDataLoading(false);
-  }, [isAdmin, user]);
+  }, [canManageSupport, canViewReaders, isAdmin, user]);
 
   useEffect(() => {
     if (!user || !isAdmin) return;
@@ -544,12 +611,6 @@ export function AdminDashboardPage() {
     []
   );
 
-  const bookTitleById = useMemo(() => {
-    const map = new Map<string, string>();
-    remoteBooks.forEach((b) => map.set(b.id, b.title));
-    return map;
-  }, [remoteBooks]);
-
   const filteredProfiles = useMemo(() => {
     const q = readerSearch.trim().toLowerCase();
     if (!q) return profiles;
@@ -561,31 +622,44 @@ export function AdminDashboardPage() {
     );
   }, [profiles, readerSearch]);
 
-  async function handleAssignUserRole(profile: ReaderProfileRow, nextRole: 'reader' | 'admin') {
+  async function handleAssignUserRoleAndPermissions(
+    profile: ReaderProfileRow,
+    nextRole: 'reader' | 'admin',
+    nextPermissions: AdminPermissions
+  ) {
     if (!isSuperAdmin) return;
     setBusyRoleUserId(profile.id);
     setStatusBanner(null);
 
     const { error: rpcErr } = await supabase.rpc('assign_user_role', {
       target_user_id: profile.id,
-      new_role: nextRole
+      new_role: nextRole,
+      new_permissions: nextPermissions
     });
 
     if (!rpcErr) {
       setProfiles((prev) =>
-        prev.map((row) => (row.id === profile.id ? { ...row, role: nextRole } : row))
+        prev.map((row) =>
+          row.id === profile.id
+            ? { ...row, role: nextRole, admin_permissions: nextPermissions }
+            : row
+        )
       );
+      if (nextRole === 'admin') {
+        setExpandedPermsUserId(profile.id);
+      }
+      const allowed = countGrantedPermissions(nextPermissions);
       setStatusBanner({
-        text: `${profile.display_name || profile.email || 'User'} is now assigned the ${
-          nextRole === 'admin' ? 'Admin' : 'Reader'
-        } role.`,
+        text:
+          nextRole === 'admin'
+            ? `Updated ${profile.display_name || profile.email || 'User'} as Admin (${allowed}/${ADMIN_PERMISSION_META.length} permissions active).`
+            : `${profile.display_name || profile.email || 'User'} returned to Reader access.`,
         isError: false
       });
       setBusyRoleUserId(null);
       return;
     }
 
-    // Fallback to direct table update if assign_user_role RPC hasn't been created in SQL Editor yet
     if (
       rpcErr.message.toLowerCase().includes('assign_user_role') ||
       rpcErr.message.toLowerCase().includes('could not find the function')
@@ -602,10 +676,14 @@ export function AdminDashboardPage() {
         });
       } else {
         setProfiles((prev) =>
-          prev.map((row) => (row.id === profile.id ? { ...row, role: nextRole } : row))
+          prev.map((row) =>
+            row.id === profile.id
+              ? { ...row, role: nextRole, admin_permissions: nextPermissions }
+              : row
+          )
         );
         setStatusBanner({
-          text: `${profile.display_name || 'User'} updated to ${nextRole}.`,
+          text: `Role updated to ${nextRole}. Run the updated SQL block below to persist fine-grained activity restrictions in Supabase.`,
           isError: false
         });
       }
@@ -616,238 +694,48 @@ export function AdminDashboardPage() {
     setBusyRoleUserId(null);
   }
 
-  async function handleSaveBookPrice(bookSlug: string, bookTitle: string, currentRow?: RemoteBookRow) {
-    const rawNaira = Number((priceDrafts[bookSlug] || '').trim());
-    if (!Number.isFinite(rawNaira) || rawNaira < 100 || rawNaira > 1000000) {
-      setStatusBanner({
-        text: 'Enter a valid Naira price between ₦100 and ₦1,000,000.',
-        isError: true
-      });
-      return;
-    }
-
-    const priceKobo = Math.round(rawNaira * 100);
-    setBusyPriceSlug(bookSlug);
-    setStatusBanner(null);
-
-    if (!currentRow) {
-      const { data, error } = await supabase
-        .from('books')
-        .insert({
-          slug: bookSlug,
-          title: bookTitle,
-          publication_status: 'published',
-          price_kobo: priceKobo
-        })
-        .select('id, slug, title, publication_status, price_kobo')
-        .single();
-
-      if (error) {
-        setStatusBanner({
-          text: `${error.message} (Run the updated SQL Fix under Readers & Access if price_kobo is missing.)`,
-          isError: true
-        });
-      } else if (data) {
-        setRemoteBooks((prev) => [...prev, data as RemoteBookRow]);
-        setStatusBanner({
-          text: `Saved ${formatNairaFromKobo(priceKobo)} price for "${bookTitle}".`,
-          isError: false
-        });
-      }
-    } else {
-      const { error } = await supabase
-        .from('books')
-        .update({ price_kobo: priceKobo })
-        .eq('id', currentRow.id);
-
-      if (error) {
-        setStatusBanner({
-          text: `${error.message} (Run the updated SQL Fix under Readers & Access if price_kobo is missing.)`,
-          isError: true
-        });
-      } else {
-        setRemoteBooks((prev) =>
-          prev.map((row) => (row.id === currentRow.id ? { ...row, price_kobo: priceKobo } : row))
-        );
-        setStatusBanner({
-          text: `Updated "${bookTitle}" price to ${formatNairaFromKobo(priceKobo)}.`,
-          isError: false
-        });
-      }
-    }
-
-    setBusyPriceSlug(null);
+  async function handleTogglePermission(
+    profile: ReaderProfileRow,
+    key: AdminPermissionKey
+  ) {
+    const current = sanitizeAdminPermissions(profile.admin_permissions);
+    const updated: AdminPermissions = {
+      ...current,
+      [key]: !current[key]
+    };
+    await handleAssignUserRoleAndPermissions(profile, 'admin', updated);
   }
 
-  async function handleSyncOrToggleBook(bookSlug: string, bookTitle: string, currentRow?: RemoteBookRow) {
-    setBusyBookSlug(bookSlug);
-    setStatusBanner(null);
+  const availableTabs = useMemo(
+    () =>
+      [
+        { id: 'overview' as const, label: 'Overview', icon: Layers, allowed: true },
+        { id: 'cms' as const, label: 'Page Builder', icon: LayoutTemplate, allowed: canManagePages },
+        {
+          id: 'author' as const,
+          label: 'Author Studio',
+          icon: Feather,
+          allowed: canManageChapters || canManageBooks
+        },
+        { id: 'poetry' as const, label: 'Poetry Room', icon: BookOpen, allowed: canManagePoetry },
+        { id: 'lens' as const, label: 'Through My Lens', icon: Camera, allowed: canManageLens },
+        { id: 'readers' as const, label: 'Readers & Access', icon: Users, allowed: canViewReaders },
+        { id: 'support' as const, label: 'Customer Service', icon: LifeBuoy, allowed: canManageSupport }
+      ].filter((t) => t.allowed),
+    [
+      canManageBooks,
+      canManageChapters,
+      canManageLens,
+      canManagePages,
+      canManagePoetry,
+      canManageSupport,
+      canViewReaders
+    ]
+  );
 
-    if (!currentRow) {
-      const { data, error } = await supabase
-        .from('books')
-        .insert({
-          slug: bookSlug,
-          title: bookTitle,
-          publication_status: 'published'
-        })
-        .select('id, slug, title, publication_status')
-        .single();
-
-      if (error) {
-        setStatusBanner({ text: error.message, isError: true });
-      } else if (data) {
-        setRemoteBooks((prev) => [...prev, data as RemoteBookRow]);
-        setSelectedBookId((prev) => prev || (data as RemoteBookRow).id);
-        setStatusBanner({ text: `Synced "${bookTitle}" to Supabase.`, isError: false });
-      }
-    } else {
-      const nextStatus =
-        currentRow.publication_status === 'published' ? 'draft' : 'published';
-      const { error } = await supabase
-        .from('books')
-        .update({ publication_status: nextStatus })
-        .eq('id', currentRow.id);
-
-      if (error) {
-        setStatusBanner({ text: error.message, isError: true });
-      } else {
-        setRemoteBooks((prev) =>
-          prev.map((row) =>
-            row.id === currentRow.id ? { ...row, publication_status: nextStatus } : row
-          )
-        );
-        setStatusBanner({
-          text: `"${bookTitle}" marked as ${nextStatus}.`,
-          isError: false
-        });
-      }
-    }
-
-    setBusyBookSlug(null);
-  }
-
-  async function handleCreateChapter(e: React.FormEvent) {
-    e.preventDefault();
-    if (!selectedBookId) {
-      setStatusBanner({
-        text: 'Sync a book to the catalog first so you can attach chapters to it.',
-        isError: true
-      });
-      return;
-    }
-
-    const parsedNumber = Number(chapterNumber);
-    if (!Number.isInteger(parsedNumber) || parsedNumber < 1 || parsedNumber > 500) {
-      setStatusBanner({ text: 'Chapter number must be an integer between 1 and 500.', isError: true });
-      return;
-    }
-
-    const cleanTitle = chapterTitle.trim().slice(0, 160);
-    const cleanSlug = (chapterSlug.trim() || `chapter-${parsedNumber}`)
-      .toLowerCase()
-      .replace(/[^a-z0-9-]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 100);
-
-    const cleanContent = chapterContent.trim();
-    if (!cleanTitle || !cleanSlug || !cleanContent) {
-      setStatusBanner({
-        text: 'Please provide a chapter title, slug, and chapter content.',
-        isError: true
-      });
-      return;
-    }
-    if (cleanContent.length > 200000) {
-      setStatusBanner({
-        text: 'Chapter content exceeds the 200,000-character limit.',
-        isError: true
-      });
-      return;
-    }
-
-    const safeAccess = chapterAccess === 'premium' ? 'premium' : 'free';
-    const safePubStatus = chapterPubStatus === 'draft' ? 'draft' : 'published_public';
-
-    setSavingChapter(true);
-    setStatusBanner(null);
-
-    const { data, error } = await supabase
-      .from('chapters')
-      .insert({
-        book_id: selectedBookId,
-        chapter_number: parsedNumber,
-        slug: cleanSlug,
-        title: cleanTitle,
-        content: chapterContent.trim(),
-        access_level: safeAccess,
-        publication_status: safePubStatus
-      })
-      .select('id, chapter_number, slug, title, content, access_level, publication_status, book_id')
-      .single();
-
-    if (error) {
-      setStatusBanner({ text: error.message, isError: true });
-    } else if (data) {
-      setRemoteChapters((prev) =>
-        [...prev, data as RemoteChapterRow].sort((a, b) => a.chapter_number - b.chapter_number)
-      );
-      setChapterNumber(String(parsedNumber + 1));
-      setChapterSlug('');
-      setChapterTitle('');
-      setChapterContent('');
-      setStatusBanner({
-        text: `Chapter ${parsedNumber}: "${cleanTitle}" saved.`,
-        isError: false
-      });
-    }
-
-    setSavingChapter(false);
-  }
-
-  async function handleToggleChapterPub(chapter: RemoteChapterRow) {
-    const nextStatus =
-      chapter.publication_status === 'published_public' ? 'draft' : 'published_public';
-    const { error } = await supabase
-      .from('chapters')
-      .update({ publication_status: nextStatus })
-      .eq('id', chapter.id);
-
-    if (error) {
-      setStatusBanner({ text: error.message, isError: true });
-    } else {
-      setRemoteChapters((prev) =>
-        prev.map((c) => (c.id === chapter.id ? { ...c, publication_status: nextStatus } : c))
-      );
-    }
-  }
-
-  async function handleToggleChapterAccess(chapter: RemoteChapterRow) {
-    const nextAccess = chapter.access_level === 'free' ? 'premium' : 'free';
-    const { error } = await supabase
-      .from('chapters')
-      .update({ access_level: nextAccess })
-      .eq('id', chapter.id);
-
-    if (error) {
-      setStatusBanner({ text: error.message, isError: true });
-    } else {
-      setRemoteChapters((prev) =>
-        prev.map((c) => (c.id === chapter.id ? { ...c, access_level: nextAccess } : c))
-      );
-    }
-  }
-
-  async function handleDeleteChapter(id: string) {
-    const { error } = await supabase.from('chapters').delete().eq('id', id);
-    if (error) {
-      setStatusBanner({ text: error.message, isError: true });
-    } else {
-      setRemoteChapters((prev) => prev.filter((c) => c.id !== id));
-      setConfirmDeleteId(null);
-      setStatusBanner({ text: 'Chapter deleted.', isError: false });
-    }
-  }
+  const effectiveTab: AdminTab = availableTabs.some((t) => t.id === activeTab)
+    ? activeTab
+    : 'overview';
 
   if (authLoading) {
     return (
@@ -898,21 +786,21 @@ export function AdminDashboardPage() {
   }
 
   return (
-    <div className="max-w-[1260px] mx-auto px-5 sm:px-8 lg:px-12 py-7 sm:py-10 space-y-4">
+    <div className="max-w-[1320px] mx-auto px-5 sm:px-8 lg:px-10 py-7 sm:py-10 space-y-4">
       {/* Header */}
       <header className="animate-enter flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="inline-flex items-center gap-2 text-xs font-medium tracking-[0.18em] uppercase text-li-accent-strong">
             {isSuperAdmin ? <Crown className="w-3.5 h-3.5" /> : <Shield className="w-3.5 h-3.5" />}
-            <span>{isSuperAdmin ? 'Super Admin Control Center' : 'Website Control Center'}</span>
+            <span>{isSuperAdmin ? 'Super Admin Control Center' : 'Admin Studio'}</span>
           </div>
           <h1 className="mt-2 font-serif text-4xl sm:text-5xl font-medium text-[#111111] dark:text-white">
-            {isSuperAdmin ? 'Super Admin Dashboard' : 'Website Admin Dashboard'}
+            {isSuperAdmin ? 'Super Admin CMS & Studio' : 'Website Admin Dashboard'}
           </h1>
           <p className="mt-1.5 text-sm text-[#5c564e] dark:text-white/65">
             {isSuperAdmin
-              ? 'Full oversight over stories, live chapters, admin role assignments, and Paystack premium unlocks.'
-              : 'Manage stories, live chapters, publication status, and reader support across Luminous Ink.'}
+              ? 'Drag-and-drop page builder, Book Author Studio, Paystack unlocks, and granular admin activity restrictions.'
+              : `Active access: ${grantedCount} of ${ADMIN_PERMISSION_META.length} studio permissions granted by the Super Admin.`}
           </p>
         </div>
 
@@ -926,6 +814,13 @@ export function AdminDashboardPage() {
             <RefreshCw className={`w-3.5 h-3.5 ${dataLoading ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
           </button>
+          <Link
+            to="/author"
+            className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white hover:bg-black/[0.09] dark:hover:bg-white/[0.14] transition-all"
+          >
+            <Feather className="w-3.5 h-3.5 text-li-accent-strong" />
+            <span>Author Page</span>
+          </Link>
           <Link
             to="/account"
             className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-all"
@@ -949,37 +844,17 @@ export function AdminDashboardPage() {
         </div>
       )}
 
-      {statusBanner?.isError && statusBanner.text.toLowerCase().includes('permission denied') && (
-        <div className="rounded-xl bg-li-surface shadow-xs p-5 sm:p-6 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 className="font-serif text-xl font-medium text-[#111111] dark:text-white">
-                Fix Supabase Table Permissions
-              </h2>
-              <p className="mt-1 text-xs leading-relaxed text-[#5c564e] dark:text-white/65">
-                Your tables exist in Supabase, but Postgres table grants or Row-Level Security policies are blocking access. Copy this SQL and run it once in{' '}
-                <span className="font-semibold text-[#111111] dark:text-white">
-                  Supabase Dashboard → SQL Editor
-                </span>
-                , then click Refresh.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                void navigator.clipboard.writeText(SUPABASE_PERMISSIONS_SQL);
-                setSqlCopied(true);
-                window.setTimeout(() => setSqlCopied(false), 2500);
-              }}
-              className="inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-all shrink-0 cursor-pointer"
-            >
-              {sqlCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{sqlCopied ? 'Copied SQL' : 'Copy SQL Fix'}</span>
-            </button>
+      {!isSuperAdmin && grantedCount === 0 && (
+        <div className="rounded-xl bg-li-surface shadow-xs p-8 text-center space-y-3">
+          <div className="w-11 h-11 rounded-full bg-li-accent/15 text-li-accent-strong flex items-center justify-center mx-auto">
+            <Lock className="w-4 h-4" />
           </div>
-          <pre className="rounded-lg bg-black/[0.04] dark:bg-black/60 p-4 text-[11px] leading-relaxed text-[#111111] dark:text-white/80 overflow-x-auto max-h-56">
-            <code>{SUPABASE_PERMISSIONS_SQL}</code>
-          </pre>
+          <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
+            Your admin activities are currently restricted
+          </h2>
+          <p className="text-sm text-[#5c564e] dark:text-white/65 max-w-md mx-auto">
+            The Super Admin has paused editing and inbox permissions on your account. You can still use the site as a Reader.
+          </p>
         </div>
       )}
 
@@ -989,17 +864,9 @@ export function AdminDashboardPage() {
         aria-label="Admin sections"
         className="animate-enter-1 inline-flex flex-wrap items-center gap-1 p-1 rounded-2xl sm:rounded-full max-w-full bg-black/[0.05] dark:bg-white/[0.08] backdrop-blur-md"
       >
-        {(
-          [
-            { id: 'overview', label: 'Overview', icon: Layers },
-            { id: 'books', label: 'Books Catalog', icon: BookOpen },
-            { id: 'chapters', label: 'Chapter Publisher', icon: FileText },
-            { id: 'readers', label: 'Readers & Access', icon: Users },
-            { id: 'support', label: 'Customer Service', icon: LifeBuoy }
-          ] as const
-        ).map((tab) => {
+        {availableTabs.map((tab) => {
           const Icon = tab.icon;
-          const active = activeTab === tab.id;
+          const active = effectiveTab === tab.id;
           const openSupportCount =
             tab.id === 'support'
               ? supportTickets.filter((t) => t.status !== 'resolved').length
@@ -1035,8 +902,8 @@ export function AdminDashboardPage() {
         })}
       </div>
 
-      {/* Overview Stats */}
-      {activeTab === 'overview' && (
+      {/* Overview */}
+      {effectiveTab === 'overview' && (
         <div className="animate-enter-2 space-y-3">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             {[
@@ -1044,12 +911,16 @@ export function AdminDashboardPage() {
               {
                 label: 'Published Chapters',
                 value: staticChaptersCount + remoteChapters.length,
-                sub: `${remoteChapters.length} live chapters`
+                sub: `${remoteChapters.length} live studio chapters`
               },
-              { label: 'Reader Profiles', value: profiles.length, sub: 'Registered accounts' },
+              {
+                label: 'Reader Profiles',
+                value: canViewReaders ? profiles.length : '—',
+                sub: canViewReaders ? 'Registered accounts' : 'Restricted'
+              },
               {
                 label: 'Premium Unlocks',
-                value: purchases.length,
+                value: canViewReaders ? purchases.length : '—',
                 sub: `${POEMS.length + PHOTO_ALBUMS.length} creative works`
               }
             ].map((stat) => (
@@ -1066,374 +937,171 @@ export function AdminDashboardPage() {
             ))}
           </div>
 
-          <div className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {canManagePages && (
+              <div className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-7 flex flex-col justify-between gap-4">
+                <div>
+                  <div className="w-10 h-10 rounded-lg bg-li-accent/15 text-li-accent-strong flex items-center justify-center mb-3">
+                    <LayoutTemplate className="w-5 h-5" />
+                  </div>
+                  <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
+                    Drag &amp; Drop Page Builder
+                  </h2>
+                  <p className="mt-1 text-sm text-[#5c564e] dark:text-white/65">
+                    Update headlines, quotes, story cards, banners, and section ordering on Home, About, Dedication, Library, Poetry, and Through My Lens.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('cms')}
+                  className="self-start rounded-full px-5 py-2.5 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover cursor-pointer"
+                >
+                  Open Page Builder
+                </button>
+              </div>
+            )}
+
+            {(canManageChapters || canManageBooks) && (
+              <div className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-7 flex flex-col justify-between gap-4">
+                <div>
+                  <div className="w-10 h-10 rounded-lg bg-li-accent/15 text-li-accent-strong flex items-center justify-center mb-3">
+                    <Feather className="w-5 h-5" />
+                  </div>
+                  <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
+                    Book Author Studio
+                  </h2>
+                  <p className="mt-1 text-sm text-[#5c564e] dark:text-white/65">
+                    Visual manuscript workspace with drag-and-drop chapter sequencing, Naira pricing, word count, and Black / Paper / Sepia live preview.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('author')}
+                  className="self-start rounded-full px-5 py-2.5 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover cursor-pointer"
+                >
+                  Open Author Studio
+                </button>
+              </div>
+            )}
+            {canManagePoetry && (
+              <div className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-7 flex flex-col justify-between gap-4">
+                <div>
+                  <div className="w-10 h-10 rounded-lg bg-li-accent/15 text-li-accent-strong flex items-center justify-center mb-3">
+                    <BookOpen className="w-5 h-5" />
+                  </div>
+                  <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
+                    Poetry Room Studio
+                  </h2>
+                  <p className="mt-1 text-sm text-[#5c564e] dark:text-white/65">
+                    Upload new poems, edit stanzas, toggle drafts, reorder verse, and preview in Black, Paper, or Sepia.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('poetry')}
+                  className="self-start rounded-full px-5 py-2.5 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover cursor-pointer"
+                >
+                  Open Poetry Studio
+                </button>
+              </div>
+            )}
+
+            {canManageLens && (
+              <div className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-7 flex flex-col justify-between gap-4">
+                <div>
+                  <div className="w-10 h-10 rounded-lg bg-li-accent/15 text-li-accent-strong flex items-center justify-center mb-3">
+                    <Camera className="w-5 h-5" />
+                  </div>
+                  <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
+                    Through My Lens Studio
+                  </h2>
+                  <p className="mt-1 text-sm text-[#5c564e] dark:text-white/65">
+                    Create custom photography categories, drag-and-drop multiple photos, assign covers, and manage albums live.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('lens')}
+                  className="self-start rounded-full px-5 py-2.5 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover cursor-pointer"
+                >
+                  Open Lens Studio
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-4">
               <div className="w-11 h-11 rounded-lg bg-li-accent/15 text-li-accent-strong flex items-center justify-center shrink-0">
                 <CheckCircle2 className="w-5 h-5" />
               </div>
               <div>
                 <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
-                  Reader Account &amp; Paystack Premium Gate Active
+                  Role-Based Access &amp; Paystack Security Active
                 </h2>
                 <p className="mt-1 text-sm text-[#5c564e] dark:text-white/65">
-                  Opening chapters require a signed-in Reader Account, and Premium chapters unlock automatically once Paystack verifies payment.
+                  Admin activity restrictions are enforced in Supabase Row-Level Security, and Paystack payments are verified server-side before unlocking Premium chapters.
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setActiveTab('chapters')}
-              className="rounded-full px-5 py-2.5 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover shrink-0 cursor-pointer transition-all"
-            >
-              Manage Chapters
-            </button>
+            {isSuperAdmin && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('readers')}
+                className="rounded-full px-5 py-2.5 text-xs font-semibold bg-black/[0.06] dark:bg-white/[0.09] text-[#111111] dark:text-white hover:bg-black/[0.1] dark:hover:bg-white/[0.14] shrink-0 cursor-pointer"
+              >
+                Manage Admin Roles
+              </button>
+            )}
           </div>
         </div>
       )}
 
-      {/* Books Catalog Management */}
-      {activeTab === 'books' && (
-        <section className="animate-enter-2 space-y-3">
-          {BOOKS.map((book) => {
-            const remote = remoteBooks.find((r) => r.slug === book.slug);
-            const busy = busyBookSlug === book.slug;
-            const priceBusy = busyPriceSlug === book.slug;
-            const activePriceKobo = getBookPriceKobo(
-              book.slug,
-              typeof remote?.price_kobo === 'number' ? { [book.slug]: remote.price_kobo } : undefined
-            );
-
-            return (
-              <article
-                key={book.slug}
-                className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5"
-              >
-                <div className="flex items-center gap-4 min-w-0">
-                  <img
-                    src={book.cover}
-                    alt={`${book.title} cover`}
-                    className="w-14 aspect-[2/3] rounded-md object-cover shrink-0 shadow-sm"
-                  />
-                  <div className="min-w-0">
-                    <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white truncate">
-                      {book.title}
-                    </h2>
-                    <p className="text-xs text-[#6f6a62] dark:text-white/55">
-                      {book.genres.join(' · ')} · {book.statusLabel} ·{' '}
-                      {formatNairaFromKobo(activePriceKobo)}
-                    </p>
-                    <p className="mt-1 text-xs text-[#5c564e] dark:text-white/70">
-                      Database record:{' '}
-                      <span className="font-medium text-[#111111] dark:text-white">
-                        {remote ? remote.publication_status : 'Not synced yet'}
-                      </span>
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                  <div className="inline-flex items-center gap-1.5 rounded-full bg-black/[0.045] dark:bg-white/[0.07] px-3 py-1">
-                    <label
-                      htmlFor={`price-${book.slug}`}
-                      className="text-[11px] font-medium text-[#6f6a62] dark:text-white/60"
-                    >
-                      ₦
-                    </label>
-                    <input
-                      id={`price-${book.slug}`}
-                      type="number"
-                      min={100}
-                      max={1000000}
-                      value={priceDrafts[book.slug] ?? String(Math.round(activePriceKobo / 100))}
-                      onChange={(e) =>
-                        setPriceDrafts((prev) => ({ ...prev, [book.slug]: e.target.value }))
-                      }
-                      aria-label={`Price in Naira for ${book.title}`}
-                      className="w-20 bg-transparent text-xs font-mono tabular-nums text-[#111111] dark:text-white focus:outline-none"
-                    />
-                    <button
-                      type="button"
-                      disabled={priceBusy}
-                      onClick={() => void handleSaveBookPrice(book.slug, book.title, remote)}
-                      className="rounded-full px-2.5 py-1 text-[11px] font-semibold bg-li-accent/18 text-li-accent-strong hover:bg-li-accent/28 cursor-pointer disabled:opacity-60"
-                    >
-                      {priceBusy ? 'Saving…' : 'Set Price'}
-                    </button>
-                  </div>
-
-                  <Link
-                    to={`/books/${book.slug}`}
-                    className="rounded-full px-4 py-2 text-xs font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white hover:bg-black/[0.09] dark:hover:bg-white/[0.14] transition-colors"
-                  >
-                    View Page
-                  </Link>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void handleSyncOrToggleBook(book.slug, book.title, remote)}
-                    className="rounded-full px-4 py-2 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-all cursor-pointer disabled:opacity-60"
-                  >
-                    {!remote
-                      ? 'Sync to Database'
-                      : remote.publication_status === 'published'
-                        ? 'Set as Draft'
-                        : 'Publish Book'}
-                  </button>
-                </div>
-              </article>
-            );
-          })}
-        </section>
+      {/* Drag & Drop Website Page CMS */}
+      {effectiveTab === 'cms' && canManagePages && (
+        <CmsDragBuilder
+          userId={user.id}
+          canEdit={canManagePages}
+          onStatusBanner={setStatusBanner}
+        />
       )}
 
-      {/* Chapter Publisher */}
-      {activeTab === 'chapters' && (
-        <div className="animate-enter-2 grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-          <section className="lg:col-span-5 min-w-0 rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-7">
-            <div className="flex items-center gap-2 mb-4">
-              <Plus className="w-4 h-4 text-li-accent-strong" />
-              <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
-                Publish New Chapter
-              </h2>
-            </div>
-
-            <form onSubmit={handleCreateChapter} className="space-y-4">
-              <div>
-                <label
-                  htmlFor="adminBookSelect"
-                  className="block text-xs font-medium text-[#5c564e] dark:text-white/70 mb-1.5"
-                >
-                  Target Book
-                </label>
-                <SelectMenu
-                  id="adminBookSelect"
-                  value={selectedBookId}
-                  onChange={setSelectedBookId}
-                  placeholder="No synced books yet"
-                  options={remoteBooks.map((b) => ({ value: b.id, label: b.title }))}
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label
-                    htmlFor="chapterNum"
-                    className="block text-xs font-medium text-[#5c564e] dark:text-white/70 mb-1.5"
-                  >
-                    Chapter #
-                  </label>
-                  <input
-                    id="chapterNum"
-                    type="number"
-                    min={1}
-                    value={chapterNumber}
-                    onChange={(e) => setChapterNumber(e.target.value)}
-                    className="w-full rounded-lg px-3.5 py-2.5 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="chapterSlugInput"
-                    className="block text-xs font-medium text-[#5c564e] dark:text-white/70 mb-1.5"
-                  >
-                    URL Slug
-                  </label>
-                  <input
-                    id="chapterSlugInput"
-                    type="text"
-                    value={chapterSlug}
-                    onChange={(e) => setChapterSlug(e.target.value)}
-                    placeholder={`chapter-${chapterNumber || '1'}`}
-                    className="w-full rounded-lg px-3.5 py-2.5 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="chapterTitleInput"
-                  className="block text-xs font-medium text-[#5c564e] dark:text-white/70 mb-1.5"
-                >
-                  Chapter Title
-                </label>
-                <input
-                  id="chapterTitleInput"
-                  type="text"
-                  required
-                  value={chapterTitle}
-                  onChange={(e) => setChapterTitle(e.target.value)}
-                  placeholder="Enter chapter title"
-                  className="w-full rounded-lg px-3.5 py-2.5 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label
-                    htmlFor="chapterAccessSelect"
-                    className="block text-xs font-medium text-[#5c564e] dark:text-white/70 mb-1.5"
-                  >
-                    Reader Tier
-                  </label>
-                  <SelectMenu
-                    id="chapterAccessSelect"
-                    value={chapterAccess}
-                    onChange={(val) => setChapterAccess(val as 'free' | 'premium')}
-                    options={[
-                      { value: 'free', label: 'Reader Account (Free)' },
-                      { value: 'premium', label: 'Premium Reserved' }
-                    ]}
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="chapterStatusSelect"
-                    className="block text-xs font-medium text-[#5c564e] dark:text-white/70 mb-1.5"
-                  >
-                    Visibility
-                  </label>
-                  <SelectMenu
-                    id="chapterStatusSelect"
-                    value={chapterPubStatus}
-                    onChange={(val) =>
-                      setChapterPubStatus(val as 'published_public' | 'draft')
-                    }
-                    options={[
-                      { value: 'published_public', label: 'Published' },
-                      { value: 'draft', label: 'Draft' }
-                    ]}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="chapterContentInput"
-                  className="block text-xs font-medium text-[#5c564e] dark:text-white/70 mb-1.5"
-                >
-                  Story Text (separate paragraphs with a blank line)
-                </label>
-                <textarea
-                  id="chapterContentInput"
-                  rows={7}
-                  required
-                  value={chapterContent}
-                  onChange={(e) => setChapterContent(e.target.value)}
-                  placeholder="Write or paste the chapter prose here..."
-                  className="w-full rounded-lg px-4 py-3 text-sm bg-black/[0.04] dark:bg-white/[0.07] text-[#111111] dark:text-white focus:outline-none"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={savingChapter}
-                className="w-full rounded-full py-3 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-all cursor-pointer disabled:opacity-60"
-              >
-                {savingChapter ? 'Saving Chapter…' : 'Save & Publish Chapter'}
-              </button>
-            </form>
-          </section>
-
-          <section className="lg:col-span-7 min-w-0 space-y-3">
-            <div className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-7">
-              <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
-                Database Chapters ({remoteChapters.length})
-              </h2>
-              <p className="mt-1 text-xs text-[#6f6a62] dark:text-white/55">
-                Live chapters stored in Supabase and served inside the Reading Room.
-              </p>
-
-              {remoteChapters.length === 0 ? (
-                <p className="mt-6 text-sm text-[#6f6a62] dark:text-white/60">
-                  No database chapters found yet.
-                </p>
-              ) : (
-                <div className="mt-5 space-y-3">
-                  {remoteChapters.map((ch) => (
-                    <article
-                      key={ch.id}
-                      className="rounded-lg bg-black/[0.03] dark:bg-white/[0.05] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-[11px] font-medium text-li-accent-strong">
-                          {bookTitleById.get(ch.book_id) || 'Book'} · Chapter {ch.chapter_number}
-                        </p>
-                        <h3 className="font-serif text-xl font-medium text-[#111111] dark:text-white truncate">
-                          {ch.title}
-                        </h3>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => void handleToggleChapterPub(ch)}
-                          className={`rounded-full px-3 py-1 text-xs font-medium cursor-pointer transition-colors ${
-                            ch.publication_status === 'published_public'
-                              ? 'bg-li-accent text-li-accent-fg'
-                              : 'bg-black/[0.06] dark:bg-white/[0.1] text-[#6f6a62] dark:text-white/70'
-                          }`}
-                        >
-                          {ch.publication_status === 'published_public' ? 'Published' : 'Draft'}
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => void handleToggleChapterAccess(ch)}
-                          className="rounded-full px-3 py-1 text-xs font-medium bg-black/[0.06] dark:bg-white/[0.1] text-[#111111] dark:text-white cursor-pointer"
-                        >
-                          {ch.access_level === 'free' ? 'Free Tier' : 'Premium'}
-                        </button>
-
-                        {confirmDeleteId === ch.id ? (
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => void handleDeleteChapter(ch.id)}
-                              className="rounded-full px-3 py-1 text-xs font-semibold bg-red-600 text-white cursor-pointer"
-                            >
-                              Confirm
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteId(null)}
-                              className="rounded-full px-2.5 py-1 text-xs text-[#6f6a62] dark:text-white/60 cursor-pointer"
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteId(ch.id)}
-                            aria-label={`Delete ${ch.title}`}
-                            className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[#9b3d35] dark:text-[#f0c1b9] hover:bg-red-500/10 cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              )}
-            </div>
-          </section>
-        </div>
+      {/* Visual Book Author Studio */}
+      {effectiveTab === 'author' && (canManageChapters || canManageBooks) && (
+        <AuthorStudio
+          remoteBooks={remoteBooks}
+          remoteChapters={remoteChapters}
+          canManageBooks={canManageBooks}
+          canManageChapters={canManageChapters}
+          onBooksChange={setRemoteBooks}
+          onChaptersChange={setRemoteChapters}
+          onStatusBanner={setStatusBanner}
+        />
       )}
 
-      {/* Readers & Access */}
-      {activeTab === 'readers' && (
+      {/* Poetry Room Studio */}
+      {effectiveTab === 'poetry' && canManagePoetry && (
+        <PoetryStudio onStatusBanner={setStatusBanner} />
+      )}
+
+      {/* Through My Lens Photography & Categories Studio */}
+      {effectiveTab === 'lens' && canManageLens && (
+        <LensStudio onStatusBanner={setStatusBanner} />
+      )}
+
+      {/* Readers, Admin Role Assignment & Activity Restrictions */}
+      {effectiveTab === 'readers' && canViewReaders && (
         <div className="animate-enter-2 space-y-4">
           <section className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-8">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
               <div>
                 <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
-                  Registered Reader Accounts ({profiles.length})
+                  Readers, Admin Roles &amp; Restrictions ({profiles.length})
                 </h2>
                 <p className="mt-1 text-xs text-[#6f6a62] dark:text-white/55">
                   {isSuperAdmin
-                    ? 'As Super Admin, you can promote trusted accounts to Admin or return them to Reader access.'
-                    : 'Only the Super Admin can assign or revoke Admin roles.'}
+                    ? 'Promote trusted users to Admin and toggle exactly which activities each admin is permitted to perform.'
+                    : 'Only the Super Admin can assign, revoke, or restrict admin activities.'}
                 </p>
               </div>
 
@@ -1469,55 +1137,152 @@ export function AdminDashboardPage() {
                   const isTargetSuper = normalizedRole === 'super_admin';
                   const isSelf = profile.id === user.id;
                   const roleBusy = busyRoleUserId === profile.id;
+                  const perms = sanitizeAdminPermissions(profile.admin_permissions);
+                  const activePermCount = countGrantedPermissions(perms);
+                  const isExpanded = expandedPermsUserId === profile.id;
 
                   return (
-                    <div
-                      key={profile.id}
-                      className="py-3.5 first:pt-1 last:pb-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-[#111111] dark:text-white truncate">
-                          {profile.display_name || 'Reader'}
-                        </p>
-                        <p className="text-xs text-[#6f6a62] dark:text-white/55 truncate">
-                          {profile.email ? `${profile.email} · ` : ''}
-                          <span className="font-mono">{profile.id}</span>
-                        </p>
+                    <div key={profile.id} className="py-4 first:pt-1 last:pb-1 space-y-3">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-[#111111] dark:text-white truncate">
+                            {profile.display_name || 'Reader'}
+                          </p>
+                          <p className="text-xs text-[#6f6a62] dark:text-white/55 truncate">
+                            {profile.email ? `${profile.email} · ` : ''}
+                            <span className="font-mono">{profile.id}</span>
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <span className="text-xs font-medium text-li-accent-strong px-2">
+                            {normalizedRole === 'super_admin'
+                              ? 'Super Admin · Full Control'
+                              : normalizedRole === 'admin'
+                                ? `Admin · ${activePermCount}/${ADMIN_PERMISSION_META.length} active`
+                                : 'Reader'}
+                          </span>
+
+                          {isSuperAdmin && !isTargetSuper && !isSelf && (
+                            <>
+                              {normalizedRole === 'admin' && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setExpandedPermsUserId((prev) =>
+                                      prev === profile.id ? null : profile.id
+                                    )
+                                  }
+                                  className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white hover:bg-black/[0.09] dark:hover:bg-white/[0.14] cursor-pointer"
+                                >
+                                  <SlidersHorizontal className="w-3.5 h-3.5 text-li-accent-strong" />
+                                  <span>{isExpanded ? 'Hide Restrictions' : 'Restrict Activities'}</span>
+                                </button>
+                              )}
+
+                              {normalizedRole === 'admin' ? (
+                                <button
+                                  type="button"
+                                  disabled={roleBusy}
+                                  onClick={() =>
+                                    void handleAssignUserRoleAndPermissions(
+                                      profile,
+                                      'reader',
+                                      READER_NO_PERMISSIONS
+                                    )
+                                  }
+                                  className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium bg-red-500/10 text-[#9b3d35] dark:text-[#f0c1b9] hover:bg-red-500/18 cursor-pointer disabled:opacity-60"
+                                >
+                                  <UserX className="w-3.5 h-3.5" />
+                                  <span>{roleBusy ? 'Updating…' : 'Revoke Admin'}</span>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={roleBusy}
+                                  onClick={() =>
+                                    void handleAssignUserRoleAndPermissions(
+                                      profile,
+                                      'admin',
+                                      FULL_ADMIN_PERMISSIONS
+                                    )
+                                  }
+                                  className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover cursor-pointer disabled:opacity-60"
+                                >
+                                  <UserCheck className="w-3.5 h-3.5" />
+                                  <span>{roleBusy ? 'Updating…' : 'Make Admin'}</span>
+                                </button>
+                              )}
+                            </>
+                          )}
+                        </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <span className="rounded-full px-3 py-1 text-[11px] font-medium bg-li-accent/15 text-li-accent-strong">
-                          {normalizedRole === 'super_admin'
-                            ? 'Super Admin'
-                            : normalizedRole === 'admin'
-                              ? 'Admin'
-                              : 'Reader'}
-                        </span>
+                      {isSuperAdmin && normalizedRole === 'admin' && !isTargetSuper && isExpanded && (
+                        <div className="rounded-xl bg-black/[0.03] dark:bg-white/[0.045] p-4 space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-xs font-semibold text-[#111111] dark:text-white">
+                              Activity Permissions for {profile.display_name || profile.email || 'Admin'}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {ADMIN_PERMISSION_PRESETS.map((preset) => (
+                                <button
+                                  key={preset.id}
+                                  type="button"
+                                  disabled={roleBusy}
+                                  onClick={() =>
+                                    void handleAssignUserRoleAndPermissions(
+                                      profile,
+                                      'admin',
+                                      preset.permissions
+                                    )
+                                  }
+                                  className="rounded-full px-2.5 py-1 text-[11px] font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#44403c] dark:text-white/80 hover:bg-li-accent/20 hover:text-li-accent-strong cursor-pointer disabled:opacity-50"
+                                >
+                                  {preset.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
 
-                        {isSuperAdmin && !isTargetSuper && !isSelf && (
-                          normalizedRole === 'admin' ? (
-                            <button
-                              type="button"
-                              disabled={roleBusy}
-                              onClick={() => void handleAssignUserRole(profile, 'reader')}
-                              className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium bg-red-500/10 text-[#9b3d35] dark:text-[#f0c1b9] hover:bg-red-500/18 cursor-pointer disabled:opacity-60"
-                            >
-                              <UserX className="w-3.5 h-3.5" />
-                              <span>{roleBusy ? 'Updating…' : 'Revoke Admin'}</span>
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              disabled={roleBusy}
-                              onClick={() => void handleAssignUserRole(profile, 'admin')}
-                              className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover cursor-pointer disabled:opacity-60"
-                            >
-                              <UserCheck className="w-3.5 h-3.5" />
-                              <span>{roleBusy ? 'Updating…' : 'Make Admin'}</span>
-                            </button>
-                          )
-                        )}
-                      </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                            {ADMIN_PERMISSION_META.map((perm) => {
+                              const enabled = perms[perm.key];
+                              return (
+                                <button
+                                  key={perm.key}
+                                  type="button"
+                                  disabled={roleBusy}
+                                  onClick={() => void handleTogglePermission(profile, perm.key)}
+                                  className={`text-left rounded-lg p-3 flex items-start justify-between gap-2.5 transition-all cursor-pointer disabled:opacity-60 ${
+                                    enabled
+                                      ? 'bg-li-accent/14 ring-1 ring-inset ring-li-accent/45'
+                                      : 'bg-black/[0.035] dark:bg-white/[0.04] opacity-75'
+                                  }`}
+                                >
+                                  <div className="min-w-0">
+                                    <p className="text-xs font-semibold text-[#111111] dark:text-white">
+                                      {perm.label}
+                                    </p>
+                                    <p className="mt-0.5 text-[11px] leading-snug text-[#6f6a62] dark:text-white/60">
+                                      {perm.description}
+                                    </p>
+                                  </div>
+                                  <span
+                                    className={`mt-0.5 w-9 h-5 rounded-full p-0.5 inline-flex items-center shrink-0 transition-colors ${
+                                      enabled
+                                        ? 'bg-li-accent justify-end'
+                                        : 'bg-black/20 dark:bg-white/20 justify-start'
+                                    }`}
+                                  >
+                                    <span className="w-4 h-4 rounded-full bg-white shadow-xs" />
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -1565,8 +1330,9 @@ export function AdminDashboardPage() {
 
             {paystackNeedsSql ? (
               <p className="text-xs text-[#5c564e] dark:text-white/70">
-                Run the SQL Setup block below in Supabase Dashboard → SQL Editor to create the{' '}
-                <span className="font-mono">book_purchases</span> table and enable automatic Paystack unlocks.
+                Run the SQL Setup block below in Supabase Dashboard → SQL Editor to create{' '}
+                <span className="font-mono">book_purchases</span>,{' '}
+                <span className="font-mono">cms_pages</span>, and admin permissions.
               </p>
             ) : purchases.length === 0 ? (
               <p className="text-sm text-[#6f6a62] dark:text-white/60">
@@ -1599,43 +1365,47 @@ export function AdminDashboardPage() {
             )}
           </section>
 
-          <section className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-8 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h3 className="font-serif text-xl font-medium text-[#111111] dark:text-white">
-                  Signup Trigger, Super Admin &amp; Paystack Database SQL
-                </h3>
-                <p className="mt-1 text-xs leading-relaxed text-[#5c564e] dark:text-white/65">
-                  Configures Super Admin role assignment, fixes &ldquo;Database error saving new user&rdquo; on registration, and sets up Paystack{' '}
-                  <span className="font-mono">book_purchases</span> + premium chapter RLS. Copy and run once in{' '}
-                  <span className="font-semibold text-[#111111] dark:text-white">
-                    Supabase Dashboard → SQL Editor
-                  </span>
-                  .
-                </p>
+          {isSuperAdmin && (
+            <section className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-8 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-serif text-xl font-medium text-[#111111] dark:text-white">
+                    Database SQL Setup (CMS, Admin Restrictions &amp; Paystack)
+                  </h3>
+                  <p className="mt-1 text-xs leading-relaxed text-[#5c564e] dark:text-white/65">
+                    Adds <span className="font-mono">admin_permissions</span>,{' '}
+                    <span className="font-mono">has_admin_permission()</span> RLS enforcement,{' '}
+                    <span className="font-mono">cms_pages</span> storage, signup trigger protection, and Paystack{' '}
+                    <span className="font-mono">book_purchases</span>. Copy and run once in{' '}
+                    <span className="font-semibold text-[#111111] dark:text-white">
+                      Supabase Dashboard → SQL Editor
+                    </span>
+                    .
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(SUPABASE_PERMISSIONS_SQL);
+                    setSqlCopied(true);
+                    window.setTimeout(() => setSqlCopied(false), 2500);
+                  }}
+                  className="inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-all shrink-0 cursor-pointer"
+                >
+                  {sqlCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{sqlCopied ? 'Copied SQL' : 'Copy Updated SQL'}</span>
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  void navigator.clipboard.writeText(SUPABASE_PERMISSIONS_SQL);
-                  setSqlCopied(true);
-                  window.setTimeout(() => setSqlCopied(false), 2500);
-                }}
-                className="inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-all shrink-0 cursor-pointer"
-              >
-                {sqlCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{sqlCopied ? 'Copied SQL' : 'Copy SQL Fix'}</span>
-              </button>
-            </div>
-            <pre className="rounded-lg bg-black/[0.04] dark:bg-black/60 p-4 text-[11px] leading-relaxed text-[#111111] dark:text-white/80 overflow-x-auto max-h-56">
-              <code>{SUPABASE_PERMISSIONS_SQL}</code>
-            </pre>
-          </section>
+              <pre className="rounded-lg bg-black/[0.04] dark:bg-black/60 p-4 text-[11px] leading-relaxed text-[#111111] dark:text-white/80 overflow-x-auto max-h-56">
+                <code>{SUPABASE_PERMISSIONS_SQL}</code>
+              </pre>
+            </section>
+          )}
         </div>
       )}
 
       {/* Customer Service Tickets */}
-      {activeTab === 'support' && (
+      {effectiveTab === 'support' && canManageSupport && (
         <section className="animate-enter-2 rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-8 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
@@ -1672,7 +1442,7 @@ export function AdminDashboardPage() {
             </div>
           </div>
 
-          {supportNeedsSql && (
+          {supportNeedsSql && isSuperAdmin && (
             <div className="rounded-xl bg-li-accent/12 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <p className="text-xs text-[#44403c] dark:text-white/80">
                 To store customer service tickets across devices in Supabase, run the updated SQL in{' '}

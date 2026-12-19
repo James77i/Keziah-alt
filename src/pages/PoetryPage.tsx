@@ -1,9 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Lock } from 'lucide-react';
-import { POEMS } from '../data/catalog';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
+import { CmsBlockRenderer, useCmsPage } from '../components/CmsPageRenderer';
+import {
+  POETRY_UPDATED_EVENT,
+  fetchPoems,
+  getCachedPoems,
+  type ManagedPoem
+} from '../lib/poetry';
 
 type PoetryCanvas = 'midnight' | 'paper' | 'sepia';
 
@@ -46,11 +52,33 @@ const ACCENT_COLOR: Record<PoetryCanvas, string> = {
 export function PoetryPage() {
   const { theme } = useTheme();
   const { user } = useAuth();
+  const cmsDoc = useCmsPage('poetry');
   const [canvasOverride, setCanvasOverride] = useState<{
     theme: string;
     value: PoetryCanvas;
   } | null>(null);
+  const [poems, setPoems] = useState<ManagedPoem[]>(() => getCachedPoems(false));
   const [selectedPoemId, setSelectedPoemId] = useState<string>('all');
+
+  useEffect(() => {
+    let active = true;
+    const sync = async () => {
+      const res = await fetchPoems({ includeDrafts: false });
+      if (active) setPoems(res.poems);
+    };
+    const timer = window.setTimeout(() => {
+      void sync();
+    }, 0);
+    const onUpdated = () => {
+      setPoems(getCachedPoems(false));
+    };
+    window.addEventListener(POETRY_UPDATED_EVENT, onUpdated);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      window.removeEventListener(POETRY_UPDATED_EVENT, onUpdated);
+    };
+  }, []);
 
   const canvas: PoetryCanvas =
     canvasOverride && canvasOverride.theme === theme
@@ -74,28 +102,48 @@ export function PoetryPage() {
     return () => document.removeEventListener('copy', onCopy);
   }, []);
 
-  const previewPoem = POEMS[0];
-  const lockedPoems = POEMS.slice(1);
+  const effectiveSelectedId =
+    selectedPoemId === 'all' || poems.some((p) => p.id === selectedPoemId)
+      ? selectedPoemId
+      : 'all';
+  const previewPoem = poems[0];
+  const lockedPoems = poems.slice(1);
   const visiblePoems = user
-    ? selectedPoemId === 'all'
-      ? POEMS
-      : POEMS.filter((p) => p.id === selectedPoemId)
-    : [previewPoem];
+    ? effectiveSelectedId === 'all'
+      ? poems
+      : poems.filter((p) => p.id === effectiveSelectedId)
+    : previewPoem
+      ? [previewPoem]
+      : [];
+
+  const heroBlock = cmsDoc.blocks.find((b) => b.id === 'poetry-hero');
+  const extraBlocks = cmsDoc.blocks.filter(
+    (b) => b.visible && b.id !== 'poetry-hero' && b.type !== 'builtin_module'
+  );
 
   return (
     <div className={`min-h-screen transition-colors duration-300 ${CANVAS_SURFACE[canvas]}`}>
       <div className="max-w-[1040px] mx-auto px-5 sm:px-8 lg:px-12 py-7 sm:py-10">
         <div className="animate-enter text-center max-w-xl mx-auto">
           <p className={`text-xs font-medium tracking-[0.2em] uppercase ${ACCENT_COLOR[canvas]}`}>
-            Selected Verse
+            {heroBlock?.eyebrow || 'Selected Verse'}
           </p>
           <h1 className="mt-3 font-serif text-4xl sm:text-6xl font-medium tracking-tight">
-            The Poetry Room
+            {heroBlock?.title || 'The Poetry Room'}
           </h1>
           <p className={`mt-4 font-serif italic text-xl leading-relaxed ${ACCENT_COLOR[canvas]}`}>
-            Some thoughts become stories. Others find their way into verse.
+            {heroBlock?.subtitle ||
+              'Some thoughts become stories. Others find their way into verse.'}
           </p>
         </div>
+
+        {extraBlocks.length > 0 && (
+          <div className="mt-6 space-y-4">
+            {extraBlocks.map((block) => (
+              <CmsBlockRenderer key={block.id} block={block} />
+            ))}
+          </div>
+        )}
 
         {/* Rounded Filter & Paper Controls */}
         <section
@@ -111,23 +159,23 @@ export function PoetryPage() {
               <button
                 type="button"
                 role="tab"
-                aria-selected={selectedPoemId === 'all'}
+                aria-selected={effectiveSelectedId === 'all'}
                 onClick={() => setSelectedPoemId('all')}
                 className={`rounded-full px-4 py-2 text-xs transition-all duration-200 active:scale-95 cursor-pointer whitespace-nowrap ${
-                  selectedPoemId === 'all' ? ACTIVE_BTN[canvas] : SOFT_BTN[canvas]
+                  effectiveSelectedId === 'all' ? ACTIVE_BTN[canvas] : SOFT_BTN[canvas]
                 }`}
               >
-                All ({POEMS.length})
+                All ({poems.length})
               </button>
-              {POEMS.map((poem) => (
+              {poems.map((poem) => (
                 <button
                   key={poem.id}
                   type="button"
                   role="tab"
-                  aria-selected={selectedPoemId === poem.id}
+                  aria-selected={effectiveSelectedId === poem.id}
                   onClick={() => setSelectedPoemId(poem.id)}
                   className={`rounded-full px-4 py-2 text-xs transition-all duration-200 active:scale-95 cursor-pointer whitespace-nowrap ${
-                    selectedPoemId === poem.id ? ACTIVE_BTN[canvas] : SOFT_BTN[canvas]
+                    effectiveSelectedId === poem.id ? ACTIVE_BTN[canvas] : SOFT_BTN[canvas]
                   }`}
                 >
                   {poem.number}. {poem.title}
@@ -137,14 +185,14 @@ export function PoetryPage() {
           ) : (
             <div className="flex flex-wrap items-center justify-center gap-2">
               <span className={`rounded-full px-4 py-2 text-xs ${ACTIVE_BTN[canvas]}`}>
-                Preview Poem (1 of {POEMS.length})
+                Preview Poem (1 of {poems.length})
               </span>
               <Link
                 to="/account?redirect=%2Fpoetry"
                 className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs transition-all ${SOFT_BTN[canvas]}`}
               >
                 <Lock className="w-3 h-3" />
-                <span>Sign in to unlock all {POEMS.length} poems</span>
+                <span>Sign in to unlock all {poems.length} poems</span>
               </Link>
             </div>
           )}
@@ -199,11 +247,12 @@ export function PoetryPage() {
                 <Lock className="w-4 h-4" />
               </div>
               <h2 className="font-serif text-2xl sm:text-3xl font-medium">
-                Unlock All {POEMS.length} Poems
+                Unlock All {poems.length} Poems
               </h2>
               <p className={`max-w-md mx-auto text-sm leading-relaxed ${MUTED_COLOR[canvas]}`}>
                 Sign in or create a free Reader Account to read the rest of the Poetry Room, including{' '}
-                {lockedPoems.map((p) => p.title).join(' and ')}.
+                {lockedPoems.slice(0, 3).map((p) => p.title).join(', ')}
+                {lockedPoems.length > 3 ? `, and ${lockedPoems.length - 3} more` : ''}.
               </p>
               <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
                 <Link
