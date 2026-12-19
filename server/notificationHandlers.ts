@@ -3,7 +3,30 @@ import {
   buildSupabaseKeyHeaders,
   getSupabaseConfig,
   verifySupabaseBearer
-} from './paystackHandlers.ts';
+} from './paystackHandlers.js';
+
+function createSmtpTransport(gmailUser: string, gmailPass: string) {
+  const mod = nodemailer as unknown as {
+    createTransport?: typeof nodemailer.createTransport;
+    default?: { createTransport?: typeof nodemailer.createTransport };
+  };
+  const factory = mod.createTransport || mod.default?.createTransport;
+  if (typeof factory !== 'function') {
+    throw new Error('Nodemailer createTransport is unavailable in this runtime.');
+  }
+  return factory({
+    host: 'smtp.gmail.com',
+    port: 465,
+    secure: true,
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
+    auth: {
+      user: gmailUser,
+      pass: gmailPass
+    }
+  });
+}
 
 export interface NotificationEmailResult {
   status: number;
@@ -476,18 +499,7 @@ export async function handleNotificationEmail(input: {
           }
         };
       }
-      const transporter = nodemailer.createTransport({
-        host: 'smtp.gmail.com',
-        port: 465,
-        secure: true,
-        connectionTimeout: 10000,
-        greetingTimeout: 10000,
-        socketTimeout: 15000,
-        auth: {
-          user: gmailUser,
-          pass: gmailPass
-        }
-      });
+      const transporter = createSmtpTransport(gmailUser, gmailPass);
       await transporter.sendMail({
         from: safeFrom,
         to: recipientEmail,
@@ -616,18 +628,7 @@ export async function handleNotificationTestEmail(input: {
           }
         };
       }
-      const transporter = nodemailer.createTransport({
-        host: 'smtp.gmail.com',
-        port: 465,
-        secure: true,
-        connectionTimeout: 10000,
-        greetingTimeout: 10000,
-        socketTimeout: 15000,
-        auth: {
-          user: gmailUser,
-          pass: gmailPass
-        }
-      });
+      const transporter = createSmtpTransport(gmailUser, gmailPass);
       await transporter.verify();
       await transporter.sendMail({
         from: safeFrom,

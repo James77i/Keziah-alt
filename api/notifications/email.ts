@@ -23,12 +23,21 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return;
   }
 
-  const result = await handleNotificationEmail({
-    authHeader: readHeader(req.headers, 'authorization'),
-    body: req.body,
-    originHeader: readHeader(req.headers, 'origin'),
-    refererHeader: readHeader(req.headers, 'referer'),
-    hostHeader: readHeader(req.headers, 'x-forwarded-host') || readHeader(req.headers, 'host')
-  });
-  res.status(result.status).json(result.payload);
+  try {
+    const result = await handleNotificationEmail({
+      authHeader: readHeader(req.headers, 'authorization'),
+      body: req.body,
+      originHeader: readHeader(req.headers, 'origin'),
+      refererHeader: readHeader(req.headers, 'referer'),
+      hostHeader: readHeader(req.headers, 'x-forwarded-host') || readHeader(req.headers, 'host')
+    });
+    res.status(result.status).json(result.payload);
+  } catch (err) {
+    console.error('[api/notifications/email] unexpected error', err);
+    res.status(500).json({
+      sent: false,
+      configured: false,
+      error: err instanceof Error ? err.message : 'Unexpected server error sending email.'
+    });
+  }
 }
