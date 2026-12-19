@@ -96,6 +96,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const notifContainerRef = useRef<HTMLDivElement | null>(null);
 
   const isReadingRoom = pathname.startsWith('/read/');
+  const isStandaloneFeedback = pathname === '/feedback';
 
   useEffect(() => {
     const syncPerm = () => setDevicePerm(getDeviceNotificationPermission());
@@ -201,12 +202,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
     setMoreOpen(false);
   }
 
-  // Full-width bare viewport for Reading Room
-  if (isReadingRoom) {
+  // Full-width bare viewport for Reading Room & standalone /feedback link
+  if (isReadingRoom || isStandaloneFeedback) {
     return (
       <div className="min-h-screen w-full overflow-x-clip bg-li-canvas text-[#111111] dark:text-white">
         <main className="w-full min-h-screen">{children}</main>
-        <OfflineIndicator />
+        {isReadingRoom && <OfflineIndicator />}
       </div>
     );
   }

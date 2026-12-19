@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
   BookOpen,
@@ -14,11 +14,13 @@ import {
   LifeBuoy,
   Lock,
   Mail,
+  MessageSquarePlus,
   RefreshCw,
   Search,
   Send,
   Shield,
   SlidersHorizontal,
+  Star,
   Users
 } from 'lucide-react';
 import { BOOKS, PHOTO_ALBUMS, POEMS, getBookBySlug } from '../data/catalog';
@@ -64,6 +66,13 @@ import {
   type SupportStatus,
   type SupportTicket
 } from '../lib/support';
+import {
+  FEEDBACK_SQL_SETUP,
+  fetchAllFeedbackAdmin,
+  updateFeedbackStatusAdmin,
+  type AppFeedbackEntry,
+  type FeedbackStatus
+} from '../lib/feedback';
 
 interface ReaderProfileRow {
   id: string;
@@ -74,7 +83,7 @@ interface ReaderProfileRow {
   created_at?: string | null;
 }
 
-type AdminTab = 'overview' | 'author' | 'poetry' | 'lens' | 'readers' | 'support';
+type AdminTab = 'overview' | 'author' | 'poetry' | 'lens' | 'readers' | 'support' | 'feedback';
 
 const DEFAULT_ADMIN_PERMISSIONS_JSON = JSON.stringify(FULL_ADMIN_PERMISSIONS);
 
@@ -451,6 +460,8 @@ ${POETRY_SQL_SETUP}
 
 ${LENS_SQL_SETUP}
 
+${FEEDBACK_SQL_SETUP}
+
 notify pgrst, 'reload schema';`;
 
 export function AdminDashboardPage() {
@@ -463,8 +474,15 @@ export function AdminDashboardPage() {
     hasPermission,
     loading: authLoading
   } = useAuth();
-
-  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTabParam = searchParams.get('tab');
+  const activeTab: AdminTab =
+    requestedTabParam &&
+    ['overview', 'author', 'poetry', 'lens', 'readers', 'support', 'feedback'].includes(
+      requestedTabParam
+    )
+      ? (requestedTabParam as AdminTab)
+      : 'overview';
   const [remoteBooks, setRemoteBooks] = useState<StudioRemoteBookRow[]>([]);
   const [remoteChapters, setRemoteChapters] = useState<RemoteChapterRow[]>([]);
   const [profiles, setProfiles] = useState<ReaderProfileRow[]>([]);
@@ -499,6 +517,14 @@ export function AdminDashboardPage() {
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [busyTicketId, setBusyTicketId] = useState<string | null>(null);
 
+  // Super Admin first-user feedback management state
+  const [feedbackEntries, setFeedbackEntries] = useState<AppFeedbackEntry[]>([]);
+  const [feedbackNeedsSql, setFeedbackNeedsSql] = useState(false);
+  const [feedbackFilter, setFeedbackFilter] = useState<'all' | FeedbackStatus>('all');
+  const [feedbackNoteDrafts, setFeedbackNoteDrafts] = useState<Record<string, string>>({});
+  const [busyFeedbackId, setBusyFeedbackId] = useState<string | null>(null);
+  const [feedbackLinkCopied, setFeedbackLinkCopied] = useState(false);
+
   const canManageBooks = hasPermission('manage_books');
   const canManageChapters = hasPermission('manage_chapters');
   const canManagePoetry = hasPermission('manage_poetry');
@@ -514,7 +540,7 @@ export function AdminDashboardPage() {
     setDataLoading(true);
     setStatusBanner(null);
 
-    const [booksWithPriceRes, chaptersRes, profilesWithPermsRes, purchasesRes, ticketsRes] =
+    const [booksWithPriceRes, chaptersRes, profilesWithPermsRes, purchasesRes, ticketsRes, feedbackRes] =
       await Promise.all([
         supabase
           .from('books')
@@ -535,7 +561,10 @@ export function AdminDashboardPage() {
           .limit(50),
         canManageSupport
           ? fetchAllSupportTicketsAdmin()
-          : Promise.resolve({ tickets: [] as SupportTicket[], needsSqlSetup: false })
+          : Promise.resolve({ tickets: [] as SupportTicket[], needsSqlSetup: false }),
+        isSuperAdmin
+          ? fetchAllFeedbackAdmin()
+          : Promise.resolve({ entries: [] as AppFeedbackEntry[], needsSqlSetup: false })
       ]);
 
     let finalBooksRes: { data: StudioRemoteBookRow[] | null; error: { message: string } | null } = {
@@ -584,6 +613,8 @@ export function AdminDashboardPage() {
     setProfiles(finalProfilesRes.data || []);
     setSupportTickets(ticketsRes.tickets);
     setSupportNeedsSql(ticketsRes.needsSqlSetup);
+    setFeedbackEntries(feedbackRes.entries);
+    setFeedbackNeedsSql(feedbackRes.needsSqlSetup);
 
     if (purchasesRes.error) {
       setPurchases([]);
@@ -628,7 +659,7 @@ export function AdminDashboardPage() {
       setStatusBanner({ text: errors.join(' · '), isError: true });
     }
     setDataLoading(false);
-  }, [canManageSupport, canViewReaders, isAdmin, user]);
+  }, [canManageSupport, canViewReaders, isAdmin, isSuperAdmin, user]);
 
   useEffect(() => {
     if (!user || !isAdmin) return;
@@ -832,7 +863,8 @@ export function AdminDashboardPage() {
         { id: 'poetry' as const, label: 'Poetry Room', icon: BookOpen, allowed: canManagePoetry },
         { id: 'lens' as const, label: 'Through My Lens', icon: Camera, allowed: canManageLens },
         { id: 'readers' as const, label: 'Readers & Access', icon: Users, allowed: canViewReaders },
-        { id: 'support' as const, label: 'Customer Service', icon: LifeBuoy, allowed: canManageSupport }
+        { id: 'support' as const, label: 'Customer Service', icon: LifeBuoy, allowed: canManageSupport },
+        { id: 'feedback' as const, label: 'App Feedback', icon: MessageSquarePlus, allowed: isSuperAdmin }
       ].filter((t) => t.allowed),
     [
       canManageBooks,
@@ -840,9 +872,40 @@ export function AdminDashboardPage() {
       canManageLens,
       canManagePoetry,
       canManageSupport,
-      canViewReaders
+      canViewReaders,
+      isSuperAdmin
     ]
   );
+
+  const feedbackSummary = useMemo(() => {
+    const total = feedbackEntries.length;
+    if (total === 0) {
+      return {
+        total: 0,
+        avgRating: '0.0',
+        recommendRate: '0%',
+        topPriority: '—'
+      };
+    }
+    const avg = (
+      feedbackEntries.reduce((sum, item) => sum + item.rating, 0) / total
+    ).toFixed(1);
+    const positiveRec = feedbackEntries.filter(
+      (item) => item.would_recommend === 'Definitely yes' || item.would_recommend === 'Probably yes'
+    ).length;
+    const counts = new Map<string, number>();
+    for (const item of feedbackEntries) {
+      counts.set(item.improve_priority, (counts.get(item.improve_priority) || 0) + 1);
+    }
+    const topPriority =
+      [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || '—';
+    return {
+      total,
+      avgRating: avg,
+      recommendRate: `${Math.round((positiveRec / total) * 100)}%`,
+      topPriority
+    };
+  }, [feedbackEntries]);
 
   const effectiveTab: AdminTab = availableTabs.some((t) => t.id === activeTab)
     ? activeTab
@@ -978,17 +1041,24 @@ export function AdminDashboardPage() {
         {availableTabs.map((tab) => {
           const Icon = tab.icon;
           const active = effectiveTab === tab.id;
-          const openSupportCount =
+          const badgeCount =
             tab.id === 'support'
               ? supportTickets.filter((t) => t.status !== 'resolved').length
-              : 0;
+              : tab.id === 'feedback'
+                ? feedbackEntries.filter((f) => f.status === 'new').length
+                : 0;
           return (
             <button
               key={tab.id}
               type="button"
               role="tab"
               aria-selected={active}
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() =>
+                setSearchParams(
+                  tab.id === 'overview' ? {} : { tab: tab.id },
+                  { replace: true }
+                )
+              }
               className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium transition-all cursor-pointer ${
                 active
                   ? 'bg-li-accent text-li-accent-fg shadow-sm'
@@ -997,7 +1067,7 @@ export function AdminDashboardPage() {
             >
               <Icon className="w-3.5 h-3.5" />
               <span>{tab.label}</span>
-              {openSupportCount > 0 && (
+              {badgeCount > 0 && (
                 <span
                   className={`min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold inline-flex items-center justify-center tabular-nums ${
                     active
@@ -1005,7 +1075,7 @@ export function AdminDashboardPage() {
                       : 'bg-li-accent/18 text-li-accent-strong'
                   }`}
                 >
-                  {openSupportCount}
+                  {badgeCount}
                 </span>
               )}
             </button>
@@ -1064,7 +1134,7 @@ export function AdminDashboardPage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setActiveTab('author')}
+                  onClick={() => setSearchParams({ tab: 'author' }, { replace: true })}
                   className="self-start rounded-full px-5 py-2.5 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover cursor-pointer"
                 >
                   Open Author Studio
@@ -1086,7 +1156,7 @@ export function AdminDashboardPage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setActiveTab('poetry')}
+                  onClick={() => setSearchParams({ tab: 'poetry' }, { replace: true })}
                   className="self-start rounded-full px-5 py-2.5 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover cursor-pointer"
                 >
                   Open Poetry Studio
@@ -1109,7 +1179,7 @@ export function AdminDashboardPage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setActiveTab('lens')}
+                  onClick={() => setSearchParams({ tab: 'lens' }, { replace: true })}
                   className="self-start rounded-full px-5 py-2.5 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover cursor-pointer"
                 >
                   Open Lens Studio
@@ -1135,7 +1205,7 @@ export function AdminDashboardPage() {
             {isSuperAdmin && (
               <button
                 type="button"
-                onClick={() => setActiveTab('readers')}
+                onClick={() => setSearchParams({ tab: 'readers' }, { replace: true })}
                 className="rounded-full px-5 py-2.5 text-xs font-semibold bg-black/[0.06] dark:bg-white/[0.09] text-[#111111] dark:text-white hover:bg-black/[0.1] dark:hover:bg-white/[0.14] shrink-0 cursor-pointer"
               >
                 Manage Admin Roles
@@ -1773,6 +1843,243 @@ export function AdminDashboardPage() {
                 })}
             </div>
           )}
+        </section>
+      )}
+
+      {/* Super Admin App Feedback Inbox */}
+      {effectiveTab === 'feedback' && isSuperAdmin && (
+        <section className="animate-enter-2 space-y-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {[
+              { label: 'Total Responses', value: feedbackSummary.total, sub: 'First-user submissions' },
+              { label: 'Average Rating', value: `${feedbackSummary.avgRating} / 5`, sub: 'Overall experience' },
+              { label: 'Would Recommend', value: feedbackSummary.recommendRate, sub: 'Probably or definitely yes' },
+              { label: 'Top Priority', value: feedbackSummary.topPriority, sub: 'Most requested focus' }
+            ].map((stat) => (
+              <div key={stat.label} className="rounded-xl bg-li-surface shadow-xs p-5">
+                <p className="text-xs font-medium text-[#6f6a62] dark:text-white/55">
+                  {stat.label}
+                </p>
+                <p className="mt-2 font-serif text-2xl sm:text-3xl font-medium text-[#111111] dark:text-white truncate">
+                  {stat.value}
+                </p>
+                <p className="mt-1 text-xs text-[#6f6a62] dark:text-white/55 truncate">
+                  {stat.sub}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          <div className="rounded-xl bg-li-surface shadow-xs p-6 sm:p-8 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
+                  Super Admin Feedback Inbox ({feedbackEntries.length})
+                </h2>
+                <p className="mt-1 text-xs text-[#6f6a62] dark:text-white/55">
+                  Private reader feedback directed straight to your Super Admin account.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const shareUrl = `${window.location.origin}/feedback`;
+                    void navigator.clipboard.writeText(shareUrl);
+                    setFeedbackLinkCopied(true);
+                    window.setTimeout(() => setFeedbackLinkCopied(false), 2500);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold bg-li-accent/15 text-li-accent-strong hover:bg-li-accent/25 cursor-pointer transition-colors"
+                >
+                  {feedbackLinkCopied ? (
+                    <Check className="w-3.5 h-3.5" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )}
+                  <span>{feedbackLinkCopied ? 'Copied /feedback Link' : 'Copy Form Link'}</span>
+                </button>
+                {(
+                  [
+                    { id: 'all', label: 'All' },
+                    { id: 'new', label: 'New' },
+                    { id: 'reviewed', label: 'Reviewed' },
+                    { id: 'planned', label: 'Planned' },
+                    { id: 'done', label: 'Shipped' }
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setFeedbackFilter(f.id)}
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
+                      feedbackFilter === f.id
+                        ? 'bg-li-accent text-li-accent-fg'
+                        : 'bg-black/[0.045] dark:bg-white/[0.08] text-[#5c564e] dark:text-white/70'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {feedbackNeedsSql && (
+              <div className="rounded-xl bg-li-accent/12 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <p className="text-xs text-[#44403c] dark:text-white/80">
+                  Run the updated SQL in{' '}
+                  <span className="font-semibold">Supabase Dashboard → SQL Editor</span> so guest &amp;
+                  reader feedback syncs to your Super Admin inbox across all devices.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(SUPABASE_PERMISSIONS_SQL);
+                    setSqlCopied(true);
+                    window.setTimeout(() => setSqlCopied(false), 2500);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold bg-li-accent text-li-accent-fg cursor-pointer shrink-0"
+                >
+                  {sqlCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{sqlCopied ? 'Copied SQL' : 'Copy Updated SQL'}</span>
+                </button>
+              </div>
+            )}
+
+            {feedbackEntries.filter((f) => feedbackFilter === 'all' || f.status === feedbackFilter).length === 0 ? (
+              <p className="py-8 text-sm text-center text-[#6f6a62] dark:text-white/60">
+                No feedback submissions match this filter yet.
+              </p>
+            ) : (
+              <div className="space-y-3.5">
+                {feedbackEntries
+                  .filter((f) => feedbackFilter === 'all' || f.status === feedbackFilter)
+                  .map((entry) => {
+                    const draftNote = feedbackNoteDrafts[entry.id] ?? entry.admin_note ?? '';
+                    const isBusy = busyFeedbackId === entry.id;
+                    return (
+                      <article
+                        key={entry.id}
+                        className="rounded-xl bg-black/[0.03] dark:bg-white/[0.045] p-5 space-y-3"
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-xs font-mono text-li-accent-strong inline-flex items-center gap-1.5">
+                              <Star className="w-3.5 h-3.5 fill-current" />
+                              <span>
+                                {entry.feedback_code} · {entry.rating}/5 ·{' '}
+                                {new Date(entry.created_at).toLocaleString()}
+                              </span>
+                            </p>
+                            <h3 className="mt-1 font-serif text-2xl font-medium text-[#111111] dark:text-white">
+                              {entry.feedback_type} — {entry.app_area}
+                            </h3>
+                            <p className="mt-0.5 text-xs text-[#6f6a62] dark:text-white/60">
+                              From {entry.responder_name}
+                              {entry.responder_email ? ` (${entry.responder_email})` : ''} ·{' '}
+                              {entry.device_used}
+                            </p>
+                          </div>
+
+                          <div className="w-40 shrink-0">
+                            <SelectMenu
+                              ariaLabel={`Status for ${entry.feedback_code}`}
+                              value={entry.status}
+                              disabled={isBusy}
+                              onChange={async (val) => {
+                                setBusyFeedbackId(entry.id);
+                                const { updated, error } = await updateFeedbackStatusAdmin(entry, {
+                                  status: val as FeedbackStatus
+                                });
+                                if (error) {
+                                  setStatusBanner({ text: error, isError: true });
+                                } else {
+                                  setFeedbackEntries((prev) =>
+                                    prev.map((item) => (item.id === updated.id ? updated : item))
+                                  );
+                                }
+                                setBusyFeedbackId(null);
+                              }}
+                              options={[
+                                { value: 'new', label: 'New' },
+                                { value: 'reviewed', label: 'Reviewed' },
+                                { value: 'planned', label: 'Planned' },
+                                { value: 'done', label: 'Shipped' }
+                              ]}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                          <div className="rounded-lg bg-li-surface/80 px-3 py-2">
+                            <span className="text-[#6f6a62] dark:text-white/55">Improve First: </span>
+                            <span className="font-semibold text-[#111111] dark:text-white">
+                              {entry.improve_priority}
+                            </span>
+                          </div>
+                          <div className="rounded-lg bg-li-surface/80 px-3 py-2">
+                            <span className="text-[#6f6a62] dark:text-white/55">Recommend: </span>
+                            <span className="font-semibold text-[#111111] dark:text-white">
+                              {entry.would_recommend}
+                            </span>
+                          </div>
+                        </div>
+
+                        {entry.comment && (
+                          <p className="text-sm leading-relaxed text-[#44403c] dark:text-white/80 whitespace-pre-line">
+                            {entry.comment}
+                          </p>
+                        )}
+
+                        <div className="pt-1 flex flex-col sm:flex-row gap-2.5">
+                          <textarea
+                            rows={2}
+                            value={draftNote}
+                            onChange={(e) =>
+                              setFeedbackNoteDrafts((prev) => ({
+                                ...prev,
+                                [entry.id]: e.target.value
+                              }))
+                            }
+                            placeholder="Optional Super Admin note (visible on the user's feedback tracker)…"
+                            className="flex-1 min-w-0 rounded-lg px-3.5 py-2 text-xs bg-li-surface text-[#111111] dark:text-white placeholder:text-[#8e887f] dark:placeholder:text-white/45 focus:outline-none focus:ring-2 focus:ring-li-accent/40 resize-y"
+                          />
+                          <button
+                            type="button"
+                            disabled={isBusy || !draftNote.trim()}
+                            onClick={async () => {
+                              setBusyFeedbackId(entry.id);
+                              const nextStatus: FeedbackStatus =
+                                entry.status === 'new' ? 'reviewed' : entry.status;
+                              const { updated, error } = await updateFeedbackStatusAdmin(entry, {
+                                admin_note: draftNote.trim(),
+                                status: nextStatus
+                              });
+                              if (error) {
+                                setStatusBanner({ text: error, isError: true });
+                              } else {
+                                setFeedbackEntries((prev) =>
+                                  prev.map((item) => (item.id === updated.id ? updated : item))
+                                );
+                                setStatusBanner({
+                                  text: `Saved note on ${entry.feedback_code}.`,
+                                  isError: false
+                                });
+                              }
+                              setBusyFeedbackId(null);
+                            }}
+                            className="inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover cursor-pointer disabled:opacity-50 shrink-0 self-start sm:self-end"
+                          >
+                            <Send className="w-3.5 h-3.5" />
+                            <span>{entry.admin_note ? 'Update Note' : 'Save Note'}</span>
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+              </div>
+            )}
+          </div>
         </section>
       )}
     </div>

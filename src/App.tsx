@@ -38,6 +38,9 @@ const AccountPage = lazy(() =>
 const SupportPage = lazy(() =>
   import('./pages/SupportPage').then((m) => ({ default: m.SupportPage }))
 );
+const FeedbackPage = lazy(() =>
+  import('./pages/FeedbackPage').then((m) => ({ default: m.FeedbackPage }))
+);
 const AdminDashboardPage = lazy(() =>
   import('./pages/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage }))
 );
@@ -84,6 +87,7 @@ export function App() {
                 <Route path="/author" element={<AuthorPage />} />
                 <Route path="/dedication" element={<DedicationPage />} />
                 <Route path="/support" element={<SupportPage />} />
+                <Route path="/feedback" element={<FeedbackPage />} />
                 <Route path="/faq" element={<Navigate to="/support" replace />} />
                 <Route path="/help" element={<Navigate to="/support" replace />} />
                 <Route path="/privacy" element={<PrivacyPage />} />

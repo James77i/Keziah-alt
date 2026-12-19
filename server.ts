@@ -9,6 +9,7 @@ import {
 } from './server/paystackHandlers.ts';
 import {
   getEmailProviderStatus,
+  handleFeedbackNotification,
   handleNotificationEmail,
   handleNotificationTestEmail
 } from './server/notificationHandlers.ts';
@@ -85,6 +86,17 @@ async function startServer() {
   app.post('/api/notifications/test', async (req, res) => {
     const result = await handleNotificationTestEmail({
       authHeader: req.header('authorization'),
+      originHeader: req.header('origin'),
+      refererHeader: req.header('referer'),
+      hostHeader: req.header('x-forwarded-host') || req.header('host')
+    });
+    res.status(result.status).json(result.payload);
+  });
+
+  app.post('/api/notifications/feedback', async (req, res) => {
+    const result = await handleFeedbackNotification({
+      ip: req.ip,
+      body: req.body,
       originHeader: req.header('origin'),
       refererHeader: req.header('referer'),
       hostHeader: req.header('x-forwarded-host') || req.header('host')

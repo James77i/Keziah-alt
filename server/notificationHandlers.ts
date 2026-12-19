@@ -700,3 +700,223 @@ export async function handleNotificationTestEmail(input: {
 
   return { status: 200, payload: { sent: false, configured: false } };
 }
+
+const feedbackIpBuckets = new Map<string, number[]>();
+const FEEDBACK_RATE_WINDOW_MS = 10 * 60_000;
+const FEEDBACK_RATE_MAX = 8;
+
+function checkFeedbackIpLimit(ipKey: string): boolean {
+  const now = Date.now();
+  const prev = feedbackIpBuckets.get(ipKey) || [];
+  const fresh = prev.filter((ts) => now - ts < FEEDBACK_RATE_WINDOW_MS);
+  if (fresh.length >= FEEDBACK_RATE_MAX) {
+    feedbackIpBuckets.set(ipKey, fresh);
+    return false;
+  }
+  fresh.push(now);
+  feedbackIpBuckets.set(ipKey, fresh);
+  return true;
+}
+
+function cleanFeedbackText(raw: unknown, maxLen: number): string {
+  if (typeof raw !== 'string') return '';
+  return raw
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
+async function resolveSuperAdminUserId(): Promise<string | null> {
+  const { url, serviceRoleKey } = getSupabaseConfig();
+  if (!serviceRoleKey) return null;
+  try {
+    const profileRes = await fetch(
+      `${url}/rest/v1/profiles?select=id&or=(role.eq.super_admin,email.ilike.${encodeURIComponent(CONFIGURED_SUPER_ADMIN_EMAIL)})&limit=1`,
+      { headers: buildSupabaseKeyHeaders(serviceRoleKey) }
+    );
+    if (profileRes.ok) {
+      const rows = (await profileRes.json()) as Array<{ id?: string }>;
+      if (rows?.[0]?.id) return rows[0].id;
+    }
+  } catch {
+    // ignore lookup error
+  }
+  return null;
+}
+
+export async function handleFeedbackNotification(input: {
+  ip?: string;
+  body: unknown;
+  originHeader?: string;
+  refererHeader?: string;
+  hostHeader?: string;
+}): Promise<NotificationEmailResult> {
+  const ipKey = (input.ip || 'anon').slice(0, 64);
+  if (!checkFeedbackIpLimit(ipKey)) {
+    return {
+      status: 429,
+      payload: {
+        sent: false,
+        inAppNotified: false,
+        error: 'Too many feedback notifications from this device. Please wait a few minutes.'
+      }
+    };
+  }
+
+  const raw = (input.body && typeof input.body === 'object'
+    ? input.body
+    : {}) as Record<string, unknown>;
+
+  const feedbackCode = cleanFeedbackText(raw.feedbackCode, 24) || 'FB-NEW';
+  const rawRating = Number(raw.rating);
+  const rating = Number.isFinite(rawRating)
+    ? Math.min(5, Math.max(1, Math.round(rawRating)))
+    : 5;
+  const feedbackType = cleanFeedbackText(raw.feedbackType, 80) || 'Overall App Experience';
+  const appArea = cleanFeedbackText(raw.appArea, 80) || 'Entire App / General';
+  const improvePriority = cleanFeedbackText(raw.improvePriority, 80) || 'Speed & Smoothness';
+  const deviceUsed = cleanFeedbackText(raw.deviceUsed, 80) || 'Web / Mobile';
+  const wouldRecommend = cleanFeedbackText(raw.wouldRecommend, 60) || 'Definitely yes';
+  const responderName = cleanFeedbackText(raw.responderName, 80) || 'First-User Reader';
+  const responderEmailRaw = cleanFeedbackText(raw.responderEmail, 254).toLowerCase();
+  const responderEmail = EMAIL_REGEX.test(responderEmailRaw) ? responderEmailRaw : '';
+  const comment = typeof raw.comment === 'string'
+    ? raw.comment.replace(/\r/g, '').trim().slice(0, 1500)
+    : '';
+
+  const siteBase = resolveSiteBaseUrl(input.originHeader, input.refererHeader, input.hostHeader);
+  const actionPath = '/admin?tab=feedback';
+  const actionUrl = `${siteBase}${actionPath}`;
+
+  // 1. Insert direct in-app alert for Super Admin (if service role key is configured)
+  let inAppNotified = false;
+  const { url, serviceRoleKey } = getSupabaseConfig();
+  const superAdminId = await resolveSuperAdminUserId();
+  if (superAdminId && serviceRoleKey) {
+    try {
+      const notifBody = `${responderName} rated ${rating}/5 (${feedbackType} · ${appArea}). Top priority: ${improvePriority}.${
+        comment ? ` "${comment.slice(0, 140)}"` : ''
+      }`.slice(0, 400);
+      const insertRes = await fetch(`${url}/rest/v1/user_notifications`, {
+        method: 'POST',
+        headers: {
+          ...buildSupabaseKeyHeaders(serviceRoleKey),
+          Prefer: 'return=minimal'
+        },
+        body: JSON.stringify({
+          user_id: superAdminId,
+          type: 'system',
+          title: `New App Feedback (${rating}/5) — ${feedbackCode}`,
+          body: notifBody,
+          link: actionPath
+        })
+      });
+      inAppNotified = insertRes.ok;
+    } catch {
+      inAppNotified = false;
+    }
+  }
+
+  // 2. Email the Super Admin account directly if email provider is configured
+  const providerStatus = getEmailProviderStatus();
+  if (!providerStatus.configured) {
+    return {
+      status: 200,
+      payload: {
+        sent: false,
+        configured: false,
+        inAppNotified,
+        recipient: CONFIGURED_SUPER_ADMIN_EMAIL
+      }
+    };
+  }
+
+  const title = `New First-User Feedback ${feedbackCode} (${rating}/5)`;
+  const summaryLines = [
+    `From: ${responderName}${responderEmail ? ` (${responderEmail})` : ''}`,
+    `Rating: ${rating}/5`,
+    `Feedback Type: ${feedbackType}`,
+    `App Section: ${appArea}`,
+    `Improve First: ${improvePriority}`,
+    `Device Used: ${deviceUsed}`,
+    `Would Recommend: ${wouldRecommend}`
+  ];
+  if (comment) {
+    summaryLines.push('', `Comment: ${comment}`);
+  }
+  const bodyText = summaryLines.join('\n');
+
+  const html = buildEmailHtml({
+    recipientName: 'Super Admin',
+    title,
+    body: bodyText.replace(/\n/g, '<br />'),
+    badgeLabel: 'First-User Feedback',
+    actionUrl,
+    actionLabel: 'Review in Super Admin Feedback',
+    grantedPermissions: [
+      `Rating: ${rating}/5`,
+      `Topic: ${feedbackType}`,
+      `Section: ${appArea}`,
+      `Improve First: ${improvePriority}`,
+      `Device: ${deviceUsed}`,
+      `Recommend: ${wouldRecommend}`
+    ]
+  });
+
+  const safeText = `Hi Super Admin,\n\n${title}\n\n${bodyText}\n\nOpen Super Admin Feedback: ${actionUrl}\n\nWarmly,\nLuminous Ink by M.L.`;
+
+  const gmailUser = (process.env.GMAIL_USER || '').trim();
+  const gmailPass = (process.env.GMAIL_APP_PASSWORD || '').replace(/\s+/g, '');
+  const resendKey = (process.env.RESEND_API_KEY || '').trim();
+  const rawEmailFrom = (process.env.EMAIL_FROM || '').trim();
+  const safeFrom = buildSafeSenderAddress(providerStatus.provider, gmailUser, rawEmailFrom);
+
+  try {
+    if (providerStatus.provider === 'gmail' && EMAIL_REGEX.test(gmailUser)) {
+      const transporter = createSmtpTransport(gmailUser, gmailPass);
+      await transporter.sendMail({
+        from: safeFrom,
+        replyTo: responderEmail || gmailUser,
+        to: CONFIGURED_SUPER_ADMIN_EMAIL,
+        subject: `${title} — Luminous Ink`,
+        text: safeText,
+        html
+      });
+      return {
+        status: 200,
+        payload: { sent: true, configured: true, inAppNotified, provider: 'gmail' }
+      };
+    }
+
+    if (providerStatus.provider === 'resend') {
+      const res = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${resendKey}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          from: safeFrom,
+          to: [CONFIGURED_SUPER_ADMIN_EMAIL],
+          subject: `${title} — Luminous Ink`,
+          text: safeText,
+          html
+        })
+      });
+      return {
+        status: res.ok ? 200 : 502,
+        payload: { sent: res.ok, configured: true, inAppNotified, provider: 'resend' }
+      };
+    }
+  } catch (err) {
+    const mapped = mapEmailError(err);
+    return {
+      status: 200,
+      payload: { sent: false, configured: true, inAppNotified, error: mapped.friendly }
+    };
+  }
+
+  return { status: 200, payload: { sent: false, configured: false, inAppNotified } };
+}
+
