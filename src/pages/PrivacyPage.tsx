@@ -74,10 +74,7 @@ export function PrivacyPage() {
   return (
     <div className="max-w-[980px] mx-auto px-5 sm:px-8 lg:px-12 py-7 sm:py-10 lg:py-12 space-y-6">
       <header className="animate-enter text-center max-w-2xl mx-auto">
-        <p className="text-xs font-medium tracking-[0.22em] uppercase text-li-accent-strong">
-          Privacy &amp; Reader Trust
-        </p>
-        <h1 className="mt-3 font-serif text-4xl sm:text-6xl font-medium text-[#111111] dark:text-white">
+        <h1 className="font-serif text-4xl sm:text-6xl font-medium text-[#111111] dark:text-white tracking-tight">
           Privacy Policy
         </h1>
         <p className="mt-3 font-serif italic text-xl text-[#6E675F] dark:text-white/60">
@@ -98,7 +95,7 @@ export function PrivacyPage() {
             <a
               key={sec.id}
               href={`#${sec.id}`}
-              className="rounded-full px-3 py-1.5 text-xs font-medium bg-black/[0.045] hover:bg-black/[0.08] dark:bg-white/[0.07] dark:hover:bg-white/[0.12] text-[#44403c] dark:text-white/80 transition-colors"
+              className="rounded-md px-2.5 py-1 text-xs font-medium bg-black/[0.045] hover:bg-black/[0.08] dark:bg-white/[0.07] dark:hover:bg-white/[0.12] text-[#44403c] dark:text-white/80 transition-colors"
             >
               {sec.num}. {sec.title.split(' ')[0]}
             </a>
@@ -145,10 +142,9 @@ export function PrivacyPage() {
                     key={idx}
                     className="flex items-start gap-2.5 text-sm leading-relaxed text-[#44403c] dark:text-white/75"
                   >
-                    <span
-                      aria-hidden="true"
-                      className="mt-2 w-1.5 h-1.5 rounded-full bg-li-accent shrink-0"
-                    />
+                    <span aria-hidden="true" className="text-[#8e887f] shrink-0">
+                      —
+                    </span>
                     <span>{item}</span>
                   </li>
                 ))}

@@ -10,7 +10,6 @@ import {
   Plus,
   RotateCcw,
   SlidersHorizontal,
-  Sparkles,
   Sun,
   X
 } from 'lucide-react';
@@ -140,12 +139,12 @@ export function AccountSettingsPanel({ onClose }: { onClose?: () => void }) {
   return (
     <section
       aria-label="Account settings and color palette"
-      className="animate-enter rounded-xl bg-li-surface backdrop-blur-xl shadow-sm p-6 sm:p-8 space-y-6"
+      className="animate-enter rounded-lg bg-li-surface p-6 sm:p-8 space-y-6"
     >
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.16em] text-li-accent-strong">
+          <div className="flex items-center gap-2 text-xs font-medium text-[#6f6a62] dark:text-white/55">
             <SlidersHorizontal className="w-3.5 h-3.5" />
             <span>Profile &amp; Account Settings</span>
           </div>
@@ -353,7 +352,7 @@ export function AccountSettingsPanel({ onClose }: { onClose?: () => void }) {
                 {lowContrast ? (
                   <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
                 ) : (
-                  <Sparkles className="w-3.5 h-3.5 text-li-accent-strong shrink-0" />
+                  <Check className="w-3.5 h-3.5 text-li-accent-strong shrink-0" />
                 )}
                 <span className="text-[#44403c] dark:text-white/80 tabular-nums">
                   Contrast: {activeContrast.toFixed(1)}:1 text · {buttonContrast.toFixed(1)}:1 button
@@ -380,18 +379,18 @@ export function AccountSettingsPanel({ onClose }: { onClose?: () => void }) {
               </span>
             </div>
 
-            <div className="rounded-xl bg-li-surface p-4 shadow-sm space-y-2.5">
-              <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-li-accent-strong">
+            <div className="rounded-lg bg-li-surface p-4 space-y-2.5">
+              <p className="text-xs text-[#6f6a62] dark:text-white/55">
                 Luminous Ink · Preview
               </p>
               <h4 className="font-serif text-xl font-medium text-[#111111] dark:text-white">
                 Silence, Put Into Words
               </h4>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full px-3.5 py-1 text-[11px] font-semibold bg-li-accent text-li-accent-fg">
+                <span className="rounded-md px-3 py-1 text-[11px] font-semibold bg-li-accent text-li-accent-fg">
                   Primary Button
                 </span>
-                <span className="rounded-full px-3 py-1 text-[11px] font-medium bg-li-accent/15 text-li-accent-strong">
+                <span className="rounded-md px-3 py-1 text-[11px] font-medium bg-li-accent/15 text-li-accent-strong">
                   Soft Accent
                 </span>
               </div>

@@ -7,8 +7,7 @@ import {
   Check,
   ChevronRight,
   CreditCard,
-  Lock,
-  Sparkles
+  Lock
 } from 'lucide-react';
 import { BOOKS, getBookBySlug } from '../data/catalog';
 import { supabase, type RemoteChapterRow } from '../lib/supabase';
@@ -299,7 +298,7 @@ export function BookDetailPage() {
       </Link>
 
       {/* Book Header Card */}
-      <section className="animate-enter-1 rounded-xl bg-li-surface backdrop-blur-xl p-6 sm:p-10 grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-12 items-center shadow-sm">
+      <section className="animate-enter-1 rounded-xl bg-li-surface p-6 sm:p-10 grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-12 items-center shadow-sm">
         <div className="md:col-span-4 max-w-[220px] mx-auto md:max-w-none w-full rounded-lg overflow-hidden shadow-[0_20px_48px_rgba(0,0,0,0.45)] ring-1 ring-inset ring-black/10 dark:ring-white/10">
           <ImageWithFallback
             src={book.cover}
@@ -412,7 +411,7 @@ export function BookDetailPage() {
       </section>
 
       {/* Segmented Chapters / Synopsis Card */}
-      <section className="animate-enter-2 rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-9">
+      <section className="animate-enter-2 rounded-xl bg-li-surface shadow-xs p-6 sm:p-9">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5">
           <div
             role="tablist"
@@ -619,8 +618,8 @@ export function BookDetailPage() {
                 {hasPremiumAccess ? (
                   <div className="mt-4 rounded-xl bg-li-accent/12 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-full bg-li-accent text-li-accent-fg flex items-center justify-center shrink-0">
-                        <Sparkles className="w-4 h-4" />
+                      <div className="w-9 h-9 rounded-md bg-li-accent text-li-accent-fg flex items-center justify-center shrink-0">
+                        <Check className="w-4 h-4" />
                       </div>
                       <div>
                         <p className="text-sm font-semibold text-[#111111] dark:text-white">
@@ -635,9 +634,9 @@ export function BookDetailPage() {
                     </div>
                   </div>
                 ) : (
-                  <div className="mt-4 rounded-xl bg-li-canvas/75 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="mt-4 rounded-lg bg-li-canvas/75 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold tracking-[0.16em] uppercase text-li-accent-strong">
+                      <p className="text-xs font-medium text-[#6f6a62] dark:text-white/55">
                         Premium Access · Paystack
                       </p>
                       <h3 className="mt-1 font-serif text-2xl font-medium text-[#111111] dark:text-white">
@@ -652,7 +651,7 @@ export function BookDetailPage() {
                       type="button"
                       disabled={paystackBusy}
                       onClick={() => void handlePaystackUnlock()}
-                      className="inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-all active:scale-95 shrink-0 cursor-pointer disabled:opacity-60"
+                      className="inline-flex items-center justify-center gap-2 rounded-md px-5 py-2.5 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-colors shrink-0 cursor-pointer disabled:opacity-60"
                     >
                       <CreditCard className="w-4 h-4" />
                       <span>
@@ -683,7 +682,7 @@ export function BookDetailPage() {
             <Link
               key={item.slug}
               to={`/books/${item.slug}`}
-              className="group rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-5 flex items-center gap-4 hover:-translate-y-0.5 hover:shadow-md transition-all duration-300"
+              className="group rounded-lg bg-li-surface p-5 flex items-center gap-4"
             >
               <div className="w-16 shrink-0 rounded-lg overflow-hidden shadow-md ring-1 ring-inset ring-black/10 dark:ring-white/10">
                 <ImageWithFallback

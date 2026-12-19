@@ -412,7 +412,7 @@ export function PoetryStudio({ onStatusBanner }: PoetryStudioProps) {
             </div>
 
             <article className={`rounded-xl p-6 sm:p-8 transition-colors ${PREVIEW_PAPER_CLASS[previewPaper]}`}>
-              <p className="text-[11px] font-mono tracking-[0.14em] uppercase opacity-65">
+              <p className="text-xs opacity-65">
                 {draftNumber || '01'} · {draftByline || 'M.L.'}
               </p>
               <h3 className="mt-2 font-serif text-3xl font-medium leading-tight">

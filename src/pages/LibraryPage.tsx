@@ -140,13 +140,10 @@ export function LibraryPage() {
   }
 
   return (
-    <div className="max-w-[1260px] mx-auto px-5 sm:px-8 lg:px-12 py-7 sm:py-10 space-y-5">
+    <div className="max-w-[1160px] mx-auto px-5 sm:px-8 lg:px-12 py-8 sm:py-12 space-y-8">
       <div className="animate-enter flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="max-w-2xl">
-          <p className="text-xs font-medium tracking-[0.2em] uppercase text-li-accent-strong">
-            A World of Stories
-          </p>
-          <h1 className="mt-2 font-serif text-4xl sm:text-5xl font-medium text-[#111111] dark:text-white">
+          <h1 className="font-serif text-4xl sm:text-5xl font-medium text-[#111111] dark:text-white tracking-tight">
             The Library
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-[#5c564e] dark:text-white/65">
@@ -155,19 +152,17 @@ export function LibraryPage() {
         </div>
 
         {!user && (
-          <div className="inline-flex items-center gap-3 rounded-lg px-4 py-3 bg-li-surface backdrop-blur-xl shadow-xs shrink-0">
-            <div className="w-8 h-8 rounded-lg bg-li-accent/15 text-li-accent-strong flex items-center justify-center shrink-0">
-              <Lock className="w-4 h-4" />
-            </div>
+          <div className="inline-flex items-center gap-3 rounded-lg px-4 py-3 bg-li-surface shrink-0">
+            <Lock className="w-4 h-4 text-li-accent-strong shrink-0" />
             <div className="text-xs">
               <p className="font-medium text-[#111111] dark:text-white">Reader account required</p>
               <p className="text-[#6f6a62] dark:text-white/55">Sign in to read chapters</p>
             </div>
             <Link
               to="/account?redirect=%2Flibrary"
-              className="rounded-full px-3.5 py-1.5 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-all"
+              className="rounded-md px-3.5 py-2 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-colors whitespace-nowrap"
             >
-              Sign In
+              Sign in
             </Link>
           </div>
         )}
@@ -178,7 +173,7 @@ export function LibraryPage() {
         <div
           role="tablist"
           aria-label="Filter library works"
-          className="inline-flex flex-wrap max-w-full items-center p-1 rounded-full bg-black/[0.05] dark:bg-white/[0.08] backdrop-blur-md self-start"
+          className="inline-flex flex-wrap max-w-full items-center p-1 rounded-lg bg-black/[0.045] dark:bg-white/[0.06] self-start"
         >
           {(
             [
@@ -199,10 +194,10 @@ export function LibraryPage() {
               role="tab"
               aria-selected={filter === tab.id}
               onClick={() => setFilter(tab.id)}
-              className={`px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer active:scale-95 ${
+              className={`px-3.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 filter === tab.id
-                  ? 'bg-li-accent text-li-accent-fg shadow-sm'
-                  : 'text-[#6f6a62] dark:text-white/65 hover:text-[#111111] dark:hover:text-li-accent-strong'
+                  ? 'bg-li-accent text-li-accent-fg'
+                  : 'text-[#6f6a62] dark:text-white/65 hover:text-[#111111] dark:hover:text-white'
               }`}
             >
               {tab.label}
@@ -212,20 +207,20 @@ export function LibraryPage() {
 
         <label className="relative block sm:w-72">
           <span className="sr-only">Search books by title or genre</span>
-          <Search className="w-4 h-4 text-[#8e887f] dark:text-white/45 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-[#8e887f] dark:text-white/45 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="search"
             value={urlQuery}
             onChange={(e) => handleQueryChange(e.target.value)}
             placeholder="Filter titles or genres..."
-            className="w-full pl-10 pr-4 py-2.5 rounded-full text-sm bg-black/[0.05] dark:bg-white/[0.08] backdrop-blur-md text-[#111111] dark:text-white placeholder:text-[#8e887f] dark:placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-black/15 dark:focus:ring-white/25 transition-all"
+            className="w-full pl-10 pr-4 py-2 rounded-lg text-sm bg-black/[0.045] dark:bg-white/[0.06] text-[#111111] dark:text-white placeholder:text-[#8e887f] dark:placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-li-accent/35 transition-colors"
           />
         </label>
       </div>
 
       {/* Book List */}
       {filteredBooks.length === 0 ? (
-        <div className="animate-enter-2 rounded-xl bg-li-surface backdrop-blur-xl shadow-xs py-16 px-6 text-center">
+        <div className="animate-enter-2 rounded-lg bg-li-surface py-16 px-6 text-center">
           <p className="font-serif text-2xl text-[#111111] dark:text-white">
             No matching stories found.
           </p>
@@ -238,30 +233,30 @@ export function LibraryPage() {
               setFilter('all');
               handleQueryChange('');
             }}
-            className="mt-6 px-5 py-2.5 rounded-full text-xs font-semibold bg-li-accent text-li-accent-fg cursor-pointer"
+            className="mt-6 px-5 py-2.5 rounded-md text-xs font-semibold bg-li-accent text-li-accent-fg cursor-pointer"
           >
-            Reset Filters
+            Reset filters
           </button>
         </div>
       ) : (
-        <div className="animate-enter-2 space-y-3">
+        <div className="animate-enter-2 space-y-6">
           {filteredBooks.map((book) => {
             const isSaved = effectiveSavedSlugs.has(book.slug);
             const isBusy = busySlug === book.slug;
             return (
               <article
                 key={book.slug}
-                className="group rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-8 grid grid-cols-1 md:grid-cols-12 gap-7 sm:gap-9 items-center hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300"
+                className="group rounded-lg bg-li-surface p-6 sm:p-8 grid grid-cols-1 md:grid-cols-12 gap-7 sm:gap-9 items-center"
               >
                 <div className="md:col-span-4 max-w-[220px] mx-auto md:max-w-none w-full">
                   <Link
                     to={`/books/${book.slug}`}
-                    className="block rounded-lg overflow-hidden shadow-[0_18px_40px_rgba(0,0,0,0.4)] ring-1 ring-inset ring-black/10 dark:ring-white/10"
+                    className="block rounded overflow-hidden shadow-[0_14px_32px_rgba(0,0,0,0.3)]"
                   >
                     <ImageWithFallback
                       src={book.cover}
                       alt={`${book.title} book cover`}
-                      className="w-full aspect-[2/3] object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                      className="w-full aspect-[2/3] object-cover"
                       containerClassName="aspect-[2/3]"
                     />
                   </Link>
@@ -332,15 +327,15 @@ export function LibraryPage() {
                   <div className="mt-6 pt-5 flex flex-wrap items-center gap-3">
                     <Link
                       to={`/books/${book.slug}`}
-                      className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full text-[13px] font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-all duration-200 hover:-translate-y-0.5 active:scale-95 whitespace-nowrap"
+                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md text-[13px] font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-colors whitespace-nowrap"
                     >
                       {!user && book.status === 'available' && <Lock className="w-3.5 h-3.5" />}
                       <span>
                         {book.status === 'available'
                           ? user
-                            ? 'Explore Book'
-                            : 'View & Sign In to Read'
-                          : 'View Details'}
+                            ? 'Open book'
+                            : 'View & sign in to read'
+                          : 'View details'}
                       </span>
                     </Link>
 
@@ -348,7 +343,7 @@ export function LibraryPage() {
                       type="button"
                       disabled={isBusy || loadingSaved}
                       onClick={() => handleToggleSave(book.slug)}
-                      className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-[13px] font-medium transition-all duration-200 active:scale-95 whitespace-nowrap cursor-pointer disabled:opacity-60 ${
+                      className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-md text-[13px] font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-60 ${
                         isSaved
                           ? 'bg-li-accent/18 text-li-accent-strong'
                           : 'bg-black/[0.05] hover:bg-black/[0.09] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] text-[#44403c] dark:text-white'
@@ -357,10 +352,10 @@ export function LibraryPage() {
                       {isSaved ? <Check className="w-3.5 h-3.5" /> : <Bookmark className="w-3.5 h-3.5" />}
                       <span>
                         {!user
-                          ? 'Sign In to Save'
+                          ? 'Sign in to save'
                           : isSaved
-                            ? 'In Your Library'
-                            : 'Save to Shelf'}
+                            ? 'In your library'
+                            : 'Save to shelf'}
                       </span>
                     </button>
 

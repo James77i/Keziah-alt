@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BookOpen, Camera, Feather, Heart, Sparkles } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { BOOKS, PHOTO_ALBUMS, POEMS } from '../data/catalog';
 import { fetchBookPriceMap, formatNairaFromKobo, getBookPriceKobo } from '../lib/payments';
 import { ImageWithFallback } from '../components/ImageWithFallback';
@@ -21,11 +21,11 @@ export function AuthorPage() {
   const totalPreviewChapters = BOOKS.reduce((sum, b) => sum + b.chapters.length, 0);
 
   return (
-    <div className="max-w-[1160px] mx-auto px-5 sm:px-8 lg:px-12 py-8 sm:py-12 space-y-8">
-      {/* Editorial Author Hero */}
-      <section className="animate-enter rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-7 sm:p-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-        <div className="lg:col-span-5 flex flex-col items-center">
-          <div className="w-48 h-48 sm:w-56 sm:h-56 rounded-2xl bg-li-canvas/80 shadow-md flex items-center justify-center p-8">
+    <div className="max-w-[1060px] mx-auto px-5 sm:px-8 lg:px-12 py-10 sm:py-16 space-y-12">
+      {/* Author Introduction */}
+      <section className="animate-enter grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+        <div className="lg:col-span-4 flex lg:justify-start justify-center">
+          <div className="w-44 h-44 sm:w-52 sm:h-52 rounded-lg bg-li-surface flex items-center justify-center p-8">
             <ImageWithFallback
               src="/logo.png"
               alt="M.L. Luminous Ink emblem"
@@ -34,124 +34,93 @@ export function AuthorPage() {
               containerClassName="w-full h-full"
             />
           </div>
-          <p className="mt-4 text-xs font-medium tracking-[0.22em] uppercase text-li-accent-strong">
-            Silence, Put Into Words
-          </p>
         </div>
 
-        <div className="lg:col-span-7 space-y-4">
-          <p className="inline-flex items-center gap-2 text-xs font-medium tracking-[0.2em] uppercase text-li-accent-strong">
-            <Feather className="w-3.5 h-3.5" />
-            <span>Author Spotlight</span>
-          </p>
-          <h1 className="font-serif text-4xl sm:text-6xl font-medium leading-[1.06] text-[#111111] dark:text-white">
+        <div className="lg:col-span-8 space-y-4">
+          <h1 className="font-serif text-5xl sm:text-6xl font-medium leading-[1.04] text-[#111111] dark:text-white">
             M.L.
           </h1>
-          <p className="font-serif italic text-xl sm:text-2xl leading-relaxed text-li-accent-strong">
+          <p className="font-serif italic text-xl sm:text-2xl text-li-accent-strong">
             “Silence, Put Into Words.”
           </p>
-          <p className="text-[15px] leading-[1.85] text-[#44403c] dark:text-white/75 max-w-2xl">
+          <p className="text-[16px] leading-[1.85] text-[#3a352f] dark:text-white/75 max-w-[65ch]">
             Created by M.L., Luminous Ink brings together stories shaped by curiosity, emotion, mystery and the endless possibilities of imagination.
           </p>
 
-          <div className="pt-2 flex flex-wrap items-center gap-6 text-xs text-[#6f6a62] dark:text-white/60">
-            <span>
-              <strong className="text-lg font-bold tabular-nums text-[#111111] dark:text-white mr-1">
-                {BOOKS.length}
-              </strong>
-              Books
-            </span>
+          <div className="pt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[#6f6a62] dark:text-white/60 tabular-nums">
+            <span>{BOOKS.length} books</span>
             <span aria-hidden="true">·</span>
-            <span>
-              <strong className="text-lg font-bold tabular-nums text-[#111111] dark:text-white mr-1">
-                {totalPreviewChapters}+
-              </strong>
-              Preview Chapters
-            </span>
+            <span>{totalPreviewChapters}+ chapters</span>
             <span aria-hidden="true">·</span>
-            <span>
-              <strong className="text-lg font-bold tabular-nums text-[#111111] dark:text-white mr-1">
-                {POEMS.length}
-              </strong>
-              Poems
-            </span>
+            <span>{POEMS.length} poems</span>
             <span aria-hidden="true">·</span>
-            <span>
-              <strong className="text-lg font-bold tabular-nums text-[#111111] dark:text-white mr-1">
-                {PHOTO_ALBUMS.length}
-              </strong>
-              Photo Albums
-            </span>
+            <span>{PHOTO_ALBUMS.length} photo albums</span>
           </div>
 
           <div className="pt-3 flex flex-wrap items-center gap-3">
             <Link
               to="/library"
-              className="inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-all"
+              className="inline-flex items-center gap-2 rounded-md px-5 py-2.5 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-colors"
             >
-              <BookOpen className="w-3.5 h-3.5" />
-              <span>Explore Bibliography</span>
+              <span>Browse books</span>
+              <ArrowRight className="w-3.5 h-3.5" />
             </Link>
             <Link
               to="/dedication"
-              className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white hover:bg-black/[0.09] dark:hover:bg-white/[0.14] transition-all"
+              className="rounded-md px-5 py-2.5 text-xs font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white hover:bg-black/[0.08] dark:hover:bg-white/[0.12] transition-colors"
             >
-              <Heart className="w-3.5 h-3.5 text-li-accent-strong" />
-              <span>Read Dedication</span>
+              Read dedication
             </Link>
           </div>
         </div>
       </section>
 
-      {/* Bibliography Showcase */}
-      <section className="animate-enter-1 space-y-4">
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-medium tracking-[0.2em] uppercase text-li-accent-strong">
-              Selected Works
-            </p>
-            <h2 className="mt-1 font-serif text-3xl sm:text-4xl font-medium text-[#111111] dark:text-white">
-              Books by M.L.
-            </h2>
-          </div>
+      <div className="h-px bg-black/[0.08] dark:bg-white/[0.1]" />
+
+      {/* Bibliography */}
+      <section className="animate-enter-1 space-y-6">
+        <div className="flex items-baseline justify-between gap-4">
+          <h2 className="font-serif text-3xl sm:text-4xl font-medium text-[#111111] dark:text-white">
+            Books by M.L.
+          </h2>
           <Link to="/library" className="text-xs font-medium text-li-accent-strong hover:underline">
-            Open full library →
+            Full library →
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           {BOOKS.map((book) => {
             const formattedPrice = formatNairaFromKobo(getBookPriceKobo(book.slug, priceMap));
             return (
               <Link
                 key={book.slug}
                 to={`/books/${book.slug}`}
-                className="group rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-5 flex flex-col justify-between hover:-translate-y-1 hover:shadow-lg transition-all duration-300"
+                className="group flex flex-col justify-between"
               >
                 <div>
-                  <div className="rounded-lg overflow-hidden shadow-[0_14px_30px_rgba(0,0,0,0.3)] mb-5">
+                  <div className="rounded overflow-hidden shadow-[0_12px_26px_rgba(0,0,0,0.26)] mb-4">
                     <ImageWithFallback
                       src={book.cover}
                       alt={`${book.title} cover`}
-                      className="w-full aspect-[2/3] object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                      className="w-full aspect-[2/3] object-cover"
                       containerClassName="aspect-[2/3]"
                     />
                   </div>
-                  <p className="text-[11px] font-medium text-li-accent-strong">
+                  <p className="text-xs text-[#6f6a62] dark:text-white/55">
                     {book.statusLabel}
                     {book.status === 'available' ? ` · ${formattedPrice}` : ''}
                   </p>
-                  <h3 className="mt-1 font-serif text-2xl font-medium text-[#111111] dark:text-white">
+                  <h3 className="mt-1 font-serif text-2xl font-medium text-[#111111] dark:text-white group-hover:underline">
                     {book.title}
                   </h3>
-                  <p className="mt-2 text-xs leading-relaxed text-[#5c564e] dark:text-white/65 line-clamp-3">
+                  <p className="mt-1.5 text-sm leading-relaxed text-[#5c564e] dark:text-white/65 line-clamp-3">
                     {book.tagline}
                   </p>
                 </div>
 
-                <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-li-accent-strong">
+                <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-li-accent-strong">
                   <span>{book.status === 'available' ? 'Read chapters' : 'Preview details'}</span>
-                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                  <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" />
                 </span>
               </Link>
             );
@@ -159,43 +128,33 @@ export function AuthorPage() {
         </div>
       </section>
 
-      {/* Creative Rooms Strip */}
-      <section className="animate-enter-2 grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Link
-          to="/poetry"
-          className="group rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-7 hover:-translate-y-0.5 hover:shadow-md transition-all"
-        >
-          <div className="w-10 h-10 rounded-lg bg-li-accent/15 text-li-accent-strong flex items-center justify-center mb-4">
-            <Sparkles className="w-5 h-5" />
-          </div>
-          <h3 className="font-serif text-3xl font-medium text-[#111111] dark:text-white">
+      <div className="h-px bg-black/[0.08] dark:bg-white/[0.1]" />
+
+      {/* Poetry & Photography */}
+      <section className="animate-enter-2 grid grid-cols-1 md:grid-cols-2 gap-10 md:gap-12">
+        <Link to="/poetry" className="group block space-y-2">
+          <h3 className="font-serif text-3xl font-medium text-[#111111] dark:text-white group-hover:underline">
             The Poetry Room
           </h3>
-          <p className="mt-2 text-sm leading-relaxed text-[#5c564e] dark:text-white/65">
-            Intimate verses collected by M.L., styled for calm Black, Paper, or Sepia reading.
+          <p className="text-sm leading-relaxed text-[#5c564e] dark:text-white/65 max-w-md">
+            Intimate verses collected by M.L., readable in Black, Paper, or Sepia.
           </p>
-          <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-li-accent-strong">
-            <span>Enter Poetry Room</span>
-            <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+          <span className="pt-1 inline-flex items-center gap-1.5 text-xs font-medium text-li-accent-strong">
+            <span>Open Poetry Room</span>
+            <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" />
           </span>
         </Link>
 
-        <Link
-          to="/lens"
-          className="group rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-7 hover:-translate-y-0.5 hover:shadow-md transition-all"
-        >
-          <div className="w-10 h-10 rounded-lg bg-li-accent/15 text-li-accent-strong flex items-center justify-center mb-4">
-            <Camera className="w-5 h-5" />
-          </div>
-          <h3 className="font-serif text-3xl font-medium text-[#111111] dark:text-white">
+        <Link to="/lens" className="group block space-y-2">
+          <h3 className="font-serif text-3xl font-medium text-[#111111] dark:text-white group-hover:underline">
             Through My Lens
           </h3>
-          <p className="mt-2 text-sm leading-relaxed text-[#5c564e] dark:text-white/65">
-            {PHOTO_ALBUMS.length} curated photography albums capturing quiet moments across the world.
+          <p className="text-sm leading-relaxed text-[#5c564e] dark:text-white/65 max-w-md">
+            {PHOTO_ALBUMS.length} photography albums capturing quiet moments across the world.
           </p>
-          <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-li-accent-strong">
-            <span>Explore Gallery</span>
-            <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+          <span className="pt-1 inline-flex items-center gap-1.5 text-xs font-medium text-li-accent-strong">
+            <span>Explore gallery</span>
+            <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" />
           </span>
         </Link>
       </section>

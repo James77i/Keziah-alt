@@ -626,8 +626,8 @@ export function ReadingRoomPage() {
                 >
                   <Lock className="w-3.5 h-3.5" />
                 </span>
-                <p className={`text-xs font-medium tracking-[0.18em] uppercase ${CANVAS_ACCENT[canvas]}`}>
-                  Members-Only Reading Room
+                <p className={`text-xs font-medium ${CANVAS_MUTED[canvas]}`}>
+                  Members-only Reading Room
                 </p>
               </div>
 
@@ -974,13 +974,13 @@ export function ReadingRoomPage() {
 
         {/* Chapter Title Header */}
         <header className="animate-enter text-center py-8 sm:py-12">
-          <p className={`text-xs font-medium tracking-[0.18em] uppercase ${CANVAS_ACCENT[canvas]}`}>
+          <p className={`text-xs font-medium ${CANVAS_MUTED[canvas]}`}>
             {activeNumber ? `Chapter ${activeNumber}` : 'Reading Room'}
           </p>
-          <h1 className="mt-3 font-serif text-4xl sm:text-5xl font-medium leading-[1.12]">
+          <h1 className="mt-2.5 font-serif text-4xl sm:text-5xl font-medium leading-[1.12]">
             {loading ? 'Loading chapter…' : activeTitle || 'Chapter Unavailable'}
           </h1>
-          <p className={`mt-3 text-xs tracking-[0.08em] ${CANVAS_MUTED[canvas]}`}>
+          <p className={`mt-3 text-xs ${CANVAS_MUTED[canvas]}`}>
             {book.title} · {book.author}
           </p>
         </header>

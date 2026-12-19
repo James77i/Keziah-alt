@@ -194,8 +194,8 @@ export function SupportPage() {
           </span>
 
           <div className="space-y-3 max-w-lg mx-auto">
-            <p className="text-xs font-medium tracking-[0.22em] uppercase text-li-accent-strong">
-              Reader Account Required
+            <p className="text-xs font-medium text-[#6f6a62] dark:text-white/55">
+              Reader account required
             </p>
             <h1 className="font-serif text-3xl sm:text-5xl font-medium text-[#111111] dark:text-white">
               Members-Only Help &amp; FAQs
@@ -229,8 +229,8 @@ export function SupportPage() {
     <div className="max-w-[1160px] mx-auto px-5 sm:px-8 lg:px-12 py-7 sm:py-10 space-y-6">
       {/* Header */}
       <header className="animate-enter text-center max-w-2xl mx-auto">
-        <p className="text-xs font-medium tracking-[0.22em] uppercase text-li-accent-strong">
-          Reader Guidance &amp; Care
+        <p className="text-xs font-medium text-[#6f6a62] dark:text-white/55">
+          Reader help
         </p>
         <h1 className="mt-3 font-serif text-4xl sm:text-6xl font-medium text-[#111111] dark:text-white">
           Help, FAQs &amp; Customer Service
@@ -301,7 +301,7 @@ export function SupportPage() {
       <section className="animate-enter-2 rounded-xl bg-li-surface p-6 sm:p-8 shadow-xs space-y-5">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.16em] text-li-accent-strong">
+            <div className="flex items-center gap-2 text-xs font-medium text-[#6f6a62] dark:text-white/55">
               <HelpCircle className="w-3.5 h-3.5" />
               <span>Frequently Asked Questions</span>
             </div>
@@ -410,7 +410,7 @@ export function SupportPage() {
         {/* Submit Request Form */}
         <section className="lg:col-span-7 rounded-xl bg-li-surface p-6 sm:p-8 shadow-xs space-y-5">
           <div>
-            <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.16em] text-li-accent-strong">
+            <div className="flex items-center gap-2 text-xs font-medium text-[#6f6a62] dark:text-white/55">
               <LifeBuoy className="w-3.5 h-3.5" />
               <span>Customer Service Desk</span>
             </div>

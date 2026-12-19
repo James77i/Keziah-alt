@@ -19,9 +19,9 @@ const CANVAS_SURFACE: Record<PoetryCanvas, string> = {
 };
 
 const CARD_SURFACE: Record<PoetryCanvas, string> = {
-  midnight: 'bg-li-surface backdrop-blur-xl',
-  paper: 'bg-li-surface shadow-xs',
-  sepia: 'bg-[#EAE0CC]/90 backdrop-blur-xl'
+  midnight: 'bg-li-surface',
+  paper: 'bg-li-surface',
+  sepia: 'bg-[#EAE0CC]'
 };
 
 const SOFT_BTN: Record<PoetryCanvas, string> = {
@@ -118,25 +118,22 @@ export function PoetryPage() {
     <div className={`min-h-screen transition-colors duration-300 ${CANVAS_SURFACE[canvas]}`}>
       <div className="max-w-[1040px] mx-auto px-5 sm:px-8 lg:px-12 py-7 sm:py-10">
         <div className="animate-enter text-center max-w-xl mx-auto">
-          <p className={`text-xs font-medium tracking-[0.2em] uppercase ${ACCENT_COLOR[canvas]}`}>
-            Selected Verse
-          </p>
-          <h1 className="mt-3 font-serif text-4xl sm:text-6xl font-medium tracking-tight">
+          <h1 className="font-serif text-4xl sm:text-6xl font-medium tracking-tight">
             The Poetry Room
           </h1>
-          <p className={`mt-4 font-serif italic text-xl leading-relaxed ${ACCENT_COLOR[canvas]}`}>
+          <p className={`mt-3 font-serif italic text-xl leading-relaxed ${ACCENT_COLOR[canvas]}`}>
             Some thoughts become stories. Others find their way into verse.
           </p>
         </div>
 
-        {/* Rounded Filter & Paper Controls */}
+        {/* Filter & Paper Controls */}
         <section
           aria-label="Poetry reading controls"
-          className={`animate-enter-1 mt-6 p-4 sm:p-5 rounded-xl flex flex-col lg:flex-row items-center justify-between gap-4 ${CARD_SURFACE[canvas]}`}
+          className={`animate-enter-1 mt-8 p-4 rounded-lg flex flex-col lg:flex-row items-center justify-between gap-4 ${CARD_SURFACE[canvas]}`}
         >
           {user ? (
             <div
-              className="flex flex-wrap items-center justify-center gap-2"
+              className="flex flex-wrap items-center justify-center gap-1.5"
               role="tablist"
               aria-label="Select poem"
             >
@@ -145,7 +142,7 @@ export function PoetryPage() {
                 role="tab"
                 aria-selected={effectiveSelectedId === 'all'}
                 onClick={() => setSelectedPoemId('all')}
-                className={`rounded-full px-4 py-2 text-xs transition-all duration-200 active:scale-95 cursor-pointer whitespace-nowrap ${
+                className={`rounded-md px-3.5 py-1.5 text-xs transition-colors cursor-pointer whitespace-nowrap ${
                   effectiveSelectedId === 'all' ? ACTIVE_BTN[canvas] : SOFT_BTN[canvas]
                 }`}
               >
@@ -158,7 +155,7 @@ export function PoetryPage() {
                   role="tab"
                   aria-selected={effectiveSelectedId === poem.id}
                   onClick={() => setSelectedPoemId(poem.id)}
-                  className={`rounded-full px-4 py-2 text-xs transition-all duration-200 active:scale-95 cursor-pointer whitespace-nowrap ${
+                  className={`rounded-md px-3.5 py-1.5 text-xs transition-colors cursor-pointer whitespace-nowrap ${
                     effectiveSelectedId === poem.id ? ACTIVE_BTN[canvas] : SOFT_BTN[canvas]
                   }`}
                 >
@@ -167,21 +164,22 @@ export function PoetryPage() {
               ))}
             </div>
           ) : (
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <span className={`rounded-full px-4 py-2 text-xs ${ACTIVE_BTN[canvas]}`}>
-                Preview Poem (1 of {poems.length})
+            <div className="flex flex-wrap items-center justify-center gap-3 text-xs">
+              <span className={`font-medium ${ACCENT_COLOR[canvas]}`}>
+                Preview poem (1 of {poems.length})
               </span>
+              <span aria-hidden="true" className={MUTED_COLOR[canvas]}>·</span>
               <Link
                 to="/account?redirect=%2Fpoetry"
-                className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs transition-all ${SOFT_BTN[canvas]}`}
+                className={`inline-flex items-center gap-1.5 font-medium hover:underline ${MUTED_COLOR[canvas]}`}
               >
                 <Lock className="w-3 h-3" />
-                <span>Sign in to unlock all {poems.length} poems</span>
+                <span>Sign in to read all {poems.length}</span>
               </Link>
             </div>
           )}
 
-          <div className="flex items-center gap-1.5 p-1 rounded-full bg-black/[0.05] dark:bg-white/[0.06]">
+          <div className="flex items-center gap-1 p-1 rounded-lg bg-black/[0.05] dark:bg-white/[0.06]">
             {(
               [
                 { id: 'midnight', label: 'Black' },
@@ -193,7 +191,7 @@ export function PoetryPage() {
                 key={opt.id}
                 type="button"
                 onClick={() => setCanvas(opt.id)}
-                className={`rounded-full px-3.5 py-1.5 text-xs transition-all duration-200 active:scale-95 cursor-pointer whitespace-nowrap ${
+                className={`rounded-md px-3 py-1.5 text-xs transition-colors cursor-pointer whitespace-nowrap ${
                   canvas === opt.id ? ACTIVE_BTN[canvas] : `${MUTED_COLOR[canvas]} hover:opacity-80`
                 }`}
               >
@@ -204,63 +202,57 @@ export function PoetryPage() {
         </section>
 
         {/* Poems */}
-        <div className="animate-enter-2 mt-4 space-y-3">
+        <div className="animate-enter-2 mt-6 space-y-6">
           {visiblePoems.map((poem) => (
             <article
               key={poem.id}
               onContextMenu={(e) => e.preventDefault()}
-              className={`p-7 sm:p-12 rounded-xl shadow-sm hover:shadow-md transition-all duration-300 ${CARD_SURFACE[canvas]}`}
+              className={`p-7 sm:p-12 rounded-lg ${CARD_SURFACE[canvas]}`}
             >
-              <p className={`text-xs font-mono tracking-[0.14em] uppercase ${ACCENT_COLOR[canvas]}`}>
+              <p className={`text-xs ${MUTED_COLOR[canvas]}`}>
                 {poem.number} · {poem.byline}
-                {!user && ' · Free Preview'}
+                {!user && ' · Free preview'}
               </p>
-              <h2 className="mt-3 font-serif text-3xl sm:text-5xl font-medium leading-[1.12]">
+              <h2 className="mt-2.5 font-serif text-3xl sm:text-5xl font-medium leading-[1.12]">
                 {poem.title}
               </h2>
               <div className="w-10 h-px my-7 bg-li-accent/45" />
-              <p className="protected-prose font-serif text-xl sm:text-[21px] leading-[1.88] whitespace-pre-line max-w-prose">
+              <p className="protected-prose font-serif text-xl sm:text-[21px] leading-[1.9] whitespace-pre-line max-w-prose">
                 {poem.lines}
               </p>
             </article>
           ))}
 
           {!user && lockedPoems.length > 0 && (
-            <div className={`p-8 sm:p-10 rounded-xl text-center space-y-4 ${CARD_SURFACE[canvas]}`}>
-              <div className="w-11 h-11 rounded-full mx-auto bg-li-accent/15 flex items-center justify-center text-li-accent-strong">
-                <Lock className="w-4 h-4" />
-              </div>
+            <div className={`p-8 sm:p-10 rounded-lg text-center space-y-4 ${CARD_SURFACE[canvas]}`}>
               <h2 className="font-serif text-2xl sm:text-3xl font-medium">
-                Unlock All {poems.length} Poems
+                Unlock all {poems.length} poems
               </h2>
               <p className={`max-w-md mx-auto text-sm leading-relaxed ${MUTED_COLOR[canvas]}`}>
-                Sign in or create a free Reader Account to read the rest of the Poetry Room, including{' '}
+                Sign in or create a free reader account to read the rest of the Poetry Room, including{' '}
                 {lockedPoems.slice(0, 3).map((p) => p.title).join(', ')}
                 {lockedPoems.length > 3 ? `, and ${lockedPoems.length - 3} more` : ''}.
               </p>
               <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
                 <Link
                   to="/account?redirect=%2Fpoetry"
-                  className={`rounded-full px-6 py-2.5 text-xs font-semibold transition-opacity hover:opacity-90 ${ACTIVE_BTN[canvas]}`}
+                  className={`rounded-md px-5 py-2.5 text-xs font-semibold transition-opacity hover:opacity-90 ${ACTIVE_BTN[canvas]}`}
                 >
-                  Sign In to Read All
+                  Sign in to read all
                 </Link>
                 <Link
                   to="/account?mode=signup&redirect=%2Fpoetry"
-                  className={`rounded-full px-6 py-2.5 text-xs font-medium transition-all ${SOFT_BTN[canvas]}`}
+                  className={`rounded-md px-5 py-2.5 text-xs font-medium transition-colors ${SOFT_BTN[canvas]}`}
                 >
-                  Create Free Account
+                  Create free account
                 </Link>
               </div>
             </div>
           )}
 
           {user && (
-            <div className={`p-8 sm:p-10 rounded-xl text-center ${CARD_SURFACE[canvas]}`}>
-              <p className={`text-xs font-medium tracking-[0.2em] uppercase ${ACCENT_COLOR[canvas]}`}>
-                More verses, in their own time
-              </p>
-              <p className={`mt-3 font-serif italic text-xl ${MUTED_COLOR[canvas]}`}>
+            <div className="py-10 text-center">
+              <p className={`font-serif italic text-xl ${MUTED_COLOR[canvas]}`}>
                 A home for the poems still finding their place.
               </p>
             </div>

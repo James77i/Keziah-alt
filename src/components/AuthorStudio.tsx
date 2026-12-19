@@ -11,9 +11,9 @@ import {
   FilePlus2,
   GripVertical,
   Lock,
+  Minus,
   PenTool,
   Save,
-  Sparkles,
   Trash2,
   Unlock
 } from 'lucide-react';
@@ -430,10 +430,10 @@ export function AuthorStudio({
   return (
     <div className="animate-enter-2 space-y-4">
       {/* Book Shelf Selector */}
-      <section className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-5 sm:p-6 space-y-4">
+      <section className="rounded-lg bg-li-surface p-5 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <p className="inline-flex items-center gap-1.5 text-xs font-medium tracking-[0.18em] uppercase text-li-accent-strong">
+            <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6f6a62] dark:text-white/55">
               <Feather className="w-3.5 h-3.5" />
               <span>Book Author Studio</span>
             </p>
@@ -563,7 +563,7 @@ export function AuthorStudio({
       {/* Main Studio Split: Chapter Outline Rail + Manuscript Workspace */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
         {/* Chapter Outline Rail */}
-        <aside className="xl:col-span-4 rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-5 space-y-4 min-w-0">
+        <aside className="xl:col-span-4 rounded-lg bg-li-surface p-5 space-y-4 min-w-0">
           <div className="flex items-center justify-between gap-2">
             <div>
               <h3 className="font-serif text-xl font-medium text-[#111111] dark:text-white">
@@ -587,7 +587,7 @@ export function AuthorStudio({
 
           {activeBook.chapters.length > 0 && (
             <div className="space-y-1.5">
-              <p className="text-[10px] font-semibold tracking-[0.16em] uppercase text-[#8e887f] dark:text-white/45">
+              <p className="text-xs font-medium text-[#6f6a62] dark:text-white/50">
                 Starter Preview Chapters
               </p>
               {activeBook.chapters.map((ch) => (
@@ -615,7 +615,7 @@ export function AuthorStudio({
           )}
 
           <div className="space-y-2">
-            <p className="text-[10px] font-semibold tracking-[0.16em] uppercase text-li-accent-strong">
+            <p className="text-xs font-medium text-[#6f6a62] dark:text-white/50">
               Live Studio Chapters ({bookRemoteChapters.length})
             </p>
             {bookRemoteChapters.length === 0 ? (
@@ -722,7 +722,7 @@ export function AuthorStudio({
         </aside>
 
         {/* Manuscript Writer + Reading Room Live Preview */}
-        <section className="xl:col-span-8 rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-5 sm:p-6 space-y-4 min-w-0">
+        <section className="xl:col-span-8 rounded-lg bg-li-surface p-5 sm:p-6 space-y-4 min-w-0">
           {/* Toolbar */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
@@ -868,9 +868,9 @@ export function AuthorStudio({
                 <button
                   type="button"
                   onClick={() => insertSnippet('\n\n◆ ◆ ◆\n\n')}
-                  className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-medium bg-black/[0.045] dark:bg-white/[0.07] text-[#5c564e] dark:text-white/75 hover:bg-black/[0.09] cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-md px-3 py-1 text-[11px] font-medium bg-black/[0.045] dark:bg-white/[0.07] text-[#5c564e] dark:text-white/75 hover:bg-black/[0.09] cursor-pointer"
                 >
-                  <Sparkles className="w-3 h-3 text-li-accent-strong" />
+                  <Minus className="w-3 h-3 text-li-accent-strong" />
                   <span>Scene Break</span>
                 </button>
                 <button
@@ -909,7 +909,7 @@ export function AuthorStudio({
                 className={`rounded-xl p-6 sm:p-8 min-h-[380px] max-h-[540px] overflow-y-auto shadow-inner transition-colors ${PAPER_STYLES[previewPaper]}`}
               >
                 <div className="flex items-center justify-between gap-2 pb-5 mb-5">
-                  <span className="text-[10px] font-semibold tracking-[0.2em] uppercase opacity-60">
+                  <span className="text-xs opacity-60">
                     Reading Room Preview · Ch. {draftNumber || '—'}
                   </span>
                   <div className="inline-flex items-center gap-1 p-0.5 rounded-full bg-black/10 dark:bg-white/10">

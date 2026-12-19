@@ -92,6 +92,10 @@ async function startServer() {
     res.status(result.status).json(result.payload);
   });
 
+  app.get('/report', (_req, res) => {
+    res.redirect(302, '/Luminous_Ink_Daily_Progress_Report_2026-12-19.pdf');
+  });
+
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({

@@ -135,103 +135,80 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen flex flex-col overflow-x-clip bg-li-canvas text-[#111111] dark:text-white transition-colors duration-300">
-      {/* Full-Width Top Bar (Frosted Glass on Scroll) */}
+      {/* Full-Width Top Bar */}
       <header
-        className={`sticky top-0 z-40 h-16 transition-all duration-300 ${
+        className={`sticky top-0 z-40 h-16 bg-li-canvas transition-shadow duration-200 ${
           isScrolled
-            ? 'bg-li-canvas/75 backdrop-blur-2xl backdrop-saturate-150 shadow-[0_8px_32px_rgba(0,0,0,0.08)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.65)]'
-            : 'bg-li-canvas'
+            ? 'shadow-[0_1px_0_rgba(0,0,0,0.08)] dark:shadow-[0_1px_0_rgba(255,255,255,0.08)]'
+            : ''
         }`}
       >
         <div className="h-full px-5 sm:px-8 lg:px-10 flex items-center justify-between gap-2 sm:gap-4">
           {/* Left: Brand Lockup */}
           <Link
             to="/"
-            className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink rounded-full pr-1 sm:pr-2 py-1 hover:opacity-90 transition-opacity whitespace-nowrap"
+            className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink py-1 hover:opacity-85 transition-opacity whitespace-nowrap"
           >
             <img
               src="/logo.png"
               alt={BRAND_NAME}
               className="w-7 h-7 sm:w-8 sm:h-8 object-contain shrink-0"
             />
-            <span className="font-serif text-[19px] sm:text-[21px] font-semibold tracking-[0.03em] text-[#8a642f] dark:text-[#dfb777] whitespace-nowrap truncate">
+            <span className="font-serif text-[20px] sm:text-[22px] font-semibold tracking-[0.01em] text-[#8a642f] dark:text-[#dfb777] whitespace-nowrap truncate">
               {BRAND_NAME}
             </span>
           </Link>
 
-          {/* Center: Circular Home Button + Pill Search Bar with Browse Library Shortcut */}
-          <div className="hidden sm:flex flex-1 max-w-[540px] items-center justify-center gap-2.5 mx-auto">
-            <Link
-              to="/"
-              aria-label="Home"
-              title="Home"
-              className={`w-11 h-11 rounded-full inline-flex items-center justify-center shrink-0 transition-all duration-200 active:scale-95 ${
-                pathname === '/'
-                  ? 'bg-li-accent text-li-accent-fg'
-                  : isScrolled
-                    ? 'bg-black/[0.07] hover:bg-black/[0.12] text-[#111111] dark:bg-white/[0.1] dark:hover:bg-white/[0.16] dark:text-white backdrop-blur-md'
-                    : 'bg-black/[0.06] hover:bg-black/[0.1] text-[#111111] dark:bg-[#1a1a1a] dark:hover:bg-[#242424] dark:text-white'
-              }`}
-            >
-              <Home className="w-[18px] h-[18px]" />
-            </Link>
-
+          {/* Center: Clean Editorial Search Field */}
+          <div className="hidden sm:flex flex-1 max-w-[460px] items-center justify-center gap-2 mx-auto">
             <form
               onSubmit={handleSearchSubmit}
-              className={`flex-1 min-w-0 flex items-center h-11 rounded-full px-4 transition-all duration-300 focus-within:ring-2 focus-within:ring-black/20 dark:focus-within:ring-white/30 ${
-                isScrolled
-                  ? 'bg-black/[0.07] hover:bg-black/[0.11] dark:bg-white/[0.09] dark:hover:bg-white/[0.14] backdrop-blur-md'
-                  : 'bg-black/[0.05] hover:bg-black/[0.08] dark:bg-[#1a1a1a] dark:hover:bg-[#222222]'
-              }`}
+              className="flex-1 min-w-0 flex items-center h-10 rounded-lg px-3.5 bg-black/[0.045] hover:bg-black/[0.065] dark:bg-white/[0.06] dark:hover:bg-white/[0.09] transition-colors focus-within:ring-2 focus-within:ring-li-accent/35"
             >
-              <Search className="w-[18px] h-[18px] text-[#6f6a62] dark:text-white/60 shrink-0 pointer-events-none" />
+              <Search className="w-4 h-4 text-[#6f6a62] dark:text-white/55 shrink-0 pointer-events-none" />
               <input
                 type="search"
                 value={searchValue}
                 onChange={(e) => setSearchValue(e.target.value)}
-                placeholder="What do you want to read?"
-                aria-label="What do you want to read?"
-                className="flex-1 min-w-0 bg-transparent px-3 text-sm text-[#111111] dark:text-white placeholder:text-[#6f6a62] dark:placeholder:text-white/55 focus:outline-none"
+                placeholder="Search books, genres, or themes"
+                aria-label="Search books, genres, or themes"
+                className="flex-1 min-w-0 bg-transparent px-2.5 text-sm text-[#111111] dark:text-white placeholder:text-[#6f6a62] dark:placeholder:text-white/45 focus:outline-none"
               />
               {searchValue && (
                 <button
                   type="button"
                   onClick={() => setSearchValue('')}
                   aria-label="Clear search"
-                  className="p-1 rounded-full text-[#6f6a62] hover:text-[#111111] dark:text-white/55 dark:hover:text-white cursor-pointer shrink-0"
+                  className="p-1 rounded-md text-[#6f6a62] hover:text-[#111111] dark:text-white/55 dark:hover:text-white cursor-pointer shrink-0"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               )}
               <span
                 aria-hidden="true"
-                className="h-5 w-px bg-black/15 dark:bg-white/15 mx-2 shrink-0"
+                className="h-4 w-px bg-black/12 dark:bg-white/12 mx-2 shrink-0"
               />
               <Link
                 to="/library"
                 aria-label="Browse Library"
                 title="Browse Library"
-                className={`p-1 rounded-full transition-colors shrink-0 ${
+                className={`p-1 rounded-md transition-colors shrink-0 ${
                   pathname === '/library'
                     ? 'text-li-accent-strong'
-                    : 'text-[#6f6a62] hover:text-[#111111] dark:text-white/65 dark:hover:text-white'
+                    : 'text-[#6f6a62] hover:text-[#111111] dark:text-white/60 dark:hover:text-white'
                 }`}
               >
-                <BookMarked className="w-[18px] h-[18px]" />
+                <BookMarked className="w-4 h-4" />
               </Link>
             </form>
           </div>
 
           {/* Right: Action & Profile Zone */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <Link
               to="/library"
               aria-label="Search library"
-              className={`sm:hidden w-9 h-9 rounded-full inline-flex items-center justify-center text-[#5c564e] dark:text-white/85 transition-colors ${
-                isScrolled
-                  ? 'bg-black/[0.07] dark:bg-white/[0.1] backdrop-blur-md'
-                  : 'bg-black/[0.05] dark:bg-[#1a1a1a]'
-              }`}
+              className="sm:hidden w-9 h-9 rounded-lg inline-flex items-center justify-center text-[#5c564e] dark:text-white/80 bg-black/[0.045] dark:bg-white/[0.06] transition-colors"
             >
               <Search className="w-4 h-4" />
             </Link>
@@ -240,11 +217,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <Link
                 to="/admin"
                 title="Website Admin Dashboard"
-                className={`hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium text-[#111111] dark:text-white whitespace-nowrap shrink-0 transition-colors ${
-                  isScrolled
-                    ? 'bg-black/[0.07] hover:bg-black/[0.12] dark:bg-white/[0.09] dark:hover:bg-white/[0.15] backdrop-blur-md'
-                    : 'bg-black/[0.05] hover:bg-black/[0.09] dark:bg-[#1a1a1a] dark:hover:bg-[#242424]'
-                }`}
+                className="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-[#111111] dark:text-white bg-black/[0.045] hover:bg-black/[0.08] dark:bg-white/[0.06] dark:hover:bg-white/[0.11] whitespace-nowrap shrink-0 transition-colors"
               >
                 <Shield className="w-3.5 h-3.5 text-li-accent-strong" />
                 <span>Admin</span>
@@ -260,15 +233,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   aria-label="Notifications"
                   aria-expanded={notifOpen}
                   title="Notifications"
-                  className={`relative w-9 h-9 sm:w-10 sm:h-10 rounded-full inline-flex items-center justify-center text-[#5c564e] hover:text-[#111111] dark:text-white/80 dark:hover:text-white transition-all duration-200 active:scale-95 cursor-pointer shrink-0 ${
-                    isScrolled
-                      ? 'bg-black/[0.07] hover:bg-black/[0.12] dark:bg-white/[0.09] dark:hover:bg-white/[0.15] backdrop-blur-md'
-                      : 'bg-black/[0.05] hover:bg-black/[0.09] dark:bg-[#1a1a1a] dark:hover:bg-[#242424]'
-                  }`}
+                  className="relative w-9 h-9 rounded-lg inline-flex items-center justify-center text-[#5c564e] hover:text-[#111111] dark:text-white/75 dark:hover:text-white bg-black/[0.045] hover:bg-black/[0.08] dark:bg-white/[0.06] dark:hover:bg-white/[0.11] transition-colors cursor-pointer shrink-0"
                 >
                   <Bell className="w-4 h-4" />
                   {unreadNotificationCount + unreadMessageCount > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-li-accent text-li-accent-fg text-[10px] font-bold inline-flex items-center justify-center tabular-nums shadow-sm">
+                    <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-li-accent text-li-accent-fg text-[10px] font-bold inline-flex items-center justify-center tabular-nums">
                       {unreadNotificationCount + unreadMessageCount > 99
                         ? '99+'
                         : unreadNotificationCount + unreadMessageCount}
@@ -277,7 +246,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 </button>
 
                 {notifOpen && (
-                  <div className="animate-enter absolute right-0 mt-2 w-[320px] sm:w-[360px] rounded-2xl bg-white dark:bg-[#161616] shadow-[0_18px_48px_rgba(0,0,0,0.22)] dark:shadow-[0_18px_52px_rgba(0,0,0,0.8)] overflow-hidden z-50">
+                  <div className="animate-enter absolute right-0 mt-2 w-[320px] sm:w-[360px] rounded-lg bg-white dark:bg-[#161616] shadow-[0_14px_38px_rgba(0,0,0,0.2)] dark:shadow-[0_16px_44px_rgba(0,0,0,0.75)] overflow-hidden z-50">
                     <div className="px-4 py-3 bg-black/[0.025] dark:bg-white/[0.03] flex items-center justify-between gap-2">
                       <div>
                         <p className="text-xs font-semibold text-[#111111] dark:text-white">
@@ -378,11 +347,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               onClick={toggleTheme}
               aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
               title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full inline-flex items-center justify-center text-[#5c564e] hover:text-[#111111] dark:text-white/80 dark:hover:text-white transition-all duration-200 active:scale-95 cursor-pointer shrink-0 ${
-                isScrolled
-                  ? 'bg-black/[0.07] hover:bg-black/[0.12] dark:bg-white/[0.09] dark:hover:bg-white/[0.15] backdrop-blur-md'
-                  : 'bg-black/[0.05] hover:bg-black/[0.09] dark:bg-[#1a1a1a] dark:hover:bg-[#242424]'
-              }`}
+              className="w-9 h-9 rounded-lg inline-flex items-center justify-center text-[#5c564e] hover:text-[#111111] dark:text-white/75 dark:hover:text-white bg-black/[0.045] hover:bg-black/[0.08] dark:bg-white/[0.06] dark:hover:bg-white/[0.11] transition-colors cursor-pointer shrink-0"
             >
               {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
@@ -392,11 +357,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 to="/account"
                 aria-label={`${displayName} · User Dashboard`}
                 title={`${displayName} · User Dashboard`}
-                className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full p-1 sm:p-1.5 inline-flex items-center justify-center transition-all duration-200 hover:scale-105 active:scale-95 shrink-0 ${
-                  isScrolled
-                    ? 'bg-black/[0.08] hover:bg-black/[0.13] dark:bg-white/[0.12] dark:hover:bg-white/[0.18] backdrop-blur-md'
-                    : 'bg-black/[0.06] hover:bg-black/[0.1] dark:bg-[#1f1f1f] dark:hover:bg-[#2a2a2a]'
-                }`}
+                className="w-9 h-9 rounded-full overflow-hidden inline-flex items-center justify-center transition-opacity hover:opacity-85 shrink-0"
               >
                 {avatarUrl && failedAvatarUrl !== avatarUrl ? (
                   <img
@@ -404,10 +365,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     alt={displayName}
                     referrerPolicy="no-referrer"
                     onError={() => setFailedAvatarUrl(avatarUrl)}
-                    className="w-full h-full rounded-full object-cover"
+                    className="w-full h-full object-cover"
                   />
                 ) : (
-                  <span className="w-full h-full rounded-full bg-li-accent text-li-accent-fg text-xs font-bold inline-flex items-center justify-center">
+                  <span className="w-full h-full bg-li-accent text-li-accent-fg text-xs font-semibold inline-flex items-center justify-center">
                     {userInitial}
                   </span>
                 )}
@@ -417,15 +378,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 to="/account"
                 aria-label="Sign In or Create Account"
                 title="Sign In / Reader Account"
-                className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full p-1 sm:p-1.5 inline-flex items-center justify-center transition-all duration-200 hover:scale-105 active:scale-95 shrink-0 ${
-                  isScrolled
-                    ? 'bg-black/[0.08] hover:bg-black/[0.13] dark:bg-white/[0.12] dark:hover:bg-white/[0.18] backdrop-blur-md'
-                    : 'bg-black/[0.06] hover:bg-black/[0.1] dark:bg-[#1f1f1f] dark:hover:bg-[#2a2a2a]'
-                }`}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-li-accent text-li-accent-fg hover:bg-li-accent-hover text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
               >
-                <span className="w-full h-full rounded-full bg-li-accent text-li-accent-fg inline-flex items-center justify-center">
-                  <User className="w-4 h-4" />
-                </span>
+                <User className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Sign in</span>
               </Link>
             )}
           </div>
@@ -435,14 +391,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {/* Body Row Below Full-Width Header */}
       <div className="flex-1 flex min-h-0">
         {/* Desktop Left Sidebar Rail */}
-        <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 sticky top-16 h-[calc(100vh-4rem)] p-4 pr-0">
-          <div className="h-full rounded-xl bg-li-sidebar shadow-xs dark:shadow-none px-3.5 py-5 flex flex-col justify-between overflow-y-auto">
+        <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:shrink-0 sticky top-16 h-[calc(100vh-4rem)] bg-li-sidebar">
+          <div className="h-full px-4 py-6 flex flex-col justify-between overflow-y-auto">
             <div>
-              <p className="px-3 text-[11px] font-medium uppercase tracking-[0.16em] text-li-accent-strong">
+              <p className="px-3 text-xs font-medium text-[#6f6a62] dark:text-white/45">
                 {SIDEBAR_TITLE}
               </p>
 
-              <nav aria-label="Sidebar navigation" className="mt-3 space-y-1">
+              <nav aria-label="Sidebar navigation" className="mt-2.5 space-y-0.5">
                 {visibleNavItems.map((item) => {
                   const Icon = item.icon;
                   return (
@@ -451,17 +407,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
                       to={item.to}
                       end={item.to === '/'}
                       className={({ isActive }) =>
-                        `flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[14px] font-medium transition-all duration-200 active:scale-[0.98] ${
+                        `flex items-center gap-3 px-3 py-2 rounded-md text-[14px] transition-colors ${
                           isActive
-                            ? 'bg-li-accent text-li-accent-fg shadow-sm'
-                            : 'text-[#5c564e] hover:bg-black/[0.04] hover:text-[#111111] dark:text-white/65 dark:hover:bg-white/[0.07] dark:hover:text-li-accent-strong'
+                            ? 'bg-li-accent/14 text-li-accent-strong font-medium'
+                            : 'text-[#524c44] hover:bg-black/[0.04] hover:text-[#111111] dark:text-white/65 dark:hover:bg-white/[0.06] dark:hover:text-white'
                         }`
                       }
                     >
-                      <Icon className="w-[17px] h-[17px] shrink-0" />
+                      <Icon className="w-4 h-4 shrink-0" />
                       <span className="truncate flex-1">{item.label}</span>
                       {item.to === '/community' && unreadMessageCount > 0 && (
-                        <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-[#22c55e] text-white dark:text-black text-[11px] font-bold inline-flex items-center justify-center tabular-nums shrink-0">
+                        <span className="min-w-[19px] h-[19px] px-1.5 rounded-full bg-[#22c55e] text-white dark:text-black text-[10px] font-bold inline-flex items-center justify-center tabular-nums shrink-0">
                           {unreadMessageCount > 99 ? '99+' : unreadMessageCount}
                         </span>
                       )}
@@ -469,18 +425,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   );
                 })}
 
-                {/* Always keep Account & Admin pinned so owners never lose access */}
+                <div className="my-3 h-px bg-black/[0.07] dark:bg-white/[0.08] mx-3" />
+
                 <NavLink
                   to="/account"
                   className={({ isActive }) =>
-                    `flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[14px] font-medium transition-all duration-200 active:scale-[0.98] ${
+                    `flex items-center gap-3 px-3 py-2 rounded-md text-[14px] transition-colors ${
                       isActive
-                        ? 'bg-li-accent text-li-accent-fg shadow-sm'
-                        : 'text-[#5c564e] hover:bg-black/[0.04] hover:text-[#111111] dark:text-white/65 dark:hover:bg-white/[0.07] dark:hover:text-li-accent-strong'
+                        ? 'bg-li-accent/14 text-li-accent-strong font-medium'
+                        : 'text-[#524c44] hover:bg-black/[0.04] hover:text-[#111111] dark:text-white/65 dark:hover:bg-white/[0.06] dark:hover:text-white'
                     }`
                   }
                 >
-                  <User className="w-[17px] h-[17px] shrink-0" />
+                  <User className="w-4 h-4 shrink-0" />
                   <span className="truncate flex-1">
                     {user ? 'User Dashboard' : 'Reader Account'}
                   </span>
@@ -490,39 +447,39 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   <NavLink
                     to="/admin"
                     className={({ isActive }) =>
-                      `flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[14px] font-medium transition-all duration-200 active:scale-[0.98] ${
+                      `flex items-center gap-3 px-3 py-2 rounded-md text-[14px] transition-colors ${
                         isActive
-                          ? 'bg-li-accent text-li-accent-fg shadow-sm'
-                          : 'text-[#5c564e] hover:bg-black/[0.04] hover:text-[#111111] dark:text-white/65 dark:hover:bg-white/[0.07] dark:hover:text-li-accent-strong'
+                          ? 'bg-li-accent/14 text-li-accent-strong font-medium'
+                          : 'text-[#524c44] hover:bg-black/[0.04] hover:text-[#111111] dark:text-white/65 dark:hover:bg-white/[0.06] dark:hover:text-white'
                       }`
                     }
                   >
-                    <Shield className="w-[17px] h-[17px] shrink-0" />
+                    <Shield className="w-4 h-4 shrink-0" />
                     <span className="truncate flex-1">Admin Dashboard</span>
                   </NavLink>
                 )}
               </nav>
             </div>
 
-            {/* Sidebar Alternating Featured Book Card */}
+            {/* Sidebar Featured Book Link */}
             <Link
               to={featuredBookHref}
-              className="mt-4 group rounded-lg bg-[#F2F3F5] dark:bg-[#161616] p-3.5 flex items-center gap-3 hover:-translate-y-0.5 hover:shadow-md transition-all duration-300"
+              className="mt-6 group rounded-lg bg-black/[0.035] dark:bg-white/[0.04] p-3 flex items-center gap-3 hover:bg-black/[0.06] dark:hover:bg-white/[0.07] transition-colors"
             >
               <img
                 src={featuredBook.cover}
                 alt={`${featuredBook.title} cover`}
-                className="w-10 aspect-[2/3] rounded-md object-cover shrink-0 shadow-sm group-hover:scale-105 transition-transform duration-300"
+                className="w-10 aspect-[2/3] rounded object-cover shrink-0"
               />
               <div className="min-w-0 flex-1">
-                <span className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-[0.12em] text-li-accent-strong">
+                <span className="flex items-center gap-1 text-[11px] text-[#6f6a62] dark:text-white/50">
                   {!user && featuredBook.status === 'available' && <Lock className="w-2.5 h-2.5" />}
                   <span>
                     {featuredBook.status === 'coming-soon'
                       ? 'Upcoming'
                       : user
                         ? 'Reading Room'
-                        : 'Account Required'}
+                        : 'Account required'}
                   </span>
                 </span>
                 <span className="block text-xs font-medium text-[#111111] dark:text-white truncate">
@@ -530,10 +487,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 </span>
                 <span className="block text-[11px] font-medium text-li-accent-strong">
                   {featuredBook.status === 'coming-soon'
-                    ? 'Preview book →'
+                    ? 'Preview →'
                     : user
                       ? 'Open book →'
-                      : 'Sign in to read →'}
+                      : 'Sign in →'}
                 </span>
               </div>
             </Link>
@@ -544,7 +501,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <div className="flex-1 min-w-0 flex flex-col">
           <main className="flex-1 min-w-0 pb-24 lg:pb-12">{children}</main>
 
-          <footer className="hidden lg:block bg-li-footer/80 backdrop-blur-md">
+          <footer className="hidden lg:block bg-li-footer">
             <div className="max-w-[1160px] mx-auto px-5 sm:px-8 lg:px-12 py-8 flex items-center justify-between gap-6">
               <p className="text-xs text-[#6f6a62] dark:text-white/50">
                 © {new Date().getFullYear()}{' '}
@@ -575,17 +532,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </div>
       </div>
 
-      {/* Mobile Floating Bottom App Bar with Frosted Blur */}
+      {/* Grounded Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Mobile app navigation"
-        className="lg:hidden fixed bottom-4 inset-x-4 z-40 max-w-md mx-auto rounded-xl bg-white dark:bg-[#141414]/90 backdrop-blur-2xl shadow-[0_14px_38px_rgba(0,0,0,0.3)] px-3 h-16 flex items-center justify-around"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-li-sidebar shadow-[0_-1px_0_rgba(0,0,0,0.08)] dark:shadow-[0_-1px_0_rgba(255,255,255,0.08)] px-2 h-16 flex items-center justify-around"
       >
         <NavLink
           to="/"
           end
           onClick={() => setMoreOpen(false)}
           className={({ isActive }) =>
-            `flex flex-col items-center justify-center gap-1 px-3 py-1 rounded-lg text-[10px] font-medium transition-all ${
+            `flex flex-col items-center justify-center gap-1 px-3 py-1 rounded-md text-[10px] font-medium transition-colors ${
               isActive ? 'text-li-accent-strong' : 'text-[#6f6a62] dark:text-white/50'
             }`
           }
@@ -598,7 +555,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           to="/library"
           onClick={() => setMoreOpen(false)}
           className={({ isActive }) =>
-            `flex flex-col items-center justify-center gap-1 px-3 py-1 rounded-lg text-[10px] font-medium transition-all ${
+            `flex flex-col items-center justify-center gap-1 px-3 py-1 rounded-md text-[10px] font-medium transition-colors ${
               isActive ? 'text-li-accent-strong' : 'text-[#6f6a62] dark:text-white/50'
             }`
           }
@@ -611,16 +568,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
           to={featuredBookHref}
           onClick={() => setMoreOpen(false)}
           aria-label="Open Reading Room"
-          className="-mt-6 w-12 h-12 rounded-full bg-li-accent text-li-accent-fg shadow-lg inline-flex items-center justify-center hover:scale-105 active:scale-95 transition-transform duration-200"
+          className="flex flex-col items-center justify-center gap-1 px-3 py-1 rounded-md text-[10px] font-medium text-li-accent-strong"
         >
-          <BookOpen className="w-5 h-5" />
+          <BookOpen className="w-[18px] h-[18px]" />
+          <span>Read</span>
         </Link>
 
         <NavLink
           to="/poetry"
           onClick={() => setMoreOpen(false)}
           className={({ isActive }) =>
-            `flex flex-col items-center justify-center gap-1 px-3 py-1 rounded-lg text-[10px] font-medium transition-all ${
+            `flex flex-col items-center justify-center gap-1 px-3 py-1 rounded-md text-[10px] font-medium transition-colors ${
               isActive ? 'text-li-accent-strong' : 'text-[#6f6a62] dark:text-white/50'
             }`
           }
@@ -634,7 +592,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           onClick={() => setMoreOpen((prev) => !prev)}
           aria-label="More pages"
           aria-expanded={moreOpen}
-          className={`relative flex flex-col items-center justify-center gap-1 px-3 py-1 rounded-lg text-[10px] font-medium transition-all cursor-pointer ${
+          className={`relative flex flex-col items-center justify-center gap-1 px-3 py-1 rounded-md text-[10px] font-medium transition-colors cursor-pointer ${
             moreOpen ? 'text-li-accent-strong' : 'text-[#6f6a62] dark:text-white/50'
           }`}
         >
@@ -655,22 +613,22 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {/* Mobile More Drawer Sheet */}
       {moreOpen && (
         <div
-          className="lg:hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-md flex items-end justify-center p-4"
+          className="lg:hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end justify-center p-4"
           onClick={() => setMoreOpen(false)}
         >
           <div
-            className="animate-enter w-full max-w-md rounded-xl bg-white/95 dark:bg-[#141414]/95 backdrop-blur-2xl p-5 shadow-2xl space-y-2 max-h-[82vh] overflow-y-auto"
+            className="animate-enter w-full max-w-md rounded-xl bg-white dark:bg-[#141414] p-5 shadow-2xl space-y-2 max-h-[82vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between px-2 pb-2">
-              <span className="text-xs font-medium uppercase tracking-[0.16em] text-li-accent-strong">
-                Explore {BRAND_NAME}
+              <span className="text-sm font-medium text-[#111111] dark:text-white">
+                {BRAND_NAME}
               </span>
               <button
                 type="button"
                 onClick={() => setMoreOpen(false)}
                 aria-label="Close menu"
-                className="w-8 h-8 rounded-full bg-black/[0.05] dark:bg-white/[0.08] inline-flex items-center justify-center cursor-pointer"
+                className="w-8 h-8 rounded-lg bg-black/[0.05] dark:bg-white/[0.08] inline-flex items-center justify-center cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>

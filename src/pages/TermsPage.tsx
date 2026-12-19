@@ -16,7 +16,7 @@ const TERMS_SECTIONS = [
     num: '02',
     title: 'Reader Accounts & Eligibility',
     paragraphs: [
-      'Public previews, titles, and informational pages are open to visitors. Accessing full book chapters, complete poetry, curated photography albums, personalized shelves, Community messaging, and Help & FAQs requires a registered Reader Account.',
+      'Public previews, titles, and informational pages are open to visitors. Accessing full book chapters, complete poetry, photography albums, personalized shelves, Community messaging, and Help & FAQs requires a registered Reader Account.',
       'You agree to:'
     ],
     bullets: [
@@ -89,10 +89,7 @@ export function TermsPage() {
   return (
     <div className="max-w-[980px] mx-auto px-5 sm:px-8 lg:px-12 py-7 sm:py-10 lg:py-12 space-y-6">
       <header className="animate-enter text-center max-w-2xl mx-auto">
-        <p className="text-xs font-medium tracking-[0.22em] uppercase text-li-accent-strong">
-          Reader Agreement
-        </p>
-        <h1 className="mt-3 font-serif text-4xl sm:text-6xl font-medium text-[#111111] dark:text-white">
+        <h1 className="font-serif text-4xl sm:text-6xl font-medium text-[#111111] dark:text-white tracking-tight">
           Terms of Service
         </h1>
         <p className="mt-3 font-serif italic text-xl text-[#6E675F] dark:text-white/60">
@@ -113,7 +110,7 @@ export function TermsPage() {
             <a
               key={sec.id}
               href={`#${sec.id}`}
-              className="rounded-full px-3 py-1.5 text-xs font-medium bg-black/[0.045] hover:bg-black/[0.08] dark:bg-white/[0.07] dark:hover:bg-white/[0.12] text-[#44403c] dark:text-white/80 transition-colors"
+              className="rounded-md px-2.5 py-1 text-xs font-medium bg-black/[0.045] hover:bg-black/[0.08] dark:bg-white/[0.07] dark:hover:bg-white/[0.12] text-[#44403c] dark:text-white/80 transition-colors"
             >
               {sec.num}. {sec.title.split(' ')[0]}
             </a>
@@ -160,10 +157,9 @@ export function TermsPage() {
                     key={idx}
                     className="flex items-start gap-2.5 text-sm leading-relaxed text-[#44403c] dark:text-white/75"
                   >
-                    <span
-                      aria-hidden="true"
-                      className="mt-2 w-1.5 h-1.5 rounded-full bg-li-accent shrink-0"
-                    />
+                    <span aria-hidden="true" className="text-[#8e887f] shrink-0">
+                      —
+                    </span>
                     <span>{item}</span>
                   </li>
                 ))}

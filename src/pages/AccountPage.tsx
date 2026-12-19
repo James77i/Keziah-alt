@@ -474,8 +474,8 @@ export function AccountPage() {
   return (
     <div className="max-w-[1040px] mx-auto px-5 sm:px-8 lg:px-12 py-7 sm:py-10 lg:py-12">
       <div className="animate-enter text-center">
-        <p className="text-xs font-medium tracking-[0.2em] uppercase text-li-accent-strong">
-          {user ? 'Personal Reading Space' : 'Members-Only Reading Room'}
+        <p className="text-xs font-medium text-[#6f6a62] dark:text-white/55">
+          {user ? 'Personal reading space' : 'Reader account'}
         </p>
         <h1 className="mt-3 font-serif text-4xl sm:text-6xl font-medium text-[#111111] dark:text-white">
           {user ? 'User Dashboard' : 'Reader Account'}
@@ -488,13 +488,13 @@ export function AccountPage() {
       </div>
 
       {authLoading ? (
-        <div className="animate-enter-1 mt-10 p-10 rounded-xl bg-li-surface backdrop-blur-xl shadow-xs text-center text-sm text-[#6E675F] dark:text-white/60">
+        <div className="animate-enter-1 mt-10 p-10 rounded-xl bg-li-surface shadow-xs text-center text-sm text-[#6E675F] dark:text-white/60">
           Loading your dashboard…
         </div>
       ) : isPasswordRecovery ? (
-        <section className="animate-enter-1 max-w-[540px] mx-auto mt-10 p-7 sm:p-10 rounded-xl bg-li-surface backdrop-blur-xl shadow-sm">
-          <p className="text-xs font-medium tracking-[0.18em] uppercase text-li-accent-strong text-center">
-            Account Security
+        <section className="animate-enter-1 max-w-[540px] mx-auto mt-10 p-7 sm:p-10 rounded-xl bg-li-surface shadow-sm">
+          <p className="text-xs font-medium text-[#6f6a62] dark:text-white/55 text-center">
+            Account security
           </p>
           <h2 className="mt-2 font-serif text-3xl text-center text-[#111111] dark:text-white">
             Choose a New Password
@@ -541,7 +541,7 @@ export function AccountPage() {
       ) : user ? (
         <div className="animate-enter-1 mt-6 space-y-3">
           {/* Profile Summary Card */}
-          <section className="p-7 sm:p-9 rounded-xl bg-li-surface backdrop-blur-xl shadow-sm">
+          <section className="p-7 sm:p-9 rounded-xl bg-li-surface shadow-sm">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
               <div className="flex items-start sm:items-center gap-4">
                 <div className="relative shrink-0">
@@ -579,7 +579,7 @@ export function AccountPage() {
                 </div>
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-full px-3 py-1 text-[11px] font-medium bg-li-accent/15 text-li-accent-strong">
+                    <span className="text-xs font-medium text-li-accent-strong">
                       {role === 'super_admin'
                         ? 'Super Admin'
                         : role === 'admin'
@@ -785,7 +785,7 @@ export function AccountPage() {
               return (
                 <div
                   key={stat.label}
-                  className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-5 flex items-center justify-between gap-3"
+                  className="rounded-xl bg-li-surface shadow-xs p-5 flex items-center justify-between gap-3"
                 >
                   <div>
                     <p className="text-xs font-medium text-[#6E675F] dark:text-white/55">
@@ -804,7 +804,7 @@ export function AccountPage() {
           </section>
 
           {/* Reading Progress */}
-          <section className="p-6 sm:p-8 rounded-xl bg-li-surface backdrop-blur-xl shadow-sm">
+          <section className="p-6 sm:p-8 rounded-xl bg-li-surface shadow-sm">
             <div className="flex items-center gap-2.5 mb-4">
               <Clock className="w-4 h-4 text-li-accent-strong" />
               <h3 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
@@ -855,7 +855,7 @@ export function AccountPage() {
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
             {/* My Library Shelf */}
-            <section className="p-6 sm:p-8 rounded-xl bg-li-surface backdrop-blur-xl shadow-sm">
+            <section className="p-6 sm:p-8 rounded-xl bg-li-surface shadow-sm">
               <div className="flex items-center gap-2.5 mb-4">
                 <BookOpen className="w-4 h-4 text-li-accent-strong" />
                 <h3 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
@@ -915,7 +915,7 @@ export function AccountPage() {
             </section>
 
             {/* Bookmarks */}
-            <section className="p-6 sm:p-8 rounded-xl bg-li-surface backdrop-blur-xl shadow-sm">
+            <section className="p-6 sm:p-8 rounded-xl bg-li-surface shadow-sm">
               <div className="flex items-center gap-2.5 mb-1">
                 <Bookmark className="w-4 h-4 text-li-accent-strong" />
                 <h3 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
@@ -1076,7 +1076,7 @@ export function AccountPage() {
 
           <div className="flex items-center gap-3 mb-6">
             <span className="flex-1 h-px bg-black/10 dark:bg-white/10" aria-hidden="true" />
-            <span className="text-[11px] uppercase tracking-[0.14em] text-[#6E675F] dark:text-white/50">
+            <span className="text-xs text-[#6E675F] dark:text-white/50">
               or with email
             </span>
             <span className="flex-1 h-px bg-black/10 dark:bg-white/10" aria-hidden="true" />

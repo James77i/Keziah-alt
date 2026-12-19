@@ -43,11 +43,11 @@ html.dark {
 @keyframes fadeUpIn {
   from {
     opacity: 0;
-    transform: translateY(14px) scale(0.988);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
 }
 
@@ -84,19 +84,19 @@ html.dark {
 }
 
 .animate-enter {
-  animation: fadeUpIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: fadeUpIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-enter-1 {
-  animation: fadeUpIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.06s both;
+  animation: fadeUpIn 0.26s cubic-bezier(0.16, 1, 0.3, 1) 0.03s both;
 }
 
 .animate-enter-2 {
-  animation: fadeUpIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
+  animation: fadeUpIn 0.26s cubic-bezier(0.16, 1, 0.3, 1) 0.06s both;
 }
 
 .animate-enter-3 {
-  animation: fadeUpIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both;
+  animation: fadeUpIn 0.26s cubic-bezier(0.16, 1, 0.3, 1) 0.09s both;
 }
 
 html.reduce-motion {
@@ -123,17 +123,6 @@ html.reduce-motion *::after {
     opacity: 1 !important;
     transform: none !important;
   }
-}
-
-/* Subtle tactile dot grid texture for featured reader card */
-.bg-dot-matrix {
-  background-image: radial-gradient(rgba(0, 0, 0, 0.08) 1px, transparent 1px);
-  background-size: 16px 16px;
-}
-
-.dark .bg-dot-matrix {
-  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
-  background-size: 16px 16px;
 }
 
 /* Protected literary prose styling */

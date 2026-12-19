@@ -2134,7 +2134,7 @@ export function CommunityPage() {
     return (
       <div className="max-w-[1040px] mx-auto px-5 sm:px-8 lg:px-12 py-7 sm:py-10 space-y-5">
         <header className="animate-enter text-center max-w-2xl mx-auto">
-          <p className="text-xs font-medium tracking-[0.2em] uppercase text-li-accent-strong">
+          <p className="text-xs font-medium text-[#6f6a62] dark:text-white/55">
             Luminous Ink Community
           </p>
           <h1 className="mt-3 font-serif text-4xl sm:text-5xl font-medium text-[#111111] dark:text-white">
@@ -2219,8 +2219,8 @@ export function CommunityPage() {
       {/* Header + 3-Mode Switcher */}
       <header className="animate-enter flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-medium tracking-[0.18em] uppercase text-li-accent-strong">
-            Reader Community
+          <p className="text-xs font-medium text-[#6f6a62] dark:text-white/55">
+            Reader community
           </p>
           <h1 className="mt-1.5 font-serif text-3xl sm:text-5xl font-medium text-[#111111] dark:text-white">
             Community Hub

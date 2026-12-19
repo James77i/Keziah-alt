@@ -851,7 +851,7 @@ export function AdminDashboardPage() {
   if (authLoading) {
     return (
       <div className="max-w-[900px] mx-auto px-5 sm:px-8 py-16">
-        <div className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-10 text-center text-sm text-[#6f6a62] dark:text-white/60">
+        <div className="rounded-xl bg-li-surface shadow-xs p-10 text-center text-sm text-[#6f6a62] dark:text-white/60">
           Verifying administrator access…
         </div>
       </div>
@@ -861,11 +861,11 @@ export function AdminDashboardPage() {
   if (!user || !isAdmin) {
     return (
       <div className="max-w-[680px] mx-auto px-5 sm:px-8 py-14 sm:py-20">
-        <div className="animate-enter rounded-xl bg-li-surface backdrop-blur-xl p-8 sm:p-12 text-center shadow-sm">
+        <div className="animate-enter rounded-xl bg-li-surface p-8 sm:p-12 text-center shadow-sm">
           <div className="w-12 h-12 rounded-lg bg-li-accent/15 text-li-accent-strong flex items-center justify-center mx-auto mb-5">
             <Lock className="w-5 h-5" />
           </div>
-          <p className="text-xs font-medium tracking-[0.2em] uppercase text-li-accent-strong">
+          <p className="text-xs font-medium text-[#6f6a62] dark:text-white/55">
             Administration
           </p>
           <h1 className="mt-2 font-serif text-3xl sm:text-5xl font-medium text-[#111111] dark:text-white">
@@ -901,7 +901,7 @@ export function AdminDashboardPage() {
       {/* Header */}
       <header className="animate-enter flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 text-xs font-medium tracking-[0.18em] uppercase text-li-accent-strong">
+          <div className="inline-flex items-center gap-2 text-xs font-medium text-[#6f6a62] dark:text-white/55">
             {isSuperAdmin ? <Crown className="w-3.5 h-3.5" /> : <Shield className="w-3.5 h-3.5" />}
             <span>{isSuperAdmin ? 'Super Admin Control Center' : 'Admin Studio'}</span>
           </div>
@@ -1037,7 +1037,7 @@ export function AdminDashboardPage() {
             ].map((stat) => (
               <div
                 key={stat.label}
-                className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-5 sm:p-6"
+                className="rounded-xl bg-li-surface shadow-xs p-5 sm:p-6"
               >
                 <p className="text-xs font-medium text-li-accent-strong">{stat.label}</p>
                 <p className="mt-2 text-3xl font-bold tabular-nums text-[#111111] dark:text-white">
@@ -1050,7 +1050,7 @@ export function AdminDashboardPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {(canManageChapters || canManageBooks) && (
-              <div className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-7 flex flex-col justify-between gap-4">
+              <div className="rounded-xl bg-li-surface shadow-xs p-6 sm:p-7 flex flex-col justify-between gap-4">
                 <div>
                   <div className="w-10 h-10 rounded-lg bg-li-accent/15 text-li-accent-strong flex items-center justify-center mb-3">
                     <Feather className="w-5 h-5" />
@@ -1072,7 +1072,7 @@ export function AdminDashboardPage() {
               </div>
             )}
             {canManagePoetry && (
-              <div className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-7 flex flex-col justify-between gap-4">
+              <div className="rounded-xl bg-li-surface shadow-xs p-6 sm:p-7 flex flex-col justify-between gap-4">
                 <div>
                   <div className="w-10 h-10 rounded-lg bg-li-accent/15 text-li-accent-strong flex items-center justify-center mb-3">
                     <BookOpen className="w-5 h-5" />
@@ -1095,7 +1095,7 @@ export function AdminDashboardPage() {
             )}
 
             {canManageLens && (
-              <div className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-7 flex flex-col justify-between gap-4">
+              <div className="rounded-xl bg-li-surface shadow-xs p-6 sm:p-7 flex flex-col justify-between gap-4">
                 <div>
                   <div className="w-10 h-10 rounded-lg bg-li-accent/15 text-li-accent-strong flex items-center justify-center mb-3">
                     <Camera className="w-5 h-5" />
@@ -1118,7 +1118,7 @@ export function AdminDashboardPage() {
             )}
           </div>
 
-          <div className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="rounded-xl bg-li-surface shadow-xs p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-4">
               <div className="w-11 h-11 rounded-lg bg-li-accent/15 text-li-accent-strong flex items-center justify-center shrink-0">
                 <CheckCircle2 className="w-5 h-5" />
@@ -1172,9 +1172,9 @@ export function AdminDashboardPage() {
       {effectiveTab === 'readers' && canViewReaders && (
         <div className="animate-enter-2 space-y-4">
           {/* App Roles & Functions Guide */}
-          <section className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-5 sm:p-6">
+          <section className="rounded-xl bg-li-surface shadow-xs p-5 sm:p-6">
             <div className="mb-4">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-li-accent-strong">
+              <p className="text-xs font-medium text-[#6f6a62] dark:text-white/55">
                 App Role Hierarchy
               </p>
               <h2 className="mt-1 font-serif text-xl sm:text-2xl font-medium text-[#111111] dark:text-white">
@@ -1212,7 +1212,7 @@ export function AdminDashboardPage() {
             </div>
           </section>
 
-          <section className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-8">
+          <section className="rounded-xl bg-li-surface shadow-xs p-6 sm:p-8">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
               <div>
                 <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">
@@ -1431,7 +1431,7 @@ export function AdminDashboardPage() {
 
           {/* Email Delivery & Diagnostics */}
           {isSuperAdmin && (
-            <section className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-8 space-y-4">
+            <section className="rounded-xl bg-li-surface shadow-xs p-6 sm:p-8 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <div className="inline-flex items-center gap-2 text-xs font-medium text-li-accent-strong">
@@ -1494,7 +1494,7 @@ export function AdminDashboardPage() {
           )}
 
           {/* Paystack Payments & Unlocks */}
-          <section className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-8 space-y-4">
+          <section className="rounded-xl bg-li-surface shadow-xs p-6 sm:p-8 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <div className="inline-flex items-center gap-2 text-xs font-medium text-li-accent-strong">
@@ -1568,7 +1568,7 @@ export function AdminDashboardPage() {
           </section>
 
           {isSuperAdmin && (
-            <section className="rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-8 space-y-4">
+            <section className="rounded-xl bg-li-surface shadow-xs p-6 sm:p-8 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h3 className="font-serif text-xl font-medium text-[#111111] dark:text-white">
@@ -1608,7 +1608,7 @@ export function AdminDashboardPage() {
 
       {/* Customer Service Tickets */}
       {effectiveTab === 'support' && canManageSupport && (
-        <section className="animate-enter-2 rounded-xl bg-li-surface backdrop-blur-xl shadow-xs p-6 sm:p-8 space-y-5">
+        <section className="animate-enter-2 rounded-xl bg-li-surface shadow-xs p-6 sm:p-8 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h2 className="font-serif text-2xl font-medium text-[#111111] dark:text-white">

@@ -28,6 +28,26 @@
           "value": "camera=(), microphone=(), geolocation=()"
         }
       ]
+    },
+    {
+      "source": "/(.*).pdf",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/pdf"
+        },
+        {
+          "key": "Content-Disposition",
+          "value": "inline"
+        }
+      ]
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/report",
+      "destination": "/Luminous_Ink_Daily_Progress_Report_2026-12-19.pdf",
+      "permanent": false
     }
   ],
   "rewrites": [

@@ -79,7 +79,7 @@ export const SUPPORT_FAQS: FaqItem[] = [
     category: 'appearance',
     question: 'How do I choose a custom color palette for the entire website?',
     answer:
-      'Sign in to your Reader Account, open your User Dashboard, and click Account Settings inside your profile card. From there you can switch between curated literary palettes (such as Luminous Gold, Midnight Sapphire, Crimson Velvet, Emerald Botanical, or Amethyst Dusk) or enter Custom Palette mode to choose your own accent and background colors for both Dark and Light themes.'
+      'Sign in to your Reader Account, open your User Dashboard, and click Account Settings inside your profile card. From there you can switch between built-in palettes (such as Luminous Gold, Midnight Sapphire, Crimson Velvet, Emerald Botanical, or Amethyst Dusk) or enter Custom Palette mode to choose your own accent and background colors for both Dark and Light themes.'
   },
   {
     id: 'faq-contact-support',

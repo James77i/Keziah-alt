@@ -88,33 +88,30 @@ export function LensPage() {
   return (
     <div className="max-w-[1220px] mx-auto px-5 sm:px-8 lg:px-12 py-7 sm:py-10">
       <div className="animate-enter text-center max-w-2xl mx-auto">
-        <p className="text-xs font-medium tracking-[0.2em] uppercase text-li-accent-strong">
-          Visual Fragments · The World, As I See It
-        </p>
-        <h1 className="mt-3 font-serif italic text-4xl sm:text-6xl font-medium text-[#111111] dark:text-white">
+        <h1 className="font-serif italic text-4xl sm:text-6xl font-medium text-[#111111] dark:text-white tracking-tight">
           Through My Lens
         </h1>
-        <p className="mt-4 font-serif italic text-lg leading-relaxed text-[#6E675F] dark:text-white/60">
+        <p className="mt-3 font-serif italic text-lg leading-relaxed text-[#6E675F] dark:text-white/60">
           Fragments of beauty captured along the way. Little moments of the world, just as I found them.
         </p>
       </div>
 
-      {/* Rounded Album Filter Bar */}
+      {/* Album Filter Bar */}
       {user ? (
-        <div className="animate-enter-1 mt-6 pb-4 flex flex-wrap items-center justify-center gap-2">
+        <div className="animate-enter-1 mt-8 pb-4 flex flex-wrap items-center justify-center gap-1.5">
           <button
             type="button"
             onClick={() => {
               setView('albums');
               setLightboxIndex(null);
             }}
-            className={`rounded-full px-4 py-2 text-xs font-semibold transition-all duration-200 active:scale-95 cursor-pointer whitespace-nowrap ${
+            className={`rounded-md px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
               effectiveView === 'albums'
-                ? 'bg-li-accent text-li-accent-fg shadow-sm'
-                : 'bg-black/[0.05] dark:bg-white/[0.08] text-[#44403c] dark:text-white/75 hover:bg-black/[0.09] dark:hover:bg-white/[0.14]'
+                ? 'bg-li-accent text-li-accent-fg'
+                : 'bg-black/[0.045] dark:bg-white/[0.06] text-[#44403c] dark:text-white/75 hover:bg-black/[0.08] dark:hover:bg-white/[0.11]'
             }`}
           >
-            All Albums ({albums.length})
+            All albums ({albums.length})
           </button>
 
           {albums.map((album) => (
@@ -125,10 +122,10 @@ export function LensPage() {
                 setView(album.id);
                 setLightboxIndex(null);
               }}
-              className={`rounded-full px-4 py-2 text-xs font-semibold transition-all duration-200 active:scale-95 cursor-pointer whitespace-nowrap ${
+              className={`rounded-md px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 effectiveView === album.id
-                  ? 'bg-li-accent text-li-accent-fg shadow-sm'
-                  : 'bg-black/[0.05] dark:bg-white/[0.08] text-[#44403c] dark:text-white/75 hover:bg-black/[0.09] dark:hover:bg-white/[0.14]'
+                  ? 'bg-li-accent text-li-accent-fg'
+                  : 'bg-black/[0.045] dark:bg-white/[0.06] text-[#44403c] dark:text-white/75 hover:bg-black/[0.08] dark:hover:bg-white/[0.11]'
               }`}
             >
               {album.title}
@@ -136,15 +133,16 @@ export function LensPage() {
           ))}
         </div>
       ) : (
-        <div className="animate-enter-1 mt-6 pb-4 flex flex-wrap items-center justify-center gap-2">
-          <span className="rounded-full px-4 py-2 text-xs font-semibold bg-li-accent text-li-accent-fg shadow-sm">
-            Cover Preview ({visibleAlbums.length} of {albums.length} Albums)
+        <div className="animate-enter-1 mt-6 pb-4 flex flex-wrap items-center justify-center gap-3 text-xs">
+          <span className="font-medium text-[#111111] dark:text-white">
+            Cover preview ({visibleAlbums.length} of {albums.length} albums)
           </span>
+          <span aria-hidden="true" className="text-[#6E675F] dark:text-white/40">·</span>
           <Link
             to="/account?redirect=%2Flens"
-            className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#44403c] dark:text-white/80 hover:bg-black/[0.09] dark:hover:bg-white/[0.14] transition-all"
+            className="inline-flex items-center gap-1.5 font-medium text-li-accent-strong hover:underline"
           >
-            <Lock className="w-3 h-3 text-li-accent-strong" />
+            <Lock className="w-3 h-3" />
             <span>Sign in to open all albums</span>
           </Link>
         </div>
@@ -152,8 +150,8 @@ export function LensPage() {
 
       {/* Album Grid or Selected Album Photos */}
       {effectiveView === 'albums' ? (
-        <div className="animate-enter-2 mt-4 space-y-4">
-          <section aria-label="Photography albums" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="animate-enter-2 mt-4 space-y-6">
+          <section aria-label="Photography albums" className="grid grid-cols-1 sm:grid-cols-2 gap-6">
             {visibleAlbums.map((album) => (
               <button
                 key={album.id}
@@ -165,28 +163,28 @@ export function LensPage() {
                   }
                   setView(album.id);
                 }}
-                className="group text-left rounded-xl bg-li-surface backdrop-blur-xl overflow-hidden shadow-sm hover:-translate-y-1 hover:shadow-lg transition-all duration-300 cursor-pointer"
+                className="group text-left rounded-lg bg-li-surface overflow-hidden cursor-pointer"
               >
                 <div className="aspect-[16/10] overflow-hidden bg-[#EAE5DC] dark:bg-[#181818]">
                   <ImageWithFallback
                     src={album.cover}
                     alt={album.title}
-                    className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500"
+                    className="w-full h-full object-cover"
                     containerClassName="w-full h-full"
                   />
                 </div>
-                <div className="p-6 flex items-baseline justify-between gap-4">
+                <div className="p-5 flex items-baseline justify-between gap-4">
                   <div>
-                    <h2 className="font-serif text-2xl sm:text-3xl font-medium text-[#111111] dark:text-white">
+                    <h2 className="font-serif text-2xl sm:text-3xl font-medium text-[#111111] dark:text-white group-hover:underline">
                       {album.title}
                     </h2>
                     <p className="mt-1 text-xs text-[#6E675F] dark:text-white/55">
                       {album.subtitle}
                     </p>
                   </div>
-                  <span className="inline-flex items-center gap-1.5 text-xs font-mono tabular-nums text-li-accent-strong whitespace-nowrap">
-                    {!user && <Lock className="w-3 h-3" />}
-                    <span>{user ? `${album.count} frames` : 'Sign in to view'}</span>
+                  <span className="inline-flex items-center gap-1.5 text-xs tabular-nums text-[#6E675F] dark:text-white/55 whitespace-nowrap">
+                    {!user && <Lock className="w-3 h-3 text-li-accent-strong" />}
+                    <span>{user ? `${album.count} frames` : 'Sign in'}</span>
                   </span>
                 </div>
               </button>
@@ -194,29 +192,26 @@ export function LensPage() {
           </section>
 
           {!user && (
-            <div className="rounded-xl bg-li-surface shadow-xs p-8 text-center space-y-3">
-              <div className="w-11 h-11 rounded-full mx-auto bg-li-accent/15 flex items-center justify-center text-li-accent-strong">
-                <Lock className="w-4 h-4" />
-              </div>
+            <div className="rounded-lg bg-li-surface p-8 text-center space-y-3">
               <h2 className="font-serif text-2xl sm:text-3xl font-medium text-[#111111] dark:text-white">
-                Explore All {albums.length} Albums
+                Explore all {albums.length} albums
               </h2>
               <p className="max-w-md mx-auto text-sm text-[#6E675F] dark:text-white/60">
-                Sign in or create a free Reader Account to unlock {lockedAlbumsCount} more photography
+                Sign in or create a free reader account to unlock {lockedAlbumsCount} more photography
                 albums and view every full-size frame.
               </p>
               <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
                 <Link
                   to="/account?redirect=%2Flens"
-                  className="rounded-full px-6 py-2.5 text-xs font-semibold bg-li-accent text-li-accent-fg hover:opacity-90 transition-opacity"
+                  className="rounded-md px-5 py-2.5 text-xs font-semibold bg-li-accent text-li-accent-fg hover:bg-li-accent-hover transition-colors"
                 >
-                  Sign In to Unlock
+                  Sign in to unlock
                 </Link>
                 <Link
                   to="/account?mode=signup&redirect=%2Flens"
-                  className="rounded-full px-6 py-2.5 text-xs font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white"
+                  className="rounded-md px-5 py-2.5 text-xs font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white"
                 >
-                  Create Free Account
+                  Create free account
                 </Link>
               </div>
             </div>
@@ -236,30 +231,30 @@ export function LensPage() {
             <button
               type="button"
               onClick={() => setView('albums')}
-              className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white hover:bg-black/[0.09] dark:hover:bg-white/[0.14] transition-all active:scale-95 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-md px-3.5 py-2 text-xs font-medium bg-black/[0.05] dark:bg-white/[0.08] text-[#111111] dark:text-white hover:bg-black/[0.08] dark:hover:bg-white/[0.12] transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>All Albums</span>
+              <span>All albums</span>
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {visiblePhotos.map((photo, index) => (
               <button
                 key={photo.id}
                 type="button"
                 onClick={() => setLightboxIndex(index)}
-                className="group text-left rounded-lg bg-li-surface backdrop-blur-xl overflow-hidden shadow-sm hover:-translate-y-1 hover:shadow-lg transition-all duration-300 cursor-pointer focus-visible:outline-2 focus-visible:outline-black dark:focus-visible:outline-white"
+                className="group text-left rounded-lg bg-li-surface overflow-hidden cursor-pointer focus-visible:outline-2 focus-visible:outline-li-accent"
               >
                 <div className="aspect-[4/5] overflow-hidden bg-[#EAE5DC] dark:bg-[#181818]">
                   <ImageWithFallback
                     src={photo.src}
                     alt={photo.alt}
-                    className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500"
+                    className="w-full h-full object-cover"
                     containerClassName="w-full h-full"
                   />
                 </div>
-                <p className="px-4 py-3.5 text-sm text-[#6E675F] dark:text-white/75 font-serif italic">
+                <p className="px-4 py-3 text-sm text-[#6E675F] dark:text-white/75 font-serif italic">
                   {photo.caption}
                 </p>
               </button>

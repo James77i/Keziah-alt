@@ -1,0 +1,306 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [7 0 R 9 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Times-Italic >>
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length 7786 >>
+stream
+0.078 0.071 0.063 rg
+0.00 678.00 612.00 114.00 re f
+0.875 0.718 0.467 rg
+0.00 674.00 612.00 4.00 re f
+BT /F2 9.5 Tf 0.875 0.718 0.467 rg 1 0 0 1 52.00 752.00 Tm (LUMINOUS INK BY M.L.) Tj ET
+BT /F3 27 Tf 1.000 1.000 1.000 rg 1 0 0 1 52.00 722.00 Tm (Daily Progress Report) Tj ET
+BT /F1 9.5 Tf 0.820 0.790 0.740 rg 1 0 0 1 52.00 699.00 Tm (December 19, 2026  |  Prepared for Super Admin \(iamimohjames@gmail.com\)) Tj ET
+0.972 0.960 0.935 rg
+52.00 592.00 161.33 56.00 re f
+0.541 0.392 0.184 rg
+52.00 645.50 161.33 2.50 re f
+BT /F2 7.2 Tf 0.430 0.400 0.360 rg 1 0 0 1 64.00 630.00 Tm (AREAS COMPLETED) Tj ET
+BT /F3 14.5 Tf 0.078 0.071 0.063 rg 1 0 0 1 64.00 613.00 Tm (5 Major Tracks) Tj ET
+BT /F1 7.8 Tf 0.430 0.400 0.360 rg 1 0 0 1 64.00 600.00 Tm (Roles, cleanup, DB, email & UI) Tj ET
+0.972 0.960 0.935 rg
+225.33 592.00 161.33 56.00 re f
+0.541 0.392 0.184 rg
+225.33 645.50 161.33 2.50 re f
+BT /F2 7.2 Tf 0.430 0.400 0.360 rg 1 0 0 1 237.33 630.00 Tm (BUILD & LINT) Tj ET
+BT /F3 14.5 Tf 0.078 0.071 0.063 rg 1 0 0 1 237.33 613.00 Tm (100% Passing) Tj ET
+BT /F1 7.8 Tf 0.430 0.400 0.360 rg 1 0 0 1 237.33 600.00 Tm (Zero errors, zero border leaks) Tj ET
+0.918 0.968 0.938 rg
+398.67 592.00 161.33 56.00 re f
+0.086 0.396 0.204 rg
+398.67 645.50 161.33 2.50 re f
+BT /F2 7.2 Tf 0.430 0.400 0.360 rg 1 0 0 1 410.67 630.00 Tm (EMAIL DELIVERY) Tj ET
+BT /F3 14.5 Tf 0.086 0.396 0.204 rg 1 0 0 1 410.67 613.00 Tm (Live & Working) Tj ET
+BT /F1 7.8 Tf 0.430 0.400 0.360 rg 1 0 0 1 410.67 600.00 Tm (Verified Gmail SMTP delivery) Tj ET
+0.541 0.392 0.184 rg
+52.00 561.00 3.20 16.00 re f
+BT /F3 13.5 Tf 0.078 0.071 0.063 rg 1 0 0 1 63.00 565.00 Tm (1. Roles & Permissions Cleanup) Tj ET
+0.90 0.88 0.84 RG 0.5 w 52 554.00 m 560 554.00 l S
+0.541 0.392 0.184 rg
+59.00 542.00 m
+59.00 543.10 58.10 544.00 57.00 544.00 c
+55.90 544.00 55.00 543.10 55.00 542.00 c
+55.00 540.90 55.90 540.00 57.00 540.00 c
+58.10 540.00 59.00 540.90 59.00 542.00 c f
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 539.00 Tm (Renamed the legacy role key from wp_role to app_role across the application, permissions utilities, and Supabase SQL) Tj ET
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 524.80 Tm (setup script.) Tj ET
+0.541 0.392 0.184 rg
+59.00 509.10 m
+59.00 510.20 58.10 511.10 57.00 511.10 c
+55.90 511.10 55.00 510.20 55.00 509.10 c
+55.00 508.00 55.90 507.10 57.00 507.10 c
+58.10 507.10 59.00 508.00 59.00 509.10 c f
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 506.10 Tm (Updated the App Role hierarchy \(Super Admin, Administrator, Editor, Author, Contributor, and Subscriber\) to cleanly) Tj ET
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 491.90 Tm (manage the 7 active capabilities: Books & Pricing, Author Studio, Poetry Room Studio, Through My Lens Studio,) Tj ET
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 477.70 Tm (Community Channels & Feed, Customer Service, and Readers & Sales.) Tj ET
+0.541 0.392 0.184 rg
+59.00 462.00 m
+59.00 463.10 58.10 464.00 57.00 464.00 c
+55.90 464.00 55.00 463.10 55.00 462.00 c
+55.00 460.90 55.90 460.00 57.00 460.00 c
+58.10 460.00 59.00 460.90 59.00 462.00 c f
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 459.00 Tm (Removed the unused Site Designer preset and obsolete page/menu editing permissions.) Tj ET
+0.541 0.392 0.184 rg
+52.00 423.30 3.20 16.00 re f
+BT /F3 13.5 Tf 0.078 0.071 0.063 rg 1 0 0 1 63.00 427.30 Tm (2. Complete Removal of Page Builder & Editable Site Menu) Tj ET
+0.90 0.88 0.84 RG 0.5 w 52 416.30 m 560 416.30 l S
+0.541 0.392 0.184 rg
+59.00 404.30 m
+59.00 405.40 58.10 406.30 57.00 406.30 c
+55.90 406.30 55.00 405.40 55.00 404.30 c
+55.00 403.20 55.90 402.30 57.00 402.30 c
+58.10 402.30 59.00 403.20 59.00 404.30 c f
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 401.30 Tm (Deleted all Page Builder and Site Menu editor files, routes \(/admin/builder\), Admin Dashboard tab, overview card, SQL) Tj ET
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 387.10 Tm (setup references, and unused CMS CSS animations.) Tj ET
+0.541 0.392 0.184 rg
+59.00 371.40 m
+59.00 372.50 58.10 373.40 57.00 373.40 c
+55.90 373.40 55.00 372.50 55.00 371.40 c
+55.00 370.30 55.90 369.40 57.00 369.40 c
+58.10 369.40 59.00 370.30 59.00 371.40 c f
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 368.40 Tm (Restored direct, standalone pages using the original copy for Today \(Home\), About, Dedication, Meet the Author,) Tj ET
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 354.20 Tm (Library, Poetry Room, and Through My Lens.) Tj ET
+0.541 0.392 0.184 rg
+59.00 338.50 m
+59.00 339.60 58.10 340.50 57.00 340.50 c
+55.90 340.50 55.00 339.60 55.00 338.50 c
+55.00 337.40 55.90 336.50 57.00 336.50 c
+58.10 336.50 59.00 337.40 59.00 338.50 c f
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 335.50 Tm (Restored clean static navigation across the desktop sidebar, footer, and mobile menu while preserving the Notification) Tj ET
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 321.30 Tm (Bell, inbox popover, and live alert/message toasts.) Tj ET
+0.541 0.392 0.184 rg
+59.00 305.60 m
+59.00 306.70 58.10 307.60 57.00 307.60 c
+55.90 307.60 55.00 306.70 55.00 305.60 c
+55.00 304.50 55.90 303.60 57.00 303.60 c
+58.10 303.60 59.00 304.50 59.00 305.60 c f
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 302.60 Tm (Replaced the removed link-sanitizer dependency inside notifications so alerts continue working independently.) Tj ET
+0.541 0.392 0.184 rg
+59.00 286.90 m
+59.00 288.00 58.10 288.90 57.00 288.90 c
+55.90 288.90 55.00 288.00 55.00 286.90 c
+55.00 285.80 55.90 284.90 57.00 284.90 c
+58.10 284.90 59.00 285.80 59.00 286.90 c f
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 283.90 Tm (Preserved all core platform features untouched: Author Studio, Poetry Studio, Through My Lens Studio, Paystack book) Tj ET
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 269.70 Tm (unlocks, and end-to-end encrypted Community messaging and groups.) Tj ET
+0.541 0.392 0.184 rg
+52.00 234.00 3.20 16.00 re f
+BT /F3 13.5 Tf 0.078 0.071 0.063 rg 1 0 0 1 63.00 238.00 Tm (3. Supabase Database & API Key Compatibility Fixes) Tj ET
+0.90 0.88 0.84 RG 0.5 w 52 227.00 m 560 227.00 l S
+0.541 0.392 0.184 rg
+59.00 215.00 m
+59.00 216.10 58.10 217.00 57.00 217.00 c
+55.90 217.00 55.00 216.10 55.00 215.00 c
+55.00 213.90 55.90 213.00 57.00 213.00 c
+58.10 213.00 59.00 213.90 59.00 215.00 c f
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 212.00 Tm (Made the Realtime publication SQL statement for user_notifications idempotent so re-running setup no longer throws) Tj ET
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 197.80 Tm (duplicate-object errors.) Tj ET
+0.541 0.392 0.184 rg
+59.00 182.10 m
+59.00 183.20 58.10 184.10 57.00 184.10 c
+55.90 184.10 55.00 183.20 55.00 182.10 c
+55.00 181.00 55.90 180.10 57.00 180.10 c
+58.10 180.10 59.00 181.00 59.00 182.10 c f
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 179.10 Tm (Added server-side compatibility for modern Supabase sb_secret_ and sb_publishable_ API keys alongside legacy JWT) Tj ET
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 164.90 Tm (keys across Paystack and notification handlers.) Tj ET
+0.541 0.392 0.184 rg
+59.00 149.20 m
+59.00 150.30 58.10 151.20 57.00 151.20 c
+55.90 151.20 55.00 150.30 55.00 149.20 c
+55.00 148.10 55.90 147.20 57.00 147.20 c
+58.10 147.20 59.00 148.10 59.00 149.20 c f
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 146.20 Tm (Updated the Database SQL Setup script in Admin -> Readers & Access to reflect the streamlined studios and role) Tj ET
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 132.00 Tm (capabilities with no page/menu remnants.) Tj ET
+0.86 0.84 0.80 RG 0.5 w 52 42 m 560 42 l S
+BT /F1 8.5 Tf 0.45 0.42 0.39 rg 1 0 0 1 52 28 Tm (Luminous Ink by M.L.  |  Daily Progress Report  |  December 19, 2026) Tj ET
+BT /F1 8.5 Tf 0.45 0.42 0.39 rg 1 0 0 1 512 28 Tm (Page 1 of 2) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >> >> /Contents 10 0 R >>
+endobj
+10 0 obj
+<< /Length 7564 >>
+stream
+0.078 0.071 0.063 rg
+0.00 784.00 612.00 8.00 re f
+0.875 0.718 0.467 rg
+0.00 782.00 612.00 2.00 re f
+0.541 0.392 0.184 rg
+52.00 739.00 3.20 16.00 re f
+BT /F3 13.5 Tf 0.078 0.071 0.063 rg 1 0 0 1 63.00 743.00 Tm (4. Email Notifications & Vercel Serverless Fixes) Tj ET
+0.90 0.88 0.84 RG 0.5 w 52 732.00 m 560 732.00 l S
+0.541 0.392 0.184 rg
+59.00 720.00 m
+59.00 721.10 58.10 722.00 57.00 722.00 c
+55.90 722.00 55.00 721.10 55.00 720.00 c
+55.00 718.90 55.90 718.00 57.00 718.00 c
+58.10 718.00 59.00 718.90 59.00 720.00 c f
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 717.00 Tm (Fixed error handling so real server and SMTP errors surface clearly in the Admin UI instead of generic fallback) Tj ET
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 702.80 Tm (messages.) Tj ET
+0.541 0.392 0.184 rg
+59.00 687.10 m
+59.00 688.20 58.10 689.10 57.00 689.10 c
+55.90 689.10 55.00 688.20 55.00 687.10 c
+55.00 686.00 55.90 685.10 57.00 685.10 c
+58.10 685.10 59.00 686.00 59.00 687.10 c f
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 684.10 Tm (Hardened Gmail SMTP delivery \(smtp.gmail.com:465 TLS with timeouts, App Password whitespace stripping, sender) Tj ET
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 669.90 Tm (validation, and automatic fallback to GMAIL_USER when EMAIL_FROM does not match\).) Tj ET
+0.541 0.392 0.184 rg
+59.00 654.20 m
+59.00 655.30 58.10 656.20 57.00 656.20 c
+55.90 656.20 55.00 655.30 55.00 654.20 c
+55.00 653.10 55.90 652.20 57.00 652.20 c
+58.10 652.20 59.00 653.10 59.00 654.20 c f
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 651.20 Tm (Fixed the Vercel HTTP 500 serverless crash caused by a .ts import extension in server/notificationHandlers.ts) Tj ET
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 637.00 Tm (\(switched to .js\), added safe ESM/CJS nodemailer loading, wrapped all notification endpoints to always return clear) Tj ET
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 622.80 Tm (JSON errors, and added the missing /api/notifications/status endpoint.) Tj ET
+0.541 0.392 0.184 rg
+59.00 607.10 m
+59.00 608.20 58.10 609.10 57.00 609.10 c
+55.90 609.10 55.00 608.20 55.00 607.10 c
+55.00 606.00 55.90 605.10 57.00 605.10 c
+58.10 605.10 59.00 606.00 59.00 607.10 c f
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 604.10 Tm (Added a Test Role Assignment Emails diagnostic card with a Send Test Email button and live provider status inside) Tj ET
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 589.90 Tm (Admin -> Readers & Access \(backed by POST /api/notifications/test\).) Tj ET
+0.541 0.392 0.184 rg
+59.00 574.20 m
+59.00 575.30 58.10 576.20 57.00 576.20 c
+55.90 576.20 55.00 575.30 55.00 574.20 c
+55.00 573.10 55.90 572.20 57.00 572.20 c
+58.10 572.20 59.00 573.10 59.00 574.20 c f
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 571.20 Tm (Added live inline per-row feedback right inside each user row when assigning roles and ensured a fresh Supabase) Tj ET
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 557.00 Tm (session token is retrieved before sending emails.) Tj ET
+0.541 0.392 0.184 rg
+59.00 541.30 m
+59.00 542.40 58.10 543.30 57.00 543.30 c
+55.90 543.30 55.00 542.40 55.00 541.30 c
+55.00 540.20 55.90 539.30 57.00 539.30 c
+58.10 539.30 59.00 540.20 59.00 541.30 c f
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 538.30 Tm (Confirmed live role assignment emails are now sending and delivering successfully to Gmail.) Tj ET
+0.541 0.392 0.184 rg
+52.00 502.60 3.20 16.00 re f
+BT /F3 13.5 Tf 0.078 0.071 0.063 rg 1 0 0 1 63.00 506.60 Tm (5. Email Deliverability Improvements) Tj ET
+0.90 0.88 0.84 RG 0.5 w 52 495.60 m 560 495.60 l S
+0.541 0.392 0.184 rg
+59.00 483.60 m
+59.00 484.70 58.10 485.60 57.00 485.60 c
+55.90 485.60 55.00 484.70 55.00 483.60 c
+55.00 482.50 55.90 481.60 57.00 481.60 c
+58.10 481.60 59.00 482.50 59.00 483.60 c f
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 480.60 Tm (Replaced the heavy dark card template and bracketed [Luminous Ink] subject prefix with a clean, lightweight) Tj ET
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 466.40 Tm (letter-style layout, natural subject wording, explicit Reply-To header, and matching plain-text copy to reduce spam-filter) Tj ET
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 452.20 Tm (triggers.) Tj ET
+0.541 0.392 0.184 rg
+59.00 436.50 m
+59.00 437.60 58.10 438.50 57.00 438.50 c
+55.90 438.50 55.00 437.60 55.00 436.50 c
+55.00 435.40 55.90 434.50 57.00 434.50 c
+58.10 434.50 59.00 435.40 59.00 436.50 c f
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 433.50 Tm (Updated the fallback site URL inside outgoing email links to https://keziah-alt.vercel.app.) Tj ET
+0.541 0.392 0.184 rg
+52.00 397.80 3.20 16.00 re f
+BT /F3 13.5 Tf 0.078 0.071 0.063 rg 1 0 0 1 63.00 401.80 Tm (6. Verification & Recommended Next Steps) Tj ET
+0.90 0.88 0.84 RG 0.5 w 52 390.80 m 560 390.80 l S
+0.541 0.392 0.184 rg
+59.00 378.80 m
+59.00 379.90 58.10 380.80 57.00 380.80 c
+55.90 380.80 55.00 379.90 55.00 378.80 c
+55.00 377.70 55.90 376.80 57.00 376.80 c
+58.10 376.80 59.00 377.70 59.00 378.80 c f
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 375.80 Tm (Verified clean production build, clean ESLint check, zero remaining Page Builder references, zero Tailwind border utility) Tj ET
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 361.60 Tm (leaks in src/, and healthy local notification API responses.) Tj ET
+0.541 0.392 0.184 rg
+59.00 345.90 m
+59.00 347.00 58.10 347.90 57.00 347.90 c
+55.90 347.90 55.00 347.00 55.00 345.90 c
+55.00 344.80 55.90 343.90 57.00 343.90 c
+58.10 343.90 59.00 344.80 59.00 345.90 c f
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 342.90 Tm (Push and redeploy the latest updates from GitHub to Vercel so all updated serverless endpoints and email templates run) Tj ET
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 328.70 Tm (live in production.) Tj ET
+0.541 0.392 0.184 rg
+59.00 313.00 m
+59.00 314.10 58.10 315.00 57.00 315.00 c
+55.90 315.00 55.00 314.10 55.00 313.00 c
+55.00 311.90 55.90 311.00 57.00 311.00 c
+58.10 311.00 59.00 311.90 59.00 313.00 c f
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 310.00 Tm (Run the updated SQL script from Admin -> Readers & Access in the Supabase SQL Editor to refresh assign_user_role) Tj ET
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 295.80 Tm (without legacy page/menu keys.) Tj ET
+0.541 0.392 0.184 rg
+59.00 280.10 m
+59.00 281.20 58.10 282.10 57.00 282.10 c
+55.90 282.10 55.00 281.20 55.00 280.10 c
+55.00 279.00 55.90 278.10 57.00 278.10 c
+58.10 278.10 59.00 279.00 59.00 280.10 c f
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 277.10 Tm (Click 'Report not spam' once on the delivered email in Gmail \(and optionally add a Gmail filter to never send) Tj ET
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 262.90 Tm (GMAIL_USER to Spam\). For best Primary Inbox placement across all new readers long-term, configure a verified) Tj ET
+BT /F1 9.8 Tf 0.200 0.180 0.160 rg 1 0 0 1 66.00 248.70 Tm (custom domain with Resend \(SPF, DKIM, and DMARC\).) Tj ET
+0.972 0.960 0.935 rg
+52.00 170.00 508.00 46.00 re f
+0.541 0.392 0.184 rg
+52.00 170.00 3.50 46.00 re f
+BT /F4 11 Tf 0.078 0.071 0.063 rg 1 0 0 1 66.00 197.00 Tm (Luminous Ink by M.L.  -  Silence, Put Into Words.) Tj ET
+BT /F1 8.5 Tf 0.430 0.400 0.360 rg 1 0 0 1 66.00 182.00 Tm (Production URL: https://keziah-alt.vercel.app   |   Report Date: December 19, 2026) Tj ET
+0.86 0.84 0.80 RG 0.5 w 52 42 m 560 42 l S
+BT /F1 8.5 Tf 0.45 0.42 0.39 rg 1 0 0 1 52 28 Tm (Luminous Ink by M.L.  |  Daily Progress Report  |  December 19, 2026) Tj ET
+BT /F1 8.5 Tf 0.45 0.42 0.39 rg 1 0 0 1 512 28 Tm (Page 2 of 2) Tj ET
+endstream
+endobj
+xref
+0 11
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000127 00000 n 
+0000000197 00000 n 
+0000000272 00000 n 
+0000000343 00000 n 
+0000000416 00000 n 
+0000000572 00000 n 
+0000008410 00000 n 
+0000008567 00000 n 
+trailer
+<< /Size 11 /Root 1 0 R >>
+startxref
+16184
+%%EOF
