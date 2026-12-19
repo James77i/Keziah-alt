@@ -214,4 +214,4 @@ $$;
 revoke all on function public.notify_user_event(uuid, text, text, text, text) from public;
 grant execute on function public.notify_user_event(uuid, text, text, text, text) to authenticated;
 
-alter publication supabase_realtime add table public.user_notifications;`;
+do $$ begin alter publication supabase_realtime add table public.user_notifications; exception when duplicate_object then null; end $$;`;
