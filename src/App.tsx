@@ -50,6 +50,9 @@ const PrivacyPage = lazy(() =>
 const TermsPage = lazy(() =>
   import('./pages/TermsPage').then((m) => ({ default: m.TermsPage }))
 );
+const NotFoundPage = lazy(() =>
+  import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))
+);
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -114,7 +117,7 @@ export function App() {
                 <Route path="/chapter-1.html" element={<Navigate to="/read/crimson-trails/chapter-1" replace />} />
                 <Route path="/chapter-2.html" element={<Navigate to="/read/crimson-trails/chapter-2" replace />} />
                 <Route path="/chapter-3.html" element={<Navigate to="/read/crimson-trails/chapter-3" replace />} />
-                <Route path="*" element={<Navigate to="/" replace />} />
+                <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </Suspense>
           </Layout>
