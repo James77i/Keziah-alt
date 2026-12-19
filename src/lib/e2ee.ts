@@ -70,10 +70,17 @@ export function isEncryptedEnvelope(content: string | null | undefined): boolean
   return typeof content === 'string' && content.startsWith(E2EE_PREFIX);
 }
 
+export function formatNotificationMessageText(rawText: string | null | undefined): string {
+  const cleaned = (rawText || '').replace(/\s+/g, ' ').trim();
+  if (!cleaned) return 'Sent a message';
+  if (cleaned.length <= 140) return cleaned;
+  return `${cleaned.slice(0, 137).trimEnd()}…`;
+}
+
 export function getSafeNotificationPreview(content: string | null | undefined): string {
   if (!content) return 'Sent a message';
-  if (isEncryptedEnvelope(content)) return '🔒 End-to-end encrypted message';
-  return content.slice(0, 110);
+  if (isEncryptedEnvelope(content)) return 'New message';
+  return formatNotificationMessageText(content);
 }
 
 export async function computePublicKeyFingerprint(publicKeyJwk: JsonWebKey): Promise<string> {
@@ -453,6 +460,160 @@ export async function decryptGroupMessage(
       reason: 'format'
     };
   }
+}
+
+export interface MessageDecryptionResolver {
+  getRoomMeta: (roomId: string) => Promise<{ kind: string; name: string; slug: string } | null>;
+  getPublicKeyJwk: (userId: string) => Promise<JsonWebKey | null>;
+  getRoomKeyRecords: (
+    roomId: string
+  ) => Promise<Array<{ encrypted_key: string; iv: string; sender_id: string }>>;
+}
+
+export async function decryptMessageContentForUser(
+  userId: string,
+  roomId: string,
+  authorId: string,
+  content: string | null | undefined,
+  resolver: MessageDecryptionResolver
+): Promise<{
+  text: string;
+  decrypted: boolean;
+  roomName?: string;
+  roomKind?: string;
+}> {
+  const roomMeta = await resolver.getRoomMeta(roomId).catch(() => null);
+
+  if (!content) {
+    return {
+      text: 'Sent a message',
+      decrypted: true,
+      roomName: roomMeta?.name,
+      roomKind: roomMeta?.kind
+    };
+  }
+
+  if (!isEncryptedEnvelope(content)) {
+    return {
+      text: formatNotificationMessageText(content),
+      decrypted: true,
+      roomName: roomMeta?.name,
+      roomKind: roomMeta?.kind
+    };
+  }
+
+  try {
+    const rawJson = content.slice(E2EE_PREFIX.length);
+    const parsed = JSON.parse(rawJson) as {
+      k?: 'dm' | 'grp';
+      sid?: string;
+      sk?: Record<string, WrappedGroupKeyEntry>;
+    };
+    const myKeys = loadStoredIdentityKeys(userId) || (await ensureUserIdentityKeys(userId));
+
+    if (parsed.k === 'dm') {
+      const [peerPub, resolvedMeta] = await Promise.all([
+        authorId ? resolver.getPublicKeyJwk(authorId) : Promise.resolve(null),
+        roomMeta ? Promise.resolve(roomMeta) : resolver.getRoomMeta(roomId)
+      ]);
+      const slug = resolvedMeta?.slug;
+      if (peerPub && slug) {
+        const res = await decryptDmMessage(myKeys, peerPub, slug, content);
+        if (res.decrypted) {
+          return {
+            text: formatNotificationMessageText(res.text),
+            decrypted: true,
+            roomName: resolvedMeta?.name,
+            roomKind: resolvedMeta?.kind
+          };
+        }
+      }
+    } else if (parsed.k === 'grp') {
+      const storedMap = await loadStoredRoomKeys(userId);
+      const cachedKeys = storedMap[roomId] || [];
+      if (cachedKeys.length > 0) {
+        const cachedRes = await decryptGroupMessage(cachedKeys, content);
+        if (cachedRes.decrypted) {
+          return {
+            text: formatNotificationMessageText(cachedRes.text),
+            decrypted: true,
+            roomName: roomMeta?.name,
+            roomKind: roomMeta?.kind
+          };
+        }
+      }
+
+      if (parsed.sk?.[userId]) {
+        const entry = parsed.sk[userId];
+        const senderId = parsed.sid || authorId;
+        const senderPub = senderId ? await resolver.getPublicKeyJwk(senderId) : null;
+        if (senderPub && entry?.wk && entry?.iv) {
+          try {
+            const unwrapped = await unwrapGroupKeyFromSender(
+              myKeys.privateKeyJwk,
+              senderPub,
+              roomId,
+              entry.wk,
+              entry.iv
+            );
+            await saveStoredRoomKey(userId, roomId, unwrapped);
+            const inlineRes = await decryptGroupMessage(unwrapped, content);
+            if (inlineRes.decrypted) {
+              return {
+                text: formatNotificationMessageText(inlineRes.text),
+                decrypted: true,
+                roomName: roomMeta?.name,
+                roomKind: roomMeta?.kind
+              };
+            }
+          } catch {
+            // Try room key records below
+          }
+        }
+      }
+
+      const keyRecords = await resolver.getRoomKeyRecords(roomId);
+      const unwrappedRing: CryptoKey[] = [];
+      for (const rec of keyRecords) {
+        if (!rec?.encrypted_key || !rec?.iv || !rec?.sender_id) continue;
+        const senderPub = await resolver.getPublicKeyJwk(rec.sender_id);
+        if (!senderPub) continue;
+        try {
+          const unwrapped = await unwrapGroupKeyFromSender(
+            myKeys.privateKeyJwk,
+            senderPub,
+            roomId,
+            rec.encrypted_key,
+            rec.iv
+          );
+          await saveStoredRoomKey(userId, roomId, unwrapped);
+          unwrappedRing.push(unwrapped);
+        } catch {
+          // Skip stale or mismatched record
+        }
+      }
+      if (unwrappedRing.length > 0) {
+        const dbRes = await decryptGroupMessage(unwrappedRing, content);
+        if (dbRes.decrypted) {
+          return {
+            text: formatNotificationMessageText(dbRes.text),
+            decrypted: true,
+            roomName: roomMeta?.name,
+            roomKind: roomMeta?.kind
+          };
+        }
+      }
+    }
+  } catch {
+    // Fall back cleanly below
+  }
+
+  return {
+    text: 'New message',
+    decrypted: false,
+    roomName: roomMeta?.name,
+    roomKind: roomMeta?.kind
+  };
 }
 
 export async function exportEncryptedKeyBackup(

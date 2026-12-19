@@ -68,6 +68,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     avatarUrl,
     isAdmin,
     unreadMessageCount,
+    unreadChatPreviews,
     incomingToast,
     dismissIncomingToast,
     notifications,
@@ -335,8 +336,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
                           Notifications
                         </p>
                         <p className="text-[11px] text-[#6f6a62] dark:text-white/55">
-                          {unreadNotificationCount > 0
-                            ? `${unreadNotificationCount} unread alert${unreadNotificationCount === 1 ? '' : 's'}`
+                          {unreadNotificationCount + unreadMessageCount > 0
+                            ? `${unreadNotificationCount + unreadMessageCount} unread notification${
+                                unreadNotificationCount + unreadMessageCount === 1 ? '' : 's'
+                              }`
                             : 'All caught up'}
                         </p>
                       </div>
@@ -389,28 +392,59 @@ export function Layout({ children }: { children: React.ReactNode }) {
                         </div>
                       )}
 
-                      {unreadMessageCount > 0 && (
+                      {unreadChatPreviews.map((msg) => {
+                        const isGroupLike = msg.roomKind !== 'dm';
+                        return (
+                          <Link
+                            key={msg.id}
+                            to={`/community?room=${encodeURIComponent(msg.roomId)}`}
+                            onClick={() => setNotifOpen(false)}
+                            className="flex items-start gap-3 px-4 py-3 bg-emerald-500/[0.07] hover:bg-emerald-500/[0.13] transition-colors"
+                          >
+                            {msg.senderAvatar ? (
+                              <img
+                                src={msg.senderAvatar}
+                                alt={msg.senderName}
+                                referrerPolicy="no-referrer"
+                                className="w-8 h-8 rounded-full object-cover shrink-0 mt-0.5"
+                              />
+                            ) : (
+                              <span className="w-8 h-8 rounded-full bg-[#22c55e] text-white dark:text-black text-xs font-bold inline-flex items-center justify-center shrink-0 mt-0.5">
+                                {msg.senderName.charAt(0).toUpperCase()}
+                              </span>
+                            )}
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <p className="text-xs font-semibold text-[#111111] dark:text-white truncate">
+                                  {isGroupLike ? msg.roomName : msg.senderName}
+                                </p>
+                                <span className="text-[10px] text-[#8c857a] shrink-0">
+                                  {new Date(msg.createdAt).toLocaleTimeString(undefined, {
+                                    hour: 'numeric',
+                                    minute: '2-digit'
+                                  })}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-[#5c564e] dark:text-white/70 leading-snug line-clamp-2">
+                                {isGroupLike ? `${msg.senderName}: ` : ''}
+                                <EmojiText text={msg.preview} emojiSize={13} />
+                              </p>
+                            </div>
+                          </Link>
+                        );
+                      })}
+
+                      {unreadMessageCount > unreadChatPreviews.length && (
                         <Link
                           to="/community"
                           onClick={() => setNotifOpen(false)}
-                          className="flex items-start gap-3 px-4 py-3 bg-emerald-500/8 hover:bg-emerald-500/14 transition-colors"
+                          className="block px-4 py-2 text-center text-[11px] font-medium text-li-accent-strong bg-emerald-500/[0.05] hover:bg-emerald-500/[0.1] transition-colors"
                         >
-                          <span className="w-8 h-8 rounded-full bg-[#22c55e] text-white dark:text-black inline-flex items-center justify-center shrink-0 mt-0.5">
-                            <MessageSquare className="w-4 h-4" />
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-xs font-semibold text-[#111111] dark:text-white">
-                              {unreadMessageCount} unread encrypted message
-                              {unreadMessageCount === 1 ? '' : 's'}
-                            </p>
-                            <p className="text-[11px] text-[#5c564e] dark:text-white/65">
-                              Open Community inbox to decrypt and reply
-                            </p>
-                          </div>
+                          Open Community ({unreadMessageCount} unread messages)
                         </Link>
                       )}
 
-                      {notifications.length === 0 ? (
+                      {notifications.length === 0 && unreadChatPreviews.length === 0 ? (
                         <div className="px-4 py-10 text-center text-xs text-[#6f6a62] dark:text-white/55">
                           Role assignments, order updates, and messages will appear here.
                         </div>
@@ -914,13 +948,18 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-semibold text-[#111111] dark:text-white truncate">
-                    {incomingToast.senderName}
+                    {incomingToast.roomKind && incomingToast.roomKind !== 'dm' && incomingToast.roomName
+                      ? incomingToast.roomName
+                      : incomingToast.senderName}
                   </p>
                   <span className="text-[10px] font-semibold text-[#16a34a] dark:text-[#4ade80] shrink-0">
-                    New message
+                    now
                   </span>
                 </div>
-                <p className="mt-0.5 text-xs text-[#5c564e] dark:text-white/70 truncate">
+                <p className="mt-0.5 text-xs text-[#5c564e] dark:text-white/75 line-clamp-2 leading-snug">
+                  {incomingToast.roomKind && incomingToast.roomKind !== 'dm' && incomingToast.roomName
+                    ? `${incomingToast.senderName}: `
+                    : ''}
                   <EmojiText text={incomingToast.preview} emojiSize={14} />
                 </p>
               </div>

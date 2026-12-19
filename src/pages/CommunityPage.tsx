@@ -57,7 +57,7 @@ import {
   type StoredIdentityKeys,
   type WrappedGroupKeyEntry
 } from '../lib/e2ee';
-import { createInAppNotification, sendEmailNotification } from '../lib/notifications';
+import { sendEmailNotification } from '../lib/notifications';
 import {
   CHAT_QUICK_REACTIONS,
   COMMUNITY_SQL_SETUP,
@@ -2330,27 +2330,18 @@ export function CommunityPage() {
         prev.some((m) => m.id === created.id) ? prev : [...prev, created]
       );
 
-      // Best-effort privacy-safe in-app + Gmail/email alert (never sends E2EE plaintext/ciphertext)
+      // Optional background email alert (never includes plaintext E2EE content)
       if (activeRoom.kind === 'dm' || activeRoom.kind === 'group') {
         const recipients = memberships
           .filter((m) => m.room_id === activeRoom.id && m.user_id !== user.id && !m.muted)
           .slice(0, 6);
-        const senderLabel = (displayName || 'A reader').slice(0, 48);
-        const roomLabel = activeRoom.kind === 'group' ? ` in ${activeRoom.name}` : '';
         recipients.forEach((recipient) => {
-          void createInAppNotification({
-            targetUserId: recipient.user_id,
-            type: 'message',
-            title: `New encrypted message from ${senderLabel}`,
-            body: `You have a new end-to-end encrypted message${roomLabel}. Open Community to read it securely.`,
-            link: `/community?room=${encodeURIComponent(activeRoom.id)}`
-          });
           void sendEmailNotification({
             accessToken: session?.access_token,
             targetUserId: recipient.user_id,
             type: 'message',
-            title: 'New encrypted message on Luminous Ink',
-            body: 'Someone sent you an end-to-end encrypted message.',
+            title: 'New message on Luminous Ink',
+            body: 'Open Luminous Ink to read your latest message.',
             roomId: activeRoom.id,
             actionLabel: 'Open Messages',
             actionPath: `/community?room=${encodeURIComponent(activeRoom.id)}`

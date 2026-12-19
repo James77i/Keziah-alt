@@ -14,7 +14,11 @@ import {
   type AdminPermissions,
   type AppRoleKey
 } from '../lib/permissions';
-import { ensureUserIdentityKeys, getSafeNotificationPreview } from '../lib/e2ee';
+import {
+  decryptMessageContentForUser,
+  ensureUserIdentityKeys,
+  type MessageDecryptionResolver
+} from '../lib/e2ee';
 import { showDeviceNotification, syncAppBadge } from '../lib/deviceNotifications';
 import {
   fetchMyNotifications,
@@ -28,9 +32,22 @@ export type UserRole = 'super_admin' | 'admin' | 'reader';
 export interface IncomingChatToast {
   id: string;
   roomId: string;
+  roomName?: string;
+  roomKind?: string;
   senderName: string;
   senderAvatar: string | null;
   preview: string;
+}
+
+export interface UnreadChatPreview {
+  id: string;
+  roomId: string;
+  roomName: string;
+  roomKind: string;
+  senderName: string;
+  senderAvatar: string | null;
+  preview: string;
+  createdAt: string;
 }
 
 interface AuthContextValue {
@@ -48,6 +65,7 @@ interface AuthContextValue {
   loading: boolean;
   onlineUserIds: string[];
   unreadMessageCount: number;
+  unreadChatPreviews: UnreadChatPreview[];
   incomingToast: IncomingChatToast | null;
   dismissIncomingToast: () => void;
   notifications: UserNotification[];
@@ -82,6 +100,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState<boolean>(true);
   const [onlineUserIds, setOnlineUserIds] = useState<string[]>([]);
   const [unreadMessageCount, setUnreadMessageCount] = useState<number>(0);
+  const [unreadChatPreviews, setUnreadChatPreviews] = useState<UnreadChatPreview[]>([]);
   const [incomingToast, setIncomingToast] = useState<IncomingChatToast | null>(null);
   const [notifications, setNotifications] = useState<UserNotification[]>([]);
   const [alertToast, setAlertToast] = useState<UserNotification | null>(null);
@@ -89,7 +108,56 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const activeChatRoomIdRef = React.useRef<string | null>(null);
   const notifiedAlertIdsRef = React.useRef<Set<string>>(new Set());
   const notifiedMessageIdsRef = React.useRef<Set<string>>(new Set());
+  const roomMetaCacheRef = React.useRef<Record<string, { kind: string; name: string; slug: string }>>({});
+  const pubKeyCacheRef = React.useRef<Record<string, JsonWebKey>>({});
   const [isPasswordRecovery, setIsPasswordRecovery] = useState<boolean>(false);
+
+  const createDecryptionResolver = useCallback((currentUserId: string): MessageDecryptionResolver => {
+    return {
+      getRoomMeta: async (roomId: string) => {
+        if (roomMetaCacheRef.current[roomId]) return roomMetaCacheRef.current[roomId];
+        const { data } = await supabase
+          .from('community_rooms')
+          .select('id, kind, name, slug')
+          .eq('id', roomId)
+          .maybeSingle();
+        if (data) {
+          const meta = {
+            kind: String(data.kind || 'group'),
+            name: String(data.name || 'Community Chat'),
+            slug: String(data.slug || roomId)
+          };
+          roomMetaCacheRef.current[roomId] = meta;
+          return meta;
+        }
+        return null;
+      },
+      getPublicKeyJwk: async (targetUserId: string) => {
+        if (pubKeyCacheRef.current[targetUserId]) return pubKeyCacheRef.current[targetUserId];
+        const { data } = await supabase
+          .from('user_public_keys')
+          .select('public_key_jwk')
+          .eq('user_id', targetUserId)
+          .maybeSingle();
+        const jwk = (data as { public_key_jwk?: JsonWebKey } | null)?.public_key_jwk;
+        if (jwk) {
+          pubKeyCacheRef.current[targetUserId] = jwk;
+          return jwk;
+        }
+        return null;
+      },
+      getRoomKeyRecords: async (roomId: string) => {
+        const { data } = await supabase
+          .from('community_room_keys')
+          .select('encrypted_key, iv, sender_id')
+          .eq('room_id', roomId)
+          .eq('user_id', currentUserId)
+          .order('key_version', { ascending: false })
+          .limit(6);
+        return (data as Array<{ encrypted_key: string; iv: string; sender_id: string }> | null) || [];
+      }
+    };
+  }, []);
 
   const setActiveChatRoomId = useCallback((roomId: string | null) => {
     activeChatRoomIdRef.current = roomId;
@@ -109,7 +177,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setNotifications([]);
       return;
     }
-    const list = await fetchMyNotifications(40);
+    const rawList = await fetchMyNotifications(40);
+    // Keep role, order, support, and system alerts here; chat alerts use real decrypted messages below
+    const list = rawList.filter((item) => item.type !== 'message');
     setNotifications(list);
 
     const watermarkKey = `li-notif-watermark-v1:${user.id}`;
@@ -171,17 +241,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const refreshUnreadCount = useCallback(async () => {
     if (!user) {
       setUnreadMessageCount(0);
+      setUnreadChatPreviews([]);
       return;
     }
     try {
       const [membersRes, recentRes] = await Promise.all([
         supabase
           .from('community_room_members')
-          .select('room_id, joined_at, last_read_at')
+          .select('room_id, joined_at, last_read_at, muted')
           .eq('user_id', user.id),
         supabase
           .from('community_messages')
-          .select('id, room_id, author_id, created_at')
+          .select('id, room_id, author_id, author_name, author_avatar, content, is_system, created_at')
           .neq('author_id', user.id)
           .order('created_at', { ascending: false })
           .limit(120)
@@ -195,28 +266,113 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         room_id: string;
         joined_at: string;
         last_read_at?: string | null;
+        muted?: boolean | null;
       }>) || [];
       const readAtByRoom = new Map<string, number>();
+      const mutedByRoom = new Map<string, boolean>();
       memberRows.forEach((m) => {
         const ts = Date.parse(m.last_read_at || m.joined_at || '');
         if (!Number.isNaN(ts)) {
           readAtByRoom.set(m.room_id, ts);
         }
+        mutedByRoom.set(m.room_id, Boolean(m.muted));
       });
 
-      let unread = 0;
-      (recentRes.data as Array<{ room_id: string; created_at: string }>).forEach((msg) => {
-        const lastReadMs = readAtByRoom.get(msg.room_id) ?? 0;
+      const unreadRows = (
+        recentRes.data as Array<{
+          id: string;
+          room_id: string;
+          author_id: string;
+          author_name: string | null;
+          author_avatar: string | null;
+          content: string | null;
+          is_system?: boolean | null;
+          created_at: string;
+        }>
+      ).filter((msg) => {
+        if (msg.is_system) return false;
+        const lastReadMs = readAtByRoom.get(msg.room_id);
+        if (lastReadMs === undefined) return false;
         const msgMs = Date.parse(msg.created_at);
-        if (!Number.isNaN(msgMs) && msgMs > lastReadMs && msg.room_id !== activeChatRoomIdRef.current) {
-          unread += 1;
-        }
+        return !Number.isNaN(msgMs) && msgMs > lastReadMs && msg.room_id !== activeChatRoomIdRef.current;
       });
-      setUnreadMessageCount(unread);
+
+      setUnreadMessageCount(unreadRows.length);
+
+      const resolver = createDecryptionResolver(user.id);
+      const previewTargets = unreadRows.slice(0, 8);
+      const resolvedPreviews = await Promise.all(
+        previewTargets.map(async (msg) => {
+          const dec = await decryptMessageContentForUser(
+            user.id,
+            msg.room_id,
+            msg.author_id,
+            msg.content,
+            resolver
+          );
+          const roomKind = dec.roomKind || 'group';
+          const roomName = dec.roomName || (roomKind === 'dm' ? 'Direct Message' : 'Community Chat');
+          return {
+            id: msg.id,
+            roomId: msg.room_id,
+            roomName,
+            roomKind,
+            senderName: (msg.author_name || 'Reader').slice(0, 50),
+            senderAvatar: sanitizeAvatarUrl(msg.author_avatar),
+            preview: dec.text,
+            createdAt: msg.created_at
+          } satisfies UnreadChatPreview;
+        })
+      );
+      setUnreadChatPreviews(resolvedPreviews);
+
+      // Alert device notification bar for any new unread messages that arrived while suspended/away
+      const msgWatermarkKey = `li-msg-watermark-v1:${user.id}`;
+      let msgWatermarkMs = 0;
+      try {
+        const stored = window.localStorage.getItem(msgWatermarkKey);
+        if (stored) {
+          msgWatermarkMs = Number(stored) || 0;
+        } else {
+          msgWatermarkMs = Date.now();
+          window.localStorage.setItem(msgWatermarkKey, String(msgWatermarkMs));
+        }
+      } catch {
+        msgWatermarkMs = Date.now();
+      }
+
+      const prefs = getCommunityPreferences();
+      const missedToAlert = resolvedPreviews.filter((item) => {
+        if (mutedByRoom.get(item.roomId) || notifiedMessageIdsRef.current.has(item.id)) return false;
+        const ts = Date.parse(item.createdAt);
+        return !Number.isNaN(ts) && ts > msgWatermarkMs;
+      });
+
+      if (missedToAlert.length > 0 && prefs.incomingNotifications && prefs.deviceNotifications) {
+        const latest = missedToAlert[0];
+        let maxMsgTs = msgWatermarkMs;
+        missedToAlert.forEach((item) => {
+          notifiedMessageIdsRef.current.add(item.id);
+          const ts = Date.parse(item.createdAt);
+          if (!Number.isNaN(ts) && ts > maxMsgTs) maxMsgTs = ts;
+        });
+        try {
+          window.localStorage.setItem(msgWatermarkKey, String(maxMsgTs));
+        } catch {
+          // Ignore storage errors
+        }
+        const isGroupLike = latest.roomKind !== 'dm';
+        void showDeviceNotification({
+          title: isGroupLike ? latest.roomName : latest.senderName,
+          body: isGroupLike ? `${latest.senderName}: ${latest.preview}` : latest.preview,
+          url: `/community?room=${encodeURIComponent(latest.roomId)}`,
+          tag: `luminous-chat-${latest.roomId}`
+        });
+      }
     } catch {
       // Community tables not provisioned yet; silently ignore
     }
-  }, [user]);
+  }, [createDecryptionResolver, user]);
 
   const loadProfile = useCallback(async (activeUser: User | null) => {
     if (!activeUser) {
@@ -387,6 +543,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setIsPasswordRecovery(false);
         setOnlineUserIds([]);
         setUnreadMessageCount(0);
+        setUnreadChatPreviews([]);
         setIncomingToast(null);
         setNotifications([]);
         setAlertToast(null);
@@ -452,6 +609,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             author_avatar?: string | null;
             content?: string;
             is_system?: boolean;
+            created_at?: string;
           };
           if (!msg?.id || !msg.room_id || msg.author_id === user.id || msg.is_system) return;
           const isDifferentRoom = activeChatRoomIdRef.current !== msg.room_id;
@@ -466,29 +624,68 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 .eq('user_id', user.id)
                 .maybeSingle();
               if (!memberRow) return;
+
+              const resolver = createDecryptionResolver(user.id);
+              const dec = await decryptMessageContentForUser(
+                user.id,
+                msg.room_id!,
+                msg.author_id || '',
+                msg.content,
+                resolver
+              );
+              const senderName = (msg.author_name || 'Reader').slice(0, 50);
+              const senderAvatar = sanitizeAvatarUrl(msg.author_avatar);
+              const roomKind = dec.roomKind || 'group';
+              const roomName =
+                dec.roomName || (roomKind === 'dm' ? senderName : 'Community Chat');
+
               if (isDifferentRoom) {
                 setUnreadMessageCount((prev) => prev + 1);
+                setUnreadChatPreviews((prev) => {
+                  const nextItem: UnreadChatPreview = {
+                    id: msg.id!,
+                    roomId: msg.room_id!,
+                    roomName,
+                    roomKind,
+                    senderName,
+                    senderAvatar,
+                    preview: dec.text,
+                    createdAt: msg.created_at || new Date().toISOString()
+                  };
+                  return [nextItem, ...prev.filter((p) => p.id !== msg.id)].slice(0, 10);
+                });
               }
+
               const prefs = getCommunityPreferences();
               if (!memberRow.muted && prefs.incomingNotifications) {
-                const senderName = (msg.author_name || 'Reader').slice(0, 50);
-                const preview = getSafeNotificationPreview(msg.content);
                 if (isDifferentRoom) {
                   setIncomingToast({
                     id: msg.id!,
                     roomId: msg.room_id!,
+                    roomName,
+                    roomKind,
                     senderName,
-                    senderAvatar: sanitizeAvatarUrl(msg.author_avatar),
-                    preview
+                    senderAvatar,
+                    preview: dec.text
                   });
                 }
                 if (prefs.deviceNotifications && !notifiedMessageIdsRef.current.has(msg.id!)) {
                   notifiedMessageIdsRef.current.add(msg.id!);
+                  const msgTs = Date.parse(msg.created_at || '');
+                  try {
+                    window.localStorage.setItem(
+                      `li-msg-watermark-v1:${user.id}`,
+                      String(!Number.isNaN(msgTs) ? msgTs : Date.now())
+                    );
+                  } catch {
+                    // Ignore storage errors
+                  }
+                  const isGroupLike = roomKind !== 'dm';
                   void showDeviceNotification({
-                    title: senderName,
-                    body: preview,
+                    title: isGroupLike ? roomName : senderName,
+                    body: isGroupLike ? `${senderName}: ${dec.text}` : dec.text,
                     url: `/community?room=${encodeURIComponent(msg.room_id!)}`,
-                    tag: `luminous-chat-${msg.room_id}`
+                    tag: `luminous-chat-${msg.room_id}-${msg.id}`
                   });
                 }
               }
@@ -510,7 +707,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         },
         (payload) => {
           const row = payload.new as UserNotification;
-          if (!row?.id || !row.title) return;
+          if (!row?.id || !row.title || row.type === 'message') return;
           setNotifications((prev) => {
             if (prev.some((n) => n.id === row.id)) return prev;
             return [row, ...prev].slice(0, 40);
@@ -568,7 +765,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       void supabase.removeChannel(notifChannel);
       void supabase.removeChannel(userAlertsChannel);
     };
-  }, [loadProfile, refreshNotifications, refreshUnreadCount, user]);
+  }, [createDecryptionResolver, loadProfile, refreshNotifications, refreshUnreadCount, user]);
 
   // Auto-dismiss incoming toast after 5 seconds
   useEffect(() => {
@@ -616,6 +813,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setIsPasswordRecovery(false);
       setOnlineUserIds([]);
       setUnreadMessageCount(0);
+      setUnreadChatPreviews([]);
       setIncomingToast(null);
       setNotifications([]);
       setAlertToast(null);
@@ -656,6 +854,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loading,
         onlineUserIds,
         unreadMessageCount,
+        unreadChatPreviews,
         incomingToast,
         dismissIncomingToast,
         notifications,
