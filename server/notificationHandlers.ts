@@ -1,5 +1,9 @@
 import nodemailer from 'nodemailer';
-import { getSupabaseConfig, verifySupabaseBearer } from './paystackHandlers.ts';
+import {
+  buildSupabaseKeyHeaders,
+  getSupabaseConfig,
+  verifySupabaseBearer
+} from './paystackHandlers.ts';
 
 export interface NotificationEmailResult {
   status: number;
@@ -107,7 +111,7 @@ async function fetchCallerProfileRole(userId: string, email: string): Promise<st
     const res = await fetch(
       `${url}/rest/v1/profiles?select=role&id=eq.${encodeURIComponent(userId)}&limit=1`,
       {
-        headers: { apikey: key, Authorization: `Bearer ${key}` }
+        headers: buildSupabaseKeyHeaders(key)
       }
     );
     if (!res.ok) return 'reader';
@@ -127,17 +131,20 @@ async function verifySharedRoomMembership(
   if (!roomId || !/^[a-z0-9-]+$/i.test(roomId)) return false;
   const { url, anonKey, serviceRoleKey } = getSupabaseConfig();
   const useService = Boolean(serviceRoleKey);
-  const bearer = useService
-    ? `Bearer ${serviceRoleKey}`
-    : authHeader && authHeader.startsWith('Bearer ')
-      ? authHeader
-      : `Bearer ${anonKey}`;
-  const apikey = useService ? serviceRoleKey : anonKey;
+  const headers: Record<string, string> = useService
+    ? buildSupabaseKeyHeaders(serviceRoleKey)
+    : {
+        apikey: anonKey,
+        Authorization:
+          authHeader && authHeader.startsWith('Bearer ')
+            ? authHeader
+            : `Bearer ${anonKey}`
+      };
 
   try {
     const callerRes = await fetch(
       `${url}/rest/v1/community_room_members?select=room_id&room_id=eq.${encodeURIComponent(roomId)}&user_id=eq.${encodeURIComponent(callerId)}&limit=1`,
-      { headers: { apikey, Authorization: bearer } }
+      { headers }
     );
     if (!callerRes.ok) return false;
     const callerRows = (await callerRes.json()) as Array<{ room_id?: string }>;
@@ -147,7 +154,7 @@ async function verifySharedRoomMembership(
       if (!/^[a-z0-9-]+$/i.test(targetUserId)) return false;
       const targetRes = await fetch(
         `${url}/rest/v1/community_room_members?select=room_id&room_id=eq.${encodeURIComponent(roomId)}&user_id=eq.${encodeURIComponent(targetUserId)}&limit=1`,
-        { headers: { apikey, Authorization: bearer } }
+        { headers }
       );
       if (!targetRes.ok) return false;
       const targetRows = (await targetRes.json()) as Array<{ room_id?: string }>;
@@ -164,10 +171,7 @@ async function lookupTargetEmailViaAdmin(targetUserId: string): Promise<string |
   if (!serviceRoleKey || !targetUserId || !/^[a-z0-9-]+$/i.test(targetUserId)) return null;
   try {
     const res = await fetch(`${url}/auth/v1/admin/users/${encodeURIComponent(targetUserId)}`, {
-      headers: {
-        apikey: serviceRoleKey,
-        Authorization: `Bearer ${serviceRoleKey}`
-      }
+      headers: buildSupabaseKeyHeaders(serviceRoleKey)
     });
     if (!res.ok) return null;
     const data = (await res.json()) as { email?: string };

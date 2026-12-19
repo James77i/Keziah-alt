@@ -52,6 +52,21 @@ export function getSupabaseConfig() {
   return { url, anonKey, serviceRoleKey, paystackSecretKey };
 }
 
+/**
+ * Builds Supabase auth headers supporting both modern non-JWT API keys
+ * (`sb_secret_...` / `sb_publishable_...`) and legacy JWT keys (`eyJ...`).
+ */
+export function buildSupabaseKeyHeaders(key: string): Record<string, string> {
+  if (!key) return {};
+  if (key.startsWith('sb_')) {
+    return { apikey: key };
+  }
+  return {
+    apikey: key,
+    Authorization: `Bearer ${key}`
+  };
+}
+
 export async function verifySupabaseBearer(
   authHeader: string | undefined
 ): Promise<AuthenticatedSupabaseUser | null> {
@@ -89,10 +104,7 @@ export async function resolveCanonicalBook(slug: string): Promise<BookPriceInfo 
     const res = await fetch(
       `${url}/rest/v1/books?select=slug,price_kobo&slug=eq.${encodeURIComponent(clean)}&limit=1`,
       {
-        headers: {
-          apikey: key,
-          Authorization: `Bearer ${key}`
-        }
+        headers: buildSupabaseKeyHeaders(key)
       }
     );
     if (res.ok) {
@@ -164,8 +176,7 @@ export async function recordVerifiedBookPurchase(params: {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        apikey: serviceRoleKey,
-        Authorization: `Bearer ${serviceRoleKey}`,
+        ...buildSupabaseKeyHeaders(serviceRoleKey),
         Prefer: 'resolution=merge-duplicates,return=representation'
       },
       body: JSON.stringify({
@@ -206,10 +217,7 @@ export async function hasExistingPaidPurchase(userId: string, bookSlug: string):
         userId
       )}&book_slug=eq.${encodeURIComponent(bookSlug)}&status=eq.paid&limit=1`,
       {
-        headers: {
-          apikey: key,
-          Authorization: `Bearer ${key}`
-        }
+        headers: buildSupabaseKeyHeaders(key)
       }
     );
     if (!res.ok) return false;
